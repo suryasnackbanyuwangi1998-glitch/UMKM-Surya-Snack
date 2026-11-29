@@ -230,7 +230,8 @@ async function upsertWithFallback(tableName, payload) {
 }
 
 export default function AdminPengaturanPage() {
-  const [activeTab, setActiveTab] = useState("beranda");
+  // Default tab pertama disesuaikan dengan urutan pertama di array tabs ("login")
+  const [activeTab, setActiveTab] = useState("login");
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -671,6 +672,16 @@ export default function AdminPengaturanPage() {
           onSubmit={handleSave}
           className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-[#6E1423]/15 space-y-8"
         >
+          {activeTab === "login" && (
+            <TabLogin
+              form={form}
+              uploadingField={uploadingField}
+              onChange={handleChange}
+              onBatchChange={handleBatchChange}
+              onUpload={handleImageUpload}
+            />
+          )}
+
           {activeTab === "beranda" && (
             <TabBeranda
               form={form}
@@ -709,16 +720,6 @@ export default function AdminPengaturanPage() {
               form={form}
               onChange={handleChange}
               onBatchChange={handleBatchChange}
-            />
-          )}
-
-          {activeTab === "login" && (
-            <TabLogin
-              form={form}
-              uploadingField={uploadingField}
-              onChange={handleChange}
-              onBatchChange={handleBatchChange}
-              onUpload={handleImageUpload}
             />
           )}
 

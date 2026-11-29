@@ -5,18 +5,134 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faHouse,
-  faStore,
-  faBook,
-  faAddressBook,
-  faGear,
-  faGlobe,
-  faRightFromBracket,
-  faBars,
-  faXmark,
-} from "@fortawesome/free-solid-svg-icons";
+
+// Kumpulan Ikon Garis (Outline) Elegan & Berkelas
+function IconGrid({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="3" width="7" height="7" rx="1.8" />
+      <rect x="14" y="3" width="7" height="7" rx="1.8" />
+      <rect x="14" y="14" width="7" height="7" rx="1.8" />
+      <rect x="3" y="14" width="7" height="7" rx="1.8" />
+    </svg>
+  );
+}
+
+function IconCube({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+      <line x1="12" y1="22.08" x2="12" y2="12" />
+    </svg>
+  );
+}
+
+function IconContact({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+
+function IconSliders({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+
+function IconDots({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+      <circle cx="5" cy="12" r="1" />
+    </svg>
+  );
+}
+
+function IconExternalWeb({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </svg>
+  );
+}
+
+function IconLogout({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
 
 export default function AdminLayout({
   children,
@@ -25,12 +141,13 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   const isLoginPage = pathname === "/admin/login";
 
   const handleLogout = () => {
+    setIsMoreOpen(false);
     router.push("/admin/login");
   };
 
@@ -39,153 +156,277 @@ export default function AdminLayout({
   }
 
   const menuItems = [
-    { href: "/admin/dashboard", label: "Beranda", icon: faHouse },
-    { href: "/admin/produk", label: "Kelola Produk", icon: faStore },
-    { href: "/admin/kontak", label: "Kontak", icon: faAddressBook },
-    { href: "/admin/pengaturan", label: "Pengaturan", icon: faGear },
+    {
+      href: "/admin/dashboard",
+      label: "Beranda",
+      mobileLabel: "Beranda",
+      icon: IconGrid,
+    },
+    {
+      href: "/admin/produk",
+      label: "Kelola Produk",
+      mobileLabel: "Produk",
+      icon: IconCube,
+    },
+    {
+      href: "/admin/kontak",
+      label: "Kontak",
+      mobileLabel: "Kontak",
+      icon: IconContact,
+    },
+    {
+      href: "/admin/pengaturan",
+      label: "Pengaturan",
+      mobileLabel: "Pengaturan",
+      icon: IconSliders,
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 text-slate-800 flex font-sans">
-
-      {/* ===== SIDEBAR KIRI ===== */}
+    <div className="min-h-dvh bg-[#F8F9FA] text-slate-800 flex flex-col md:flex-row font-sans antialiased">
+      {/* ===== 1. SIDEBAR KIRI (KHUSUS DESKTOP / TABLET >= 768px) ===== */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 bg-linear-to-b from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-r border-[#7a1425]/40 flex flex-col text-slate-100 transition-all duration-300 md:sticky md:top-0 md:h-screen shrink-0 shadow-2xl ${
-          isCollapsed ? "md:w-20" : "md:w-64"
-        } ${isSidebarOpen ? "translate-x-0 w-64" : "-translate-x-full md:translate-x-0"}`}
+        className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 bg-linear-to-b from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-r border-amber-400/15 text-amber-50 transition-all duration-300 shadow-2xl ${
+          isCollapsed ? "w-22" : "w-64"
+        }`}
       >
-        {/* Brand / Logo & Tombol Toggle */}
-        <div className={`p-4 border-b border-white/10 ${isCollapsed ? "md:flex md:flex-col md:items-center md:gap-3.5" : "flex items-center justify-between"}`}>
-          <div className={`flex items-center gap-3.5 overflow-hidden ${isCollapsed ? "md:hidden" : "block"}`}>
-            <div className="relative shrink-0">
-              <Image
-                src="/logo.jpeg"
-                alt="Surya Snack Logo"
-                width={44}
-                height={44}
-                className="w-11 h-11 object-cover rounded-xl border border-amber-400/40 shadow-md ring-2 ring-amber-400/20"
-                priority
-              />
-            </div>
-            <div>
-              <h2 className="text-base font-black tracking-wider text-white font-serif">Surya Snack</h2>
-              <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-amber-300">ADMIN PANEL</p>
-            </div>
-          </div>
-
-          {/* Tombol Toggle */}
-          <div className={`${isCollapsed ? "w-full pb-3.5 flex justify-center" : "flex items-center"}`}>
-            <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              title={isCollapsed ? "Perluas Sidebar" : "Kecilkan Sidebar"}
-              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 flex items-center justify-center transition cursor-pointer shadow-xs shrink-0"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
-                <line x1="9" y1="3" x2="9" y2="21" stroke="currentColor" strokeWidth="2" />
-                {isCollapsed ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10l3 2-3 2" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 10l-3 2 3 2" />
-                )}
-              </svg>
-            </button>
-          </div>
-
-          {/* Tombol Tutup (Mobile) */}
-          <button
-            onClick={() => setIsSidebarOpen(false)}
-            className={`${isCollapsed ? "hidden" : "md:hidden"} text-amber-200 hover:text-white p-1`}
+        {/* Header Brand & Tombol Toggle */}
+        <div
+          className={`px-5 pt-6 pb-5 border-b border-amber-400/15 shrink-0 ${
+            isCollapsed
+              ? "flex flex-col items-center justify-center"
+              : "flex items-center justify-between gap-2"
+          }`}
+        >
+          <div
+            className={`flex items-center gap-3 overflow-hidden ${
+              isCollapsed ? "hidden" : "flex"
+            }`}
           >
-            <FontAwesomeIcon icon={faXmark} className="w-5 h-5" />
+            <Image
+              src="/logo.jpeg"
+              alt="Surya Snack Logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 object-cover rounded-xl border border-amber-400/40 shadow-sm shrink-0"
+              priority
+            />
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-extrabold tracking-tight text-amber-100 font-serif leading-tight truncate">
+                Surya Snack
+              </h2>
+              <p className="text-[11px] font-bold tracking-[0.14em] uppercase text-amber-300 truncate mt-0.5">
+                Admin Panel
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            title={isCollapsed ? "Perluas Sidebar" : "Kecilkan Sidebar"}
+            className="flex w-10 h-10 rounded-xl bg-white/10 hover:bg-amber-400/20 text-amber-300 border border-amber-400/20 items-center justify-center transition cursor-pointer shrink-0"
+          >
+            <svg
+              className="w-4.5 h-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+              {isCollapsed ? (
+                <polyline points="13 9 16 12 13 15" />
+              ) : (
+                <polyline points="15 9 12 12 15 15" />
+              )}
+            </svg>
           </button>
         </div>
 
-        {/* Menu Navigasi */}
-        <nav className="flex-1 p-3 space-y-2 overflow-y-auto mt-1">
-          {!isCollapsed && (
-            <p className="px-3 text-[10px] font-extrabold uppercase tracking-widest text-amber-300/70 mb-2">
-              Menu Utama
-            </p>
-          )}
-
+        {/* Menu Navigasi Desktop */}
+        <nav className="flex-1 px-3.5 py-5 space-y-2 overflow-y-auto">
           {menuItems.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href ||
+              (item.href !== "/admin/dashboard" &&
+                pathname.startsWith(item.href));
+            const IconComponent = item.icon;
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setIsSidebarOpen(false)}
                 title={isCollapsed ? item.label : ""}
-                className={`flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-sm font-bold transition group relative ${
+                className={`flex items-center gap-3.5 transition-all duration-200 group ${
+                  isCollapsed
+                    ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
+                    : "px-4 py-3.5 rounded-2xl"
+                } ${
                   active
-                    ? "bg-linear-to-r from-amber-400 to-amber-500 text-[#3b0912] shadow-lg shadow-amber-500/20 font-extrabold"
-                    : "text-gray-200 hover:bg-white/10 hover:text-white"
-                } ${isCollapsed ? "md:justify-center px-0" : ""}`}
+                    ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500 text-[#3b0912] font-extrabold shadow-lg shadow-amber-500/20"
+                    : "text-amber-100/80 font-medium hover:bg-white/10 hover:text-amber-200"
+                }`}
               >
-                <FontAwesomeIcon icon={item.icon} className="w-5 h-5 shrink-0" />
-                <span className={`${isCollapsed ? "md:hidden" : "block"} truncate`}>{item.label}</span>
+                <IconComponent
+                  className={`w-5 h-5 shrink-0 transition-colors ${
+                    active
+                      ? "text-[#3b0912]"
+                      : "text-amber-300/80 group-hover:text-amber-300"
+                  }`}
+                />
+                <span
+                  className={`text-[14px] truncate ${
+                    isCollapsed ? "hidden" : "block"
+                  }`}
+                >
+                  {item.label}
+                </span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Footer Sidebar / Logout */}
-        <div className="p-3 border-t border-white/10 bg-black/25 space-y-2">
+        {/* Footer Sidebar Desktop */}
+        <div className="px-3.5 py-4 border-t border-amber-400/15 bg-black/20 space-y-1.5 shrink-0">
           <Link
             href="/"
             target="_blank"
-            title="Lihat Website"
-            className={`flex items-center gap-3.5 px-4 py-3 rounded-xl text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white transition ${
-              isCollapsed ? "md:justify-center px-0" : ""
+            title={isCollapsed ? "Lihat Website" : ""}
+            className={`flex items-center gap-3.5 text-amber-100/85 hover:bg-white/10 hover:text-amber-200 font-medium transition-all duration-200 ${
+              isCollapsed
+                ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
+                : "px-4 py-3 rounded-2xl"
             }`}
           >
-            <FontAwesomeIcon icon={faGlobe} className="w-5 h-5 text-amber-300 shrink-0" />
-            <span className={`${isCollapsed ? "md:hidden" : "block"}`}>Lihat Website</span>
+            <IconExternalWeb className="w-5 h-5 text-amber-300 shrink-0" />
+            <span
+              className={`text-[14px] truncate ${
+                isCollapsed ? "hidden" : "block"
+              }`}
+            >
+              Lihat Website
+            </span>
           </Link>
+
           <button
+            type="button"
             onClick={handleLogout}
-            title="Keluar Sistem"
-            className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-xs font-bold text-rose-200 bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 transition cursor-pointer ${
-              isCollapsed ? "md:justify-center px-0" : ""
+            title={isCollapsed ? "Keluar (Logout)" : ""}
+            className={`w-full flex items-center gap-3.5 text-rose-200 hover:bg-rose-500/20 hover:text-amber-100 font-semibold transition-all duration-200 cursor-pointer ${
+              isCollapsed
+                ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
+                : "px-4 py-3 rounded-2xl"
             }`}
           >
-            <FontAwesomeIcon icon={faRightFromBracket} className="w-5 h-5 text-rose-400 shrink-0" />
-            <span className={`${isCollapsed ? "md:hidden" : "block"}`}>Keluar Sistem</span>
+            <IconLogout className="w-5 h-5 text-rose-300 shrink-0" />
+            <span
+              className={`text-[14px] truncate ${
+                isCollapsed ? "hidden" : "block"
+              }`}
+            >
+              Keluar (Logout)
+            </span>
           </button>
         </div>
       </aside>
 
-      {/* ===== KONTEN UTAMA DI KANAN ===== */}
+      {/* ===== 2. AREA KONTEN UTAMA (FULL SCREEN DI HP TANPA HEADER ATAS) ===== */}
       <div className="flex-1 flex flex-col min-w-0">
-
-        {/* Top Navbar Mobile Trigger */}
-        <header className="md:hidden bg-[#3b0912] border-b border-[#7a1425]/40 p-4 flex items-center justify-between text-white shadow-md">
-          <div className="flex items-center gap-2.5">
-            <Image src="/logo.jpeg" alt="Logo" width={32} height={32} className="w-8 h-8 rounded-lg object-cover" />
-            <span className="font-bold text-sm">Surya Snack Admin</span>
-          </div>
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="bg-white/10 text-amber-200 px-3 py-1.5 rounded-lg text-xs font-bold border border-white/15 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faBars} className="w-5 h-5 mr-1.5" /> Menu
-          </button>
-        </header>
-
-        {/* Area isi halaman */}
-        <main className="flex-1 bg-gray-50">
+        <main className="flex-1 bg-[#F8F9FA] pb-24 md:pb-0 overflow-x-hidden">
           {children}
         </main>
       </div>
 
+      {/* ===== 3. POP-UP MENU TAMBAHAN & BOTTOM NAVIGATION BAR (HANDPHONE < 768px) ===== */}
+      {isMoreOpen && (
+        <div
+          onClick={() => setIsMoreOpen(false)}
+          className="md:hidden fixed inset-0 z-35 bg-black/30 backdrop-blur-2xs"
+        />
+      )}
+
+      {isMoreOpen && (
+        <div className="md:hidden fixed bottom-20 right-3 z-50 w-48 rounded-2xl bg-[#3b0912] border border-amber-400/30 p-2 shadow-2xl space-y-1">
+          <Link
+            href="/"
+            target="_blank"
+            onClick={() => setIsMoreOpen(false)}
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-100 hover:bg-white/10 active:scale-95 transition"
+          >
+            <IconExternalWeb className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>Lihat Website</span>
+          </Link>
+
+          <div className="h-px bg-amber-400/15 mx-2" />
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-200 hover:bg-rose-500/20 active:scale-95 transition cursor-pointer"
+          >
+            <IconLogout className="w-4 h-4 text-rose-300 shrink-0" />
+            <span>Keluar (Logout)</span>
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi Admin Mobile"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-linear-to-r from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-t border-amber-400/20 shadow-[0_-6px_24px_rgba(0,0,0,0.25)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 gap-1 px-2 py-1.5">
+          {menuItems.map((item) => {
+            const active =
+              pathname === item.href ||
+              (item.href !== "/admin/dashboard" &&
+                pathname.startsWith(item.href));
+            const IconComponent = item.icon;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setIsMoreOpen(false)}
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 ${
+                  active
+                    ? "bg-linear-to-b from-amber-300 to-amber-500 text-[#3b0912] font-extrabold shadow-sm"
+                    : "text-amber-100/80 hover:text-amber-200 font-medium"
+                }`}
+              >
+                <IconComponent
+                  className={`w-4.5 h-4.5 mb-0.5 shrink-0 ${
+                    active ? "text-[#3b0912]" : "text-amber-300/85"
+                  }`}
+                />
+                <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
+                  {item.mobileLabel}
+                </span>
+              </Link>
+            );
+          })}
+
+          {/* Tombol ke-5: Lainnya (Memunculkan Lihat Website & Keluar di bawah) */}
+          <button
+            type="button"
+            onClick={() => setIsMoreOpen((prev) => !prev)}
+            className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer ${
+              isMoreOpen
+                ? "bg-white/15 text-amber-200 font-bold"
+                : "text-amber-100/80 hover:text-amber-200 font-medium"
+            }`}
+          >
+            <IconDots className="w-4.5 h-4.5 mb-0.5 text-amber-300/85 shrink-0" />
+            <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
+              Lainnya
+            </span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
