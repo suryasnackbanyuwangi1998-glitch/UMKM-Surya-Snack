@@ -2,32 +2,30 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faAddressBook,
   faFloppyDisk,
-  faTrashCan,
   faSpinner,
+  faCheckCircle,
+  faExclamationCircle,
   faClock,
+  faTrashCan,
+  faLocationDot,
   faCircleQuestion,
   faPlus,
-  faLocationDot,
+  faTrash,
 } from "@fortawesome/free-solid-svg-icons";
 import {
   faWhatsapp,
   faInstagram,
   faTiktok,
 } from "@fortawesome/free-brands-svg-icons";
-import { supabase } from "@/lib/supabase";
 
-interface ContactsState {
-  whatsapp1: string;
-  whatsapp2: string;
-  instagram: string;
-  alamat: string;
-  tiktok: string;
-  jam_operasional_senin_sabtu: string;
-  jam_operasional_minggu: string;
+interface StatusMessage {
+  type: "success" | "error";
+  text: string;
 }
 
 interface FaqItem {
@@ -36,185 +34,204 @@ interface FaqItem {
   answer: string;
 }
 
+const DEFAULT_FAQ_ITEMS: FaqItem[] = [
+  {
+    question: "Apakah bisa pesan untuk dikirim ke luar kota?",
+    answer:
+      "Tentu! Kami melayani pengiriman ke seluruh Indonesia via ekspedisi JNE, J&T, SiCepat, dan Pos Indonesia. Kemasan kami sudah food-grade dan dirancang khusus agar camilan tetap utuh sampai tujuan.",
+  },
+  {
+    question: "Berapa lama waktu produksi pesanan?",
+    answer:
+      "Pesanan diproses dalam 1x24 jam pada hari kerja. Produk dibuat fresh dari dapur produksi kami di hari yang sama sebelum dikemas dan dikirim.",
+  },
+  {
+    question: "Apakah ada minimum order untuk pengiriman?",
+    answer:
+      "Tidak ada minimum order khusus untuk pembelian retail. Untuk pembelian grosir atau reseller, silakan chat admin untuk penawaran harga khusus.",
+  },
+  {
+    question: "Bisakah saya mengunjungi toko langsung?",
+    answer:
+      "Bisa banget! Toko kami buka setiap hari. Silakan datang langsung ke alamat pusat kami. Tersedia area parkir yang luas.",
+  },
+  {
+    question: "Metode pembayaran apa saja yang tersedia?",
+    answer:
+      "Kami menerima transfer bank (BCA, Mandiri, BRI, BNI), QRIS, serta COD untuk area Banyuwangi.",
+  },
+];
+
 export default function AdminKontakPage() {
-  const [contacts, setContacts] = useState<ContactsState>({
-    whatsapp1: "",
+  const [form, setForm] = useState({
+    whatsapp1: "089509604700",
     whatsapp2: "",
-    instagram: "",
-    alamat: "",
-    tiktok: "",
+    instagram: "suryasnack.banyuwangi",
+    tiktok: "suryasnack_",
     jam_operasional_senin_sabtu: "08.00 – 21.30 WIB",
     jam_operasional_minggu: "08.30 – 21.00 WIB",
+    alamat: "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
   });
 
-  const [faqs, setFaqs] = useState<FaqItem[]>([]);
+  const [faqItems, setFaqItems] = useState<FaqItem[]>(DEFAULT_FAQ_ITEMS);
   const [loading, setLoading] = useState<boolean>(true);
   const [savingSection, setSavingSection] = useState<string | null>(null);
-  const [notification, setNotification] = useState<string>("");
+  const [statusMsg, setStatusMsg] = useState<StatusMessage | null>(null);
 
   useEffect(() => {
-    fetchData();
+    async function fetchKontakAndFaq() {
+      try {
+        const [{ data: contactRes }, { data: faqRes }] = await Promise.all([
+          supabase
+            .from("contacts")
+            .select("*")
+            .eq("id", "informasi_utama")
+            .maybeSingle(),
+          supabase
+            .from("faqs")
+            .select("*")
+            .order("created_at", { ascending: true }),
+        ]);
+
+        if (contactRes) {
+          setForm({
+            whatsapp1: contactRes.whatsapp1 || "",
+            whatsapp2: contactRes.whatsapp2 || "",
+            instagram: contactRes.instagram || "",
+            tiktok: contactRes.tiktok || "",
+            jam_operasional_senin_sabtu:
+              contactRes.jam_operasional_senin_sabtu || "08.00 – 21.30 WIB",
+            jam_operasional_minggu:
+              contactRes.jam_operasional_minggu || "08.30 – 21.00 WIB",
+            alamat:
+              contactRes.alamat ||
+              "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
+          });
+        }
+
+        if (faqRes && faqRes.length > 0) {
+          setFaqItems(
+            faqRes.map((item: { id?: string; question: string; answer: string }) => ({
+              id: item.id,
+              question: item.question || "",
+              answer: item.answer || "",
+            }))
+          );
+        }
+      } catch (err) {
+        console.error("Gagal memuat kontak & FAQ:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchKontakAndFaq();
   }, []);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const { data: contactData } = await supabase
-        .from("contacts")
-        .select("*")
-        .eq("id", "informasi_utama")
-        .maybeSingle();
-
-      if (contactData) {
-        setContacts({
-          whatsapp1: contactData.whatsapp1 || "",
-          whatsapp2: contactData.whatsapp2 || "",
-          instagram: contactData.instagram || "",
-          alamat: contactData.alamat || "",
-          tiktok: contactData.tiktok || "",
-          jam_operasional_senin_sabtu: contactData.jam_operasional_senin_sabtu || "08.00 – 21.30 WIB",
-          jam_operasional_minggu: contactData.jam_operasional_minggu || "08.30 – 21.00 WIB",
-        });
-      }
-
-      const { data: faqData } = await supabase
-        .from("faqs")
-        .select("*")
-        .order("created_at", { ascending: true });
-
-      if (faqData && faqData.length > 0) {
-        setFaqs(faqData);
-      } else {
-        setFaqs([
-          { 
-            question: "Apakah bisa pesan untuk dikirim ke luar kota?", 
-            answer: "Tentu! Kami melayani pengiriman ke seluruh Indonesia via ekspedisi JNE, J&T, SiCepat, dan Pos Indonesia. Kemasan kami sudah food-grade dan dirancang khusus agar camilan tetap utuh sampai tujuan." 
-          },
-          { 
-            question: "Berapa lama waktu produksi pesanan?", 
-            answer: "Pesanan diproses dalam 1x24 jam pada hari kerja. Produk dibuat fresh dari dapur produksi kami di hari yang sama sebelum dikemas dan dikirim." 
-          },
-          { 
-            question: "Apakah ada minimum order untuk pengiriman?", 
-            answer: "Tidak ada minimum order khusus untuk pembelian retail. Untuk pembelian grosir atau reseller, silakan chat admin untuk penawaran harga khusus." 
-          },
-          { 
-            question: "Bisakah saya mengunjungi toko langsung?", 
-            answer: "Bisa banget! Toko kami buka setiap hari. Silakan datang langsung ke alamat pusat kami. Tersedia area parkir yang luas." 
-          },
-          { 
-            question: "Metode pembayaran apa saja yang tersedia?", 
-            answer: "Kami menerima transfer bank (BCA, Mandiri, BRI, BNI), e-wallet (OVO, DANA, GoPay, ShopeePay), QRIS, serta COD untuk area Banyuwangi." 
-          }
-        ]);
-      }
-    } catch (error: any) {
-      console.error("Gagal memuat data kontak:", error.message);
-    } finally {
-      setLoading(false);
-    }
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleChange = (field: keyof ContactsState, value: string) => {
-    setContacts((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleFaqChange = (index: number, field: 'question' | 'answer', value: string) => {
-    const updatedFaqs = [...faqs];
-    updatedFaqs[index][field] = value;
-    setFaqs(updatedFaqs);
-  };
-
-  const handleAddFaq = () => {
-    setFaqs([...faqs, { question: "", answer: "" }]);
-  };
-
-  const handleDeleteFaq = async (index: number, id?: string) => {
-    if (id) {
-      await supabase.from("faqs").delete().eq("id", id);
-    }
-    const updatedFaqs = faqs.filter((_, i) => i !== index);
-    setFaqs(updatedFaqs);
-    setNotification("Pertanyaan Umum (FAQ) berhasil dihapus!");
-    setTimeout(() => setNotification(""), 3000);
-  };
-
-  const handleSaveContact = async (sectionName: string) => {
+  const handleSaveSection = async (
+    sectionName: string,
+    payload: Record<string, string>
+  ) => {
     setSavingSection(sectionName);
+    setStatusMsg(null);
+
     try {
       const { error } = await supabase.from("contacts").upsert({
         id: "informasi_utama",
-        ...contacts,
+        ...payload,
+        updated_at: new Date().toISOString(),
       });
 
       if (error) throw error;
-      setNotification(`Berhasil menyimpan data ${sectionName} ke Database!`);
-      setTimeout(() => setNotification(""), 3000);
-    } catch (error: any) {
-      alert("Gagal menyimpan: " + error.message);
+
+      setStatusMsg({
+        type: "success",
+        text: `Data ${sectionName} berhasil disimpan!`,
+      });
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : `Gagal menyimpan data ${sectionName}.`;
+      setStatusMsg({
+        type: "error",
+        text: errorMessage,
+      });
     } finally {
       setSavingSection(null);
     }
   };
 
-  // Fungsi khusus untuk mengosongkan field tertentu di database
-  const handleDeleteFields = async (fieldsToClear: (keyof ContactsState)[], sectionName: string) => {
-    setContacts((prev) => {
-      const updated = { ...prev };
-      fieldsToClear.forEach((field) => {
-        updated[field] = "";
-      });
-      return updated;
-    });
-
-    try {
-      const clearData: any = {};
-      fieldsToClear.forEach((field) => {
-        clearData[field] = "";
-      });
-
-      const { error } = await supabase
-        .from("contacts")
-        .update({ ...clearData })
-        .eq("id", "informasi_utama");
-
-      if (error) throw error;
-
-      setNotification(`Berhasil mengosongkan data ${sectionName}!`);
-      setTimeout(() => setNotification(""), 3000);
-    } catch (error: any) {
-      alert("Gagal menghapus data: " + error.message);
-    }
+  const handleClearSection = async (
+    sectionName: string,
+    emptyFields: Record<string, string>
+  ) => {
+    if (!confirm(`Kosongkan data ${sectionName}?`)) return;
+    setForm((prev) => ({ ...prev, ...emptyFields }));
+    await handleSaveSection(sectionName, emptyFields);
   };
 
-  const handleSaveFaqs = async () => {
+  const handleFaqFieldChange = (
+    index: number,
+    key: "question" | "answer",
+    value: string
+  ) => {
+    setFaqItems((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, [key]: value } : item))
+    );
+  };
+
+  const handleAddFaq = () => {
+    setFaqItems((prev) => [...prev, { question: "", answer: "" }]);
+  };
+
+  const handleRemoveFaq = (index: number) => {
+    setFaqItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveAllFaqs = async () => {
     setSavingSection("FAQ");
+    setStatusMsg(null);
+
     try {
-      for (const faq of faqs) {
-        if (!faq.question.trim()) continue;
+      const cleanedFaqs = faqItems.filter(
+        (item) => item.question.trim() !== "" || item.answer.trim() !== ""
+      );
 
-        if (faq.id) {
-          const { error } = await supabase
-            .from("faqs")
-            .update({ question: faq.question, answer: faq.answer })
-            .eq("id", faq.id);
+      await supabase
+        .from("faqs")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000");
 
-          if (error) throw error;
-        } else {
-          const { error } = await supabase
-            .from("faqs")
-            .insert({ question: faq.question, answer: faq.answer });
-
-          if (error) throw error;
-        }
+      if (cleanedFaqs.length > 0) {
+        const { error } = await supabase.from("faqs").insert(
+          cleanedFaqs.map((item) => ({
+            question: item.question.trim(),
+            answer: item.answer.trim(),
+          }))
+        );
+        if (error) throw error;
       }
 
-      setNotification("Berhasil menyimpan seluruh Perubahan FAQ ke Database!");
-      setTimeout(() => setNotification(""), 3000);
-      await fetchData();
-    } catch (error: any) {
-      alert("Gagal menyimpan FAQ: " + error.message);
-      console.error("Error detail:", error);
+      setStatusMsg({
+        type: "success",
+        text: "Seluruh perubahan FAQ berhasil disimpan!",
+      });
+    } catch (err: unknown) {
+      setStatusMsg({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Gagal menyimpan daftar FAQ.",
+      });
     } finally {
       setSavingSection(null);
     }
@@ -222,317 +239,486 @@ export default function AdminKontakPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh] text-[#5c0f1c] font-serif text-sm">
-        Memuat panel admin kontak...
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2] text-[#3b0912] font-semibold">
+        Memuat informasi toko...
       </div>
     );
   }
 
   return (
-    <div className="p-6 md:p-10 space-y-8 max-w-7xl mx-auto bg-[#FAF8F5] min-h-screen text-gray-800 font-sans">
-      
-      {/* Header Halaman Admin */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#EBE3D5] pb-6">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-[#5c0f1c]/10 border border-[#5c0f1c]/20 rounded-2xl text-[#5c0f1c]">
+    <div className="min-h-screen bg-[#FAF7F2] text-[#2B211B] py-10 px-4 sm:px-8 font-sans">
+      <div className="max-w-7xl mx-auto space-y-8">
+        {/* HEADER */}
+        <div className="flex items-start gap-4 border-b border-[#EBE3D5] pb-6">
+          <div className="w-12 h-12 rounded-2xl bg-[#3b0912]/10 text-[#3b0912] flex items-center justify-center shrink-0">
             <FontAwesomeIcon icon={faAddressBook} className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-serif font-bold text-[#3b0912]">Kelola Kontak & Informasi Toko</h1>
-            <p className="text-xs text-gray-500 mt-1 font-light">
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#26060C]">
+              Kelola Kontak &amp; Informasi Toko
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1">
               Sesuaikan nomor layanan, media sosial, alamat, jam operasional, dan FAQ yang tampil di halaman website utama.
             </p>
           </div>
         </div>
-      </div>
 
-      {notification && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3.5 rounded-2xl text-xs font-semibold shadow-sm flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          {notification}
-        </div>
-      )}
+        {/* NOTIFIKASI */}
+        {statusMsg && (
+          <div
+            className={`p-4 rounded-2xl border flex items-center gap-3 text-sm font-medium ${
+              statusMsg.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            <FontAwesomeIcon
+              icon={
+                statusMsg.type === "success"
+                  ? faCheckCircle
+                  : faExclamationCircle
+              }
+              className="w-4 h-4 shrink-0"
+            />
+            <span>{statusMsg.text}</span>
+          </div>
+        )}
 
-      {/* Grid Kartu Pengaturan Kontak */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {/* WhatsApp */}
-        <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:border-[#5c0f1c]/30 transition">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner">
-                <FontAwesomeIcon icon={faWhatsapp} className="w-5 h-5" />
+        {/* GRID 4 KARTU HORIZONTAL */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          {/* 1. WHATSAPP */}
+          <div className="bg-white rounded-3xl p-6 shadow-xs border border-[#EBE3D5] flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={faWhatsapp} className="w-5 h-5" />
+                </div>
+                <h2 className="text-lg font-serif font-bold text-[#26060C]">
+                  WhatsApp
+                </h2>
               </div>
-              <h3 className="text-sm font-serif font-bold text-gray-900">WhatsApp</h3>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                    Nomor Utama (Admin 1)
+                  </label>
+                  <input
+                    type="text"
+                    name="whatsapp1"
+                    value={form.whatsapp1}
+                    onChange={handleChange}
+                    placeholder="089509604700"
+                    className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                    Nomor Cadangan (Admin 2)
+                  </label>
+                  <input
+                    type="text"
+                    name="whatsapp2"
+                    value={form.whatsapp2}
+                    onChange={handleChange}
+                    placeholder=""
+                    className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+                  />
+                </div>
+              </div>
             </div>
-            <div className="space-y-3 mb-5">
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={savingSection === "WhatsApp"}
+                onClick={() =>
+                  handleSaveSection("WhatsApp", {
+                    whatsapp1: form.whatsapp1,
+                    whatsapp2: form.whatsapp2,
+                  })
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold py-3 px-4 rounded-2xl text-xs cursor-pointer transition disabled:opacity-50"
+              >
+                {savingSection === "WhatsApp" ? (
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan</span>
+              </button>
+
+              <button
+                type="button"
+                title="Hapus data WhatsApp"
+                onClick={() =>
+                  handleClearSection("WhatsApp", {
+                    whatsapp1: "",
+                    whatsapp2: "",
+                  })
+                }
+                className="w-11 h-11 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-500 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 2. INSTAGRAM */}
+          <div className="bg-white rounded-3xl p-6 shadow-xs border border-[#EBE3D5] flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-pink-50 text-pink-600 flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={faInstagram} className="w-5 h-5" />
+                </div>
+                <h2 className="text-lg font-serif font-bold text-[#26060C]">
+                  Instagram
+                </h2>
+              </div>
+
               <div>
-                <label className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1 block">Nomor Utama (Admin 1)</label>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Username / Link
+                </label>
                 <input
                   type="text"
-                  value={contacts.whatsapp1}
-                  onChange={(e) => handleChange("whatsapp1", e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1 block">Nomor Cadangan (Admin 2)</label>
-                <input
-                  type="text"
-                  value={contacts.whatsapp2}
-                  onChange={(e) => handleChange("whatsapp2", e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-                />
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSaveContact("WhatsApp")}
-              disabled={savingSection === "WhatsApp"}
-              className="flex-1 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
-            >
-              {savingSection === "WhatsApp" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
-              Simpan
-            </button>
-            <button
-              onClick={() => handleDeleteFields(["whatsapp1", "whatsapp2"], "WhatsApp")}
-              className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs transition cursor-pointer"
-              title="Kosongkan WhatsApp"
-            >
-              <FontAwesomeIcon icon={faTrashCan} />
-            </button>
-          </div>
-        </div>
-
-        {/* Instagram */}
-        <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:border-[#5c0f1c]/30 transition">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-pink-50 border border-pink-100 flex items-center justify-center text-pink-600 shadow-inner">
-                <FontAwesomeIcon icon={faInstagram} className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-serif font-bold text-gray-900">Instagram</h3>
-            </div>
-            <div className="mb-5">
-              <label className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1 block">Username / Link</label>
-              <input
-                type="text"
-                value={contacts.instagram}
-                onChange={(e) => handleChange("instagram", e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSaveContact("Instagram")}
-              disabled={savingSection === "Instagram"}
-              className="flex-1 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
-            >
-              {savingSection === "Instagram" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
-              Simpan
-            </button>
-            <button
-              onClick={() => handleDeleteFields(["instagram"], "Instagram")}
-              className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs transition cursor-pointer"
-              title="Kosongkan Instagram"
-            >
-              <FontAwesomeIcon icon={faTrashCan} />
-            </button>
-          </div>
-        </div>
-
-        {/* TikTok */}
-        <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:border-[#5c0f1c]/30 transition">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-black shadow-inner">
-                <FontAwesomeIcon icon={faTiktok} className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-serif font-bold text-gray-900">TikTok Shop</h3>
-            </div>
-            <div className="mb-5">
-              <label className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1 block">Username / Link</label>
-              <input
-                type="text"
-                value={contacts.tiktok}
-                onChange={(e) => handleChange("tiktok", e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSaveContact("TikTok")}
-              disabled={savingSection === "TikTok"}
-              className="flex-1 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
-            >
-              {savingSection === "TikTok" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
-              Simpan
-            </button>
-            <button
-              onClick={() => handleDeleteFields(["tiktok"], "TikTok")}
-              className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs transition cursor-pointer"
-              title="Kosongkan TikTok"
-            >
-              <FontAwesomeIcon icon={faTrashCan} />
-            </button>
-          </div>
-        </div>
-
-        {/* Jam Operasional */}
-        <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:border-[#5c0f1c]/30 transition">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shadow-inner">
-                <FontAwesomeIcon icon={faClock} className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-serif font-bold text-gray-900">Jam Operasional</h3>
-            </div>
-            <div className="space-y-2 mb-5">
-              <div>
-                <label className="text-[9px] uppercase font-bold text-gray-400">Senin – Sabtu</label>
-                <input
-                  type="text"
-                  value={contacts.jam_operasional_senin_sabtu}
-                  onChange={(e) => handleChange("jam_operasional_senin_sabtu", e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-1.5 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-                />
-              </div>
-              <div>
-                <label className="text-[9px] uppercase font-bold text-gray-400">Minggu</label>
-                <input
-                  type="text"
-                  value={contacts.jam_operasional_minggu}
-                  onChange={(e) => handleChange("jam_operasional_minggu", e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-xl px-3 py-1.5 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
+                  name="instagram"
+                  value={form.instagram}
+                  onChange={handleChange}
+                  placeholder="suryasnack.banyuwangi"
+                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
                 />
               </div>
             </div>
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={savingSection === "Instagram"}
+                onClick={() =>
+                  handleSaveSection("Instagram", {
+                    instagram: form.instagram,
+                  })
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold py-3 px-4 rounded-2xl text-xs cursor-pointer transition disabled:opacity-50"
+              >
+                {savingSection === "Instagram" ? (
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan</span>
+              </button>
+
+              <button
+                type="button"
+                title="Hapus data Instagram"
+                onClick={() =>
+                  handleClearSection("Instagram", { instagram: "" })
+                }
+                className="w-11 h-11 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-500 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSaveContact("Jam Operasional")}
-              disabled={savingSection === "Jam Operasional"}
-              className="flex-1 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
-            >
-              {savingSection === "Jam Operasional" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
-              Simpan
-            </button>
-            <button
-              onClick={() => handleDeleteFields(["jam_operasional_senin_sabtu", "jam_operasional_minggu"], "Jam Operasional")}
-              className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs transition cursor-pointer"
-              title="Kosongkan Jam Operasional"
-            >
-              <FontAwesomeIcon icon={faTrashCan} />
-            </button>
+
+          {/* 3. TIKTOK SHOP */}
+          <div className="bg-white rounded-3xl p-6 shadow-xs border border-[#EBE3D5] flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-neutral-100 text-neutral-900 flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={faTiktok} className="w-4 h-4" />
+                </div>
+                <h2 className="text-lg font-serif font-bold text-[#26060C]">
+                  TikTok Shop
+                </h2>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Username / Link
+                </label>
+                <input
+                  type="text"
+                  name="tiktok"
+                  value={form.tiktok}
+                  onChange={handleChange}
+                  placeholder="suryasnack_"
+                  className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={savingSection === "TikTok Shop"}
+                onClick={() =>
+                  handleSaveSection("TikTok Shop", {
+                    tiktok: form.tiktok,
+                  })
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold py-3 px-4 rounded-2xl text-xs cursor-pointer transition disabled:opacity-50"
+              >
+                {savingSection === "TikTok Shop" ? (
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan</span>
+              </button>
+
+              <button
+                type="button"
+                title="Hapus data TikTok Shop"
+                onClick={() =>
+                  handleClearSection("TikTok Shop", { tiktok: "" })
+                }
+                className="w-11 h-11 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-500 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 4. JAM OPERASIONAL */}
+          <div className="bg-white rounded-3xl p-6 shadow-xs border border-[#EBE3D5] flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <FontAwesomeIcon icon={faClock} className="w-4 h-4" />
+                </div>
+                <h2 className="text-lg font-serif font-bold text-[#26060C]">
+                  Jam Operasional
+                </h2>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                    Senin – Sabtu
+                  </label>
+                  <input
+                    type="text"
+                    name="jam_operasional_senin_sabtu"
+                    value={form.jam_operasional_senin_sabtu}
+                    onChange={handleChange}
+                    placeholder="08.00 – 21.30 WIB"
+                    className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                    Minggu
+                  </label>
+                  <input
+                    type="text"
+                    name="jam_operasional_minggu"
+                    value={form.jam_operasional_minggu}
+                    onChange={handleChange}
+                    placeholder="08.30 – 21.00 WIB"
+                    className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={savingSection === "Jam Operasional"}
+                onClick={() =>
+                  handleSaveSection("Jam Operasional", {
+                    jam_operasional_senin_sabtu:
+                      form.jam_operasional_senin_sabtu,
+                    jam_operasional_minggu: form.jam_operasional_minggu,
+                  })
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold py-3 px-4 rounded-2xl text-xs cursor-pointer transition disabled:opacity-50"
+              >
+                {savingSection === "Jam Operasional" ? (
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan</span>
+              </button>
+
+              <button
+                type="button"
+                title="Hapus data Jam Operasional"
+                onClick={() =>
+                  handleClearSection("Jam Operasional", {
+                    jam_operasional_senin_sabtu: "",
+                    jam_operasional_minggu: "",
+                  })
+                }
+                className="w-11 h-11 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-500 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
-      </div>
-
-      {/* Alamat Lengkap Toko */}
-      <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 md:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 flex-1">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+        {/* 5. ALAMAT LENGKAP TOKO & TITIK MAPS */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-[#EBE3D5] space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <FontAwesomeIcon icon={faLocationDot} className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-serif font-bold text-gray-900">Alamat Lengkap Toko & Titik Maps</h3>
+            <h2 className="text-lg font-serif font-bold text-[#26060C]">
+              Alamat Lengkap Toko &amp; Titik Maps
+            </h2>
           </div>
-          <textarea
-            rows={2}
-            value={contacts.alamat}
-            onChange={(e) => handleChange("alamat", e.target.value)}
-            className="w-full bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-3 text-xs text-gray-800 focus:outline-none focus:border-[#5c0f1c] resize-none"
-          />
-        </div>
-        <div className="flex items-center gap-2 h-fit self-end md:self-center">
-          <button
-            onClick={() => handleSaveContact("Alamat")}
-            disabled={savingSection === "Alamat"}
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold px-7 py-3.5 rounded-2xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md flex items-center gap-2"
-          >
-            {savingSection === "Alamat" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />} Simpan Alamat
-          </button>
-          <button
-            onClick={() => handleDeleteFields(["alamat"], "Alamat")}
-            className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-3.5 rounded-2xl text-xs transition cursor-pointer"
-            title="Kosongkan Alamat"
-          >
-            <FontAwesomeIcon icon={faTrashCan} />
-          </button>
-        </div>
-      </div>
 
-      {/* Kelola Pertanyaan Umum (FAQ) */}
-      <div className="bg-white border border-[#EBE3D5] rounded-3xl p-6 md:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#EBE3D5] pb-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-50 text-amber-700 rounded-2xl border border-amber-200/50">
-              <FontAwesomeIcon icon={faCircleQuestion} className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-serif font-bold text-[#3b0912]">Kelola Pertanyaan Umum (FAQ)</h2>
-              <p className="text-xs text-gray-500">Tambah, ubah, atau hapus daftar pertanyaan pelanggan di halaman kontak.</p>
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+            <textarea
+              rows={2}
+              name="alamat"
+              value={form.alamat}
+              onChange={handleChange}
+              placeholder="Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431"
+              className="flex-1 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl px-4 py-3 text-sm text-[#2B211B] focus:outline-none focus:bg-white focus:border-[#3b0912]"
+            />
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                disabled={savingSection === "Alamat"}
+                onClick={() =>
+                  handleSaveSection("Alamat", {
+                    alamat: form.alamat,
+                  })
+                }
+                className="inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold px-6 py-3.5 rounded-2xl text-xs uppercase tracking-wider cursor-pointer transition disabled:opacity-50"
+              >
+                {savingSection === "Alamat" ? (
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+                )}
+                <span>Simpan Alamat</span>
+              </button>
+
+              <button
+                type="button"
+                title="Hapus alamat"
+                onClick={() =>
+                  handleClearSection("Alamat", { alamat: "" })
+                }
+                className="w-11 h-11 rounded-2xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-500 flex items-center justify-center cursor-pointer transition shrink-0"
+              >
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleAddFaq}
-            className="inline-flex items-center gap-2 bg-[#FAF8F5] border border-[#EBE3D5] hover:border-[#5c0f1c] text-gray-700 font-bold px-4 py-2.5 rounded-xl text-xs transition cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} /> Tambah Pertanyaan Baru
-          </button>
         </div>
 
-        <div className="space-y-4">
-          {faqs.map((faq, index) => (
-            <div key={faq.id || index} className="p-5 rounded-2xl border border-[#EBE3D5] bg-[#FAF8F5]/50 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-serif font-bold text-[#5c0f1c]">Pertanyaan #{index + 1}</span>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteFaq(index, faq.id)}
-                  className="text-rose-600 hover:text-rose-700 text-xs p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer flex items-center gap-1.5 font-semibold"
-                >
-                  <FontAwesomeIcon icon={faTrashCan} /> Hapus
-                </button>
+        {/* 6. KELOLA PERTANYAAN UMUM (FAQ) */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-[#EBE3D5] space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EBE3D5]">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <FontAwesomeIcon icon={faCircleQuestion} className="w-4 h-4" />
               </div>
-              <div className="space-y-2.5">
-                <input
-                  type="text"
-                  value={faq.question}
-                  onChange={(e) => handleFaqChange(index, 'question', e.target.value)}
-                  placeholder="Tuliskan pertanyaan pelanggan..."
-                  className="w-full bg-white border border-[#EBE3D5] rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-800 focus:outline-none focus:border-[#5c0f1c]"
-                />
-                <textarea
-                  rows={2}
-                  value={faq.answer}
-                  onChange={(e) => handleFaqChange(index, 'answer', e.target.value)}
-                  placeholder="Tuliskan jawaban yang informatif..."
-                  className="w-full bg-white border border-[#EBE3D5] rounded-xl px-3.5 py-2.5 text-xs text-gray-700 focus:outline-none focus:border-[#5c0f1c] resize-none font-light"
-                />
+              <div>
+                <h2 className="text-lg font-serif font-bold text-[#26060C]">
+                  Kelola Pertanyaan Umum (FAQ)
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Tambah, ubah, atau hapus daftar pertanyaan pelanggan di halaman kontak.
+                </p>
               </div>
             </div>
-          ))}
-        </div>
 
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={handleSaveFaqs}
-            disabled={savingSection === "FAQ"}
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold px-7 py-3 rounded-2xl text-xs uppercase tracking-wider shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {savingSection === "FAQ" ? <FontAwesomeIcon icon={faSpinner} className="animate-spin" /> : <FontAwesomeIcon icon={faFloppyDisk} />}
-            Simpan Seluruh Perubahan FAQ
-          </button>
+            <button
+              type="button"
+              onClick={handleAddFaq}
+              className="bg-[#FAF8F5] hover:bg-[#EBE3D5]/60 text-[#26060C] border border-[#EBE3D5] text-xs font-bold px-4 py-2.5 rounded-2xl transition flex items-center gap-2 cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faPlus} className="w-3 h-3" />
+              <span>Tambah Pertanyaan Baru</span>
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {faqItems.map((item, idx) => (
+              <div
+                key={idx}
+                className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#5c0f1c] uppercase tracking-wider">
+                    Pertanyaan #{idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFaq(idx)}
+                    className="text-rose-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer bg-white px-3 py-1 rounded-lg border border-rose-200"
+                  >
+                    <FontAwesomeIcon icon={faTrash} />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                    Pertanyaan
+                  </label>
+                  <input
+                    type="text"
+                    value={item.question}
+                    onChange={(e) =>
+                      handleFaqFieldChange(idx, "question", e.target.value)
+                    }
+                    placeholder="Masukkan pertanyaan..."
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-gray-800 focus:outline-none focus:border-[#3b0912]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                    Jawaban
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={item.answer}
+                    onChange={(e) =>
+                      handleFaqFieldChange(idx, "answer", e.target.value)
+                    }
+                    placeholder="Masukkan jawaban..."
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 focus:outline-none focus:border-[#3b0912]"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="button"
+              disabled={savingSection === "FAQ"}
+              onClick={handleSaveAllFaqs}
+              className="inline-flex items-center gap-2 bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-300 font-bold px-6 py-3.5 rounded-2xl text-xs uppercase tracking-wider cursor-pointer transition disabled:opacity-50"
+            >
+              {savingSection === "FAQ" ? (
+                <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FontAwesomeIcon icon={faFloppyDisk} className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {savingSection === "FAQ"
+                  ? "Menyimpan..."
+                  : "Simpan Seluruh Perubahan FAQ"}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
-
     </div>
   );
 }

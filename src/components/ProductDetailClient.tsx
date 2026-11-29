@@ -27,8 +27,8 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { useCart } from '@/context/CartProvider';
-import { useStoreContact } from '@/context/ContactProvider';
 import { useLanguage } from '@/context/LanguageContext';
+import { supabase } from '@/lib/supabase';
 
 export interface ProductVariantItem {
   id?: string;
@@ -81,6 +81,15 @@ interface ProductDetailClientProps {
 
 const GLOBAL_TR_CACHE = new Map<string, string>();
 
+// Format nomor WA lokal (08...) menjadi format internasional (628...)
+function formatWaNumber(num: string): string {
+  let clean = num.replace(/\D/g, '');
+  if (clean.startsWith('0')) {
+    clean = '62' + clean.slice(1);
+  }
+  return clean;
+}
+
 // Pisahkan emoji di awal baris (seperti 💛 atau 📍) sebelum dikirim ke API translate
 function extractLeadingEmoji(text: string): { prefix: string; coreText: string } {
   const match = text.match(/^([\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+)(.*)$/u);
@@ -121,8 +130,59 @@ export default function ProductDetailClient({
 }: ProductDetailClientProps) {
   const router = useRouter();
   const { addToCart } = useCart();
-  const { getWaLink } = useStoreContact();
   const { lang } = useLanguage();
+
+  // State 2 nomor WhatsApp dari Supabase
+  const [waNumbers, setWaNumbers] = useState<{ wa1: string; wa2: string }>({
+    wa1: '089509604700',
+    wa2: '',
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchWhatsAppNumbers() {
+      try {
+        const [{ data: contactData }, { data: storeData }] = await Promise.all([
+          supabase
+            .from('contacts')
+            .select('whatsapp1, whatsapp2')
+            .eq('id', 'informasi_utama')
+            .maybeSingle(),
+          supabase
+            .from('store_settings')
+            .select('whatsapp_number, whatsapp_number_2')
+            .eq('id', 'main')
+            .maybeSingle(),
+        ]);
+
+        if (!isMounted) return;
+
+        const primary =
+          contactData?.whatsapp1?.trim() ||
+          storeData?.whatsapp_number?.trim() ||
+          '089509604700';
+
+        const secondary =
+          contactData?.whatsapp2 !== undefined && contactData?.whatsapp2 !== null
+            ? contactData.whatsapp2.trim()
+            : storeData?.whatsapp_number_2?.trim() || '';
+
+        setWaNumbers({
+          wa1: primary,
+          wa2: secondary,
+        });
+      } catch (err) {
+        console.error('Gagal memuat nomor WhatsApp admin:', err);
+      }
+    }
+
+    fetchWhatsAppNumbers();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const [translatedDict, setTranslatedDict] = useState<Record<string, string>>({});
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
@@ -240,13 +300,8 @@ export default function ProductDetailClient({
         }
       };
 
-      // 1. Produk utama
       collectItemFields(product);
-
-      // 2. Semua varian (jika ada)
       validVariants.forEach((variant) => collectItemFields(variant));
-
-      // 3. Produk rekomendasi
       relatedProducts.forEach((rel) => {
         if (lang === 'en' && !rel.name_en) enqueueText(rel.name);
         if (lang === 'id') enqueueText(rel.name);
@@ -325,7 +380,6 @@ export default function ProductDetailClient({
     };
   }, [lang, product, validVariants, relatedProducts, storageKey]);
 
-  // Helper resolusi teks tunggal (judul, nama produk, badge)
   const resolveText = (
     idVal: unknown,
     enVal: unknown,
@@ -348,7 +402,6 @@ export default function ProductDetailClient({
     return fallbackId;
   };
 
-  // Helper resolusi teks paragraf panjang (About This Product & Packaging Standard) per baris
   const resolveParagraphBlock = (
     idVal: unknown,
     enVal: unknown,
@@ -385,7 +438,6 @@ export default function ProductDetailClient({
     return fallbackId;
   };
 
-  // Helper resolusi list baris (Key Highlights & Ingredients)
   const resolveListLines = (
     idRaw: unknown,
     enRaw: unknown,
@@ -432,6 +484,8 @@ export default function ProductDetailClient({
       estTotal: 'Total Estimasi:',
       addToCartBtn: 'TAMBAHKAN KE KERANJANG',
       waBtn: 'Tanya-Tanya Produk via WhatsApp',
+      waAdmin1Btn: 'WhatsApp Admin 1',
+      waAdmin2Btn: 'WhatsApp Admin 2',
       halalBadge: '100% Halal & Tanpa Pengawet',
       shippingBadge: 'Pengiriman Seluruh Nusantara',
       modalTag: 'Keranjang Belanja',
@@ -470,6 +524,8 @@ export default function ProductDetailClient({
       estTotal: 'Estimated Total:',
       addToCartBtn: 'ADD TO CART',
       waBtn: 'Ask About Product via WhatsApp',
+      waAdmin1Btn: 'WhatsApp Admin 1',
+      waAdmin2Btn: 'WhatsApp Admin 2',
       halalBadge: '100% Halal & Preservative-Free',
       shippingBadge: 'Nationwide Shipping',
       modalTag: 'Shopping Cart',
@@ -532,7 +588,6 @@ export default function ProductDetailClient({
     return cat;
   };
 
-  // 1. ISI TAB DESCRIPTION & HIGHLIGHTS
   const activeDescription = activeVariant
     ? resolveParagraphBlock(
         activeVariant.description ||
@@ -566,7 +621,6 @@ export default function ProductDetailClient({
     ]
   );
 
-  // 2. ISI TAB INGREDIENTS & PACKAGING
   const ingredientLines = resolveListLines(
     (activeVariant && activeVariant.ingredients) || product.ingredients,
     (activeVariant && activeVariant.ingredients_en) || product.ingredients_en,
@@ -592,7 +646,6 @@ export default function ProductDetailClient({
         'Packed using hygienic transparent mica box / airtight standing pouch packaging.'
       );
 
-  // 3. ISI TAB ORDERING PROCESS
   const orderSteps: [string, string][] =
     lang === 'en'
       ? [
@@ -704,7 +757,8 @@ export default function ProductDetailClient({
     setShowModal(true);
   };
 
-  const handleAskWhatsApp = () => {
+  const handleAskWhatsApp = (targetPhone: string) => {
+    const cleanPhone = formatWaNumber(targetPhone || waNumbers.wa1);
     const variantInfo = activeVariant
       ? ` (${t.variantLabel} ${activeVariantDisplayName})`
       : '';
@@ -712,8 +766,15 @@ export default function ProductDetailClient({
       lang === 'en'
         ? `Hello Admin Surya Snack 👋, I would like to inquire about the product *${activeProductName}${variantInfo}* priced at *${formatRupiah(currentPrice)}*. Please provide info, thank you!`
         : `Halo Kak Admin Surya Snack 👋, saya ingin bertanya-tanya mengenai produk *${activeProductName}${variantInfo}* seharga *${formatRupiah(currentPrice)}*. Mohon informasinya ya, terima kasih!`;
-    window.open(getWaLink(text), '_blank');
+    window.open(
+      `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`,
+      '_blank'
+    );
   };
+
+  const hasSecondWa = Boolean(
+    waNumbers.wa2 && formatWaNumber(waNumbers.wa2).length >= 8
+  );
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -1041,14 +1102,37 @@ export default function ProductDetailClient({
                   <span>{t.addToCartBtn}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleAskWhatsApp}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-xs font-extrabold text-white bg-[#18C95A] hover:bg-[#15b550] shadow-xs transition-all uppercase tracking-wider cursor-pointer active:scale-95"
-                >
-                  <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4 text-base" />
-                  <span>{t.waBtn}</span>
-                </button>
+                {/* TOMBOL TANYA WHATSAPP (OTOMATIS 1 ATAU 2 NOMOR DARI SUPABASE) */}
+                {hasSecondWa ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleAskWhatsApp(waNumbers.wa1)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full py-3 px-3 text-[11px] font-extrabold text-white bg-[#18C95A] hover:bg-[#15b550] shadow-xs transition-all uppercase tracking-wide whitespace-nowrap cursor-pointer active:scale-95"
+                    >
+                      <FontAwesomeIcon icon={faWhatsapp} className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.waAdmin1Btn}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleAskWhatsApp(waNumbers.wa2)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full py-3 px-3 text-[11px] font-extrabold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-all uppercase tracking-wide whitespace-nowrap cursor-pointer active:scale-95"
+                    >
+                      <FontAwesomeIcon icon={faWhatsapp} className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t.waAdmin2Btn}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAskWhatsApp(waNumbers.wa1)}
+                    className="flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-xs font-extrabold text-white bg-[#18C95A] hover:bg-[#15b550] shadow-xs transition-all uppercase tracking-wider cursor-pointer active:scale-95"
+                  >
+                    <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4 text-base" />
+                    <span>{t.waBtn}</span>
+                  </button>
+                )}
               </div>
             </div>
 

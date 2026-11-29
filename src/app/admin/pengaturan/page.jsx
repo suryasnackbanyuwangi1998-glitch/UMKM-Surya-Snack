@@ -163,9 +163,10 @@ const INITIAL_FORM = {
     },
   ],
 
-  // Kontak (store_settings)
+  // Kontak (store_settings & contacts)
   store_name: "Surya Snack Banyuwangi",
-  whatsapp_number: "6281249609957",
+  whatsapp_number: "089509604700",
+  whatsapp_number_2: "",
   whatsapp_message:
     "Halo Admin Surya Snack, saya ingin bertanya tentang produk oleh-oleh.",
   tiktok_shop_url: "",
@@ -203,8 +204,24 @@ async function upsertWithFallback(tableName, payload) {
   const { error } = await supabase.from(tableName).upsert(payload);
   if (!error) return { error: null, strippedEn: false };
 
+  // Jika gagal karena kolom whatsapp_number_2 belum ada di store_settings, coba simpan tanpa kolom tersebut
+  if (
+    error.message &&
+    error.message.toLowerCase().includes("whatsapp_number_2")
+  ) {
+    const withoutWa2 = { ...payload };
+    delete withoutWa2.whatsapp_number_2;
+    const { error: retryWa2Err } = await supabase
+      .from(tableName)
+      .upsert(withoutWa2);
+    if (!retryWa2Err) return { error: null, strippedEn: false };
+  }
+
   const fallbackPayload = stripEnglishKeys(payload);
-  const { error: retryErr } = await supabase.from(tableName).upsert(fallbackPayload);
+  delete fallbackPayload.whatsapp_number_2;
+  const { error: retryErr } = await supabase
+    .from(tableName)
+    .upsert(fallbackPayload);
   if (!retryErr) {
     return { error: null, strippedEn: true };
   }
@@ -228,6 +245,7 @@ export default function AdminPengaturanPage() {
         const [
           { data: storeData, error: storeErr },
           { data: aboutData, error: aboutErr },
+          { data: contactData, error: contactErr },
         ] = await Promise.all([
           supabase
             .from("store_settings")
@@ -239,11 +257,17 @@ export default function AdminPengaturanPage() {
             .select("*")
             .eq("id", "main")
             .maybeSingle(),
+          supabase
+            .from("contacts")
+            .select("whatsapp1, whatsapp2")
+            .eq("id", "informasi_utama")
+            .maybeSingle(),
         ]);
 
         if (!isMounted) return;
         if (storeErr) console.warn("Info store_settings:", storeErr);
         if (aboutErr) console.warn("Info about_content:", aboutErr);
+        if (contactErr) console.warn("Info contacts:", contactErr);
 
         setForm((prev) => {
           const merged = { ...prev };
@@ -261,6 +285,19 @@ export default function AdminPengaturanPage() {
             });
           }
 
+          // Ambil nomor WA Admin 1 & Admin 2 dari tabel contacts jika tersedia
+          if (contactData) {
+            if (contactData.whatsapp1) {
+              merged.whatsapp_number = contactData.whatsapp1;
+            }
+            if (
+              contactData.whatsapp2 !== null &&
+              contactData.whatsapp2 !== undefined
+            ) {
+              merged.whatsapp_number_2 = contactData.whatsapp2;
+            }
+          }
+
           if (aboutData) {
             merged.subtitle = aboutData.subtitle ?? prev.subtitle;
             merged.title = aboutData.title ?? prev.title;
@@ -271,20 +308,30 @@ export default function AdminPengaturanPage() {
             merged.photo_quote = aboutData.photo_quote ?? prev.photo_quote;
 
             const rawStats =
-              Array.isArray(aboutData.stats_items) && aboutData.stats_items.length > 0
+              Array.isArray(aboutData.stats_items) &&
+              aboutData.stats_items.length > 0
                 ? aboutData.stats_items
                 : Array.isArray(aboutData.stats) && aboutData.stats.length > 0
                 ? aboutData.stats
                 : null;
 
             if (rawStats) merged.stats_items = rawStats;
-            if (Array.isArray(aboutData.timeline) && aboutData.timeline.length > 0) {
+            if (
+              Array.isArray(aboutData.timeline) &&
+              aboutData.timeline.length > 0
+            ) {
               merged.timeline = aboutData.timeline;
             }
-            if (Array.isArray(aboutData.pilar_misi) && aboutData.pilar_misi.length > 0) {
+            if (
+              Array.isArray(aboutData.pilar_misi) &&
+              aboutData.pilar_misi.length > 0
+            ) {
               merged.pilar_misi = aboutData.pilar_misi;
             }
-            if (Array.isArray(aboutData.nilai_items) && aboutData.nilai_items.length > 0) {
+            if (
+              Array.isArray(aboutData.nilai_items) &&
+              aboutData.nilai_items.length > 0
+            ) {
               merged.nilai_items = aboutData.nilai_items;
             }
           }
@@ -364,7 +411,9 @@ export default function AdminPengaturanPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success || !result.imageUrl) {
-        throw new Error(result.error || "Gagal mengunggah gambar ke Google Drive.");
+        throw new Error(
+          result.error || "Gagal mengunggah gambar ke Google Drive."
+        );
       }
 
       setForm((prev) => ({
@@ -457,6 +506,7 @@ export default function AdminPengaturanPage() {
         catalog_empty_btn_en: form.catalog_empty_btn_en,
         store_name: form.store_name,
         whatsapp_number: form.whatsapp_number,
+        whatsapp_number_2: form.whatsapp_number_2,
         whatsapp_message: form.whatsapp_message,
         tiktok_shop_url: form.tiktok_shop_url,
         instagram_url: form.instagram_url,
@@ -468,11 +518,22 @@ export default function AdminPengaturanPage() {
         updated_at: nowIso,
       };
 
-      const [{ error: aboutErr }, { error: storeErr, strippedEn }] =
-        await Promise.all([
-          supabase.from("about_content").upsert(aboutPayload),
-          upsertWithFallback("store_settings", storePayload),
-        ]);
+      const contactPayload = {
+        id: "informasi_utama",
+        whatsapp1: form.whatsapp_number,
+        whatsapp2: form.whatsapp_number_2,
+        updated_at: nowIso,
+      };
+
+      const [
+        { error: aboutErr },
+        { error: storeErr, strippedEn },
+        { error: contactErr },
+      ] = await Promise.all([
+        supabase.from("about_content").upsert(aboutPayload),
+        upsertWithFallback("store_settings", storePayload),
+        supabase.from("contacts").upsert(contactPayload),
+      ]);
 
       if (aboutErr) {
         throw new Error(
@@ -489,6 +550,15 @@ export default function AdminPengaturanPage() {
             storeErr.details ||
             storeErr.hint ||
             "Gagal menyimpan store_settings"
+        );
+      }
+
+      if (contactErr) {
+        throw new Error(
+          contactErr.message ||
+            contactErr.details ||
+            contactErr.hint ||
+            "Gagal menyimpan nomor WhatsApp ke tabel contacts"
         );
       }
 
@@ -635,7 +705,11 @@ export default function AdminPengaturanPage() {
           )}
 
           {activeTab === "kontak" && (
-            <TabKontak form={form} onChange={handleChange} />
+            <TabKontak
+              form={form}
+              onChange={handleChange}
+              onBatchChange={handleBatchChange}
+            />
           )}
 
           {activeTab === "login" && (

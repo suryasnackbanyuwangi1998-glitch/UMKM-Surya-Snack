@@ -1,7 +1,7 @@
 // src/app/keranjang/page.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -18,18 +18,77 @@ import {
   faCartPlus,
 } from '@fortawesome/free-solid-svg-icons';
 import { useCart, type CartItem } from '@/context/CartProvider';
-import { useStoreContact } from '@/context/ContactProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatRupiah } from '@/lib/products';
+import { supabase } from '@/lib/supabase';
+
+function formatWaNumber(num: string): string {
+  let clean = num.replace(/\D/g, '');
+  if (clean.startsWith('0')) {
+    clean = '62' + clean.slice(1);
+  }
+  return clean;
+}
 
 export default function KeranjangPage() {
   const { cart, updateQuantity, removeFromCart, clearCart, totalPrice, totalItems } = useCart();
-  const { waNumber } = useStoreContact();
   const { lang } = useLanguage();
 
   const [customerName, setCustomerName] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // State 2 nomor WhatsApp dari Supabase
+  const [waNumbers, setWaNumbers] = useState<{ wa1: string; wa2: string }>({
+    wa1: '089509604700',
+    wa2: '',
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchWhatsAppNumbers() {
+      try {
+        const [{ data: contactData }, { data: storeData }] = await Promise.all([
+          supabase
+            .from('contacts')
+            .select('whatsapp1, whatsapp2')
+            .eq('id', 'informasi_utama')
+            .maybeSingle(),
+          supabase
+            .from('store_settings')
+            .select('whatsapp_number, whatsapp_number_2')
+            .eq('id', 'main')
+            .maybeSingle(),
+        ]);
+
+        if (!isMounted) return;
+
+        const primary =
+          contactData?.whatsapp1?.trim() ||
+          storeData?.whatsapp_number?.trim() ||
+          '089509604700';
+
+        const secondary =
+          contactData?.whatsapp2 !== undefined && contactData?.whatsapp2 !== null
+            ? contactData.whatsapp2.trim()
+            : storeData?.whatsapp_number_2?.trim() || '';
+
+        setWaNumbers({
+          wa1: primary,
+          wa2: secondary,
+        });
+      } catch (err) {
+        console.error('Gagal memuat nomor WhatsApp admin:', err);
+      }
+    }
+
+    fetchWhatsAppNumbers();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const t = {
     id: {
@@ -66,6 +125,8 @@ export default function KeranjangPage() {
       modalTotal: 'Estimasi Total Harga:',
       editBtn: 'Kembali Edit',
       sendWaBtn: 'Kirim ke WhatsApp',
+      sendWaAdmin1Btn: 'Kirim ke WA Admin 1',
+      sendWaAdmin2Btn: 'Kirim ke WA Admin 2',
     },
     en: {
       back: 'Back to Catalog',
@@ -101,11 +162,15 @@ export default function KeranjangPage() {
       modalTotal: 'Estimated Total Price:',
       editBtn: 'Back to Edit',
       sendWaBtn: 'Send to WhatsApp',
+      sendWaAdmin1Btn: 'Send to WA Admin 1',
+      sendWaAdmin2Btn: 'Send to WA Admin 2',
     },
   }[lang];
 
-  const handleCheckoutWA = () => {
+  const handleCheckoutWA = (targetPhone: string) => {
     if (cart.length === 0) return;
+
+    const cleanPhone = formatWaNumber(targetPhone || waNumbers.wa1);
 
     let message =
       lang === 'en'
@@ -156,9 +221,13 @@ export default function KeranjangPage() {
         : `Halo Kak Admin, saya ingin bertanya-tanya seputar ketersediaan, rasa, dan detail dari produk-produk di atas ya. Mohon informasinya, terima kasih! 🙏`;
 
     const encodedMessage = encodeURIComponent(message);
-    window.open(`https://wa.me/${waNumber}?text=${encodedMessage}`, '_blank');
+    window.open(`https://wa.me/${cleanPhone}?text=${encodedMessage}`, '_blank');
     setIsModalOpen(false);
   };
+
+  const hasSecondWa = Boolean(
+    waNumbers.wa2 && formatWaNumber(waNumbers.wa2).length >= 8
+  );
 
   return (
     <div className="min-h-screen bg-white text-[#2B211B] font-serif pt-14 sm:pt-20 pb-24 selection:bg-[#5A0A14] selection:text-amber-100 antialiased">
@@ -474,22 +543,56 @@ export default function KeranjangPage() {
                 </div>
               </div>
 
-              <div className="p-5 bg-neutral-100 border-t border-neutral-200 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 bg-white hover:bg-neutral-200 text-[#5A0A14] font-bold py-3 rounded-full border border-neutral-300 text-xs uppercase tracking-wider transition cursor-pointer"
-                >
-                  {t.editBtn}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCheckoutWA}
-                  className="flex-1 bg-[#18C95A] hover:bg-[#15b550] text-white font-bold py-3 rounded-full shadow-sm text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <FontAwesomeIcon icon={faWhatsapp} className="text-base" />
-                  <span>{t.sendWaBtn}</span>
-                </button>
+              <div className="p-5 bg-neutral-100 border-t border-neutral-200 space-y-2.5">
+                {hasSecondWa ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCheckoutWA(waNumbers.wa1)}
+                        className="w-full bg-[#18C95A] hover:bg-[#15b550] text-white font-bold py-3 px-3 rounded-full shadow-sm text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <FontAwesomeIcon icon={faWhatsapp} className="text-base shrink-0" />
+                        <span>{t.sendWaAdmin1Btn}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCheckoutWA(waNumbers.wa2)}
+                        className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-3 rounded-full shadow-sm text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <FontAwesomeIcon icon={faWhatsapp} className="text-base shrink-0" />
+                        <span>{t.sendWaAdmin2Btn}</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsModalOpen(false)}
+                      className="w-full bg-white hover:bg-neutral-200 text-[#5A0A14] font-bold py-2.5 rounded-full border border-neutral-300 text-xs uppercase tracking-wider transition cursor-pointer"
+                    >
+                      {t.editBtn}
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsModalOpen(false)}
+                      className="flex-1 bg-white hover:bg-neutral-200 text-[#5A0A14] font-bold py-3 rounded-full border border-neutral-300 text-xs uppercase tracking-wider transition cursor-pointer"
+                    >
+                      {t.editBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCheckoutWA(waNumbers.wa1)}
+                      className="flex-1 bg-[#18C95A] hover:bg-[#15b550] text-white font-bold py-3 rounded-full shadow-sm text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <FontAwesomeIcon icon={faWhatsapp} className="text-base" />
+                      <span>{t.sendWaBtn}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
