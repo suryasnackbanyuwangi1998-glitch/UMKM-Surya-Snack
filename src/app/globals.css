@@ -2,20 +2,46 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #ffff;
+  --foreground: #231B16;
   color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
 body {
   background-color: #ffffff;
-  color: #ffff;
+  color: #231B16;
   color-scheme: light;
+}
+
+/* Memastikan seluruh area admin memakai font Plus Jakarta Sans */
+.admin-modern,
+.admin-modern .font-sans,
+.admin-modern .font-serif {
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif !important;
+}
+
+/* Scrollbar halus dan elegan */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(74, 8, 16, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(74, 8, 16, 0.45);
 }

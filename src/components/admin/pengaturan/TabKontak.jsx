@@ -1,164 +1,243 @@
 // src/components/admin/pengaturan/TabKontak.jsx
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { supabase } from "@/lib/supabase";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+import React from "react";
 
-function formatWaPreview(num = "") {
-  let clean = String(num || "").replace(/\D/g, "");
-  if (clean.startsWith("0")) {
-    clean = "62" + clean.slice(1);
-  }
-  return clean;
+function IconWhatsAppChat({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M20 11.5a8 8 0 0 1-12 7l-4 1.2 1.2-3.9a8 8 0 1 1 14.8-4.3Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M9.2 9.2l1.2 1.5-.8.9a5.2 5.2 0 0 0 2.2 2.2l.9-.8 1.5 1.2-.6.9c-.2.3-.6.4-1 .3-1.8-.5-3.3-2-3.8-3.8-.1-.4 0-.8.3-1l.9-.6Z" />
+    </svg>
+  );
 }
 
-export default function TabKontak({ form = {}, onChange, onBatchChange }) {
-  const initializedRef = useRef(false);
-
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
-    async function syncFromContactsTable() {
-      try {
-        const { data } = await supabase
-          .from("contacts")
-          .select("whatsapp1, whatsapp2")
-          .eq("id", "informasi_utama")
-          .maybeSingle();
-
-        const updates = {};
-        if (data?.whatsapp1 && !form.whatsapp_number) {
-          updates.whatsapp_number = data.whatsapp1;
-        } else if (!form.whatsapp_number) {
-          updates.whatsapp_number = "089509604700";
-        }
-
-        if (data?.whatsapp2 && !form.whatsapp_number_2) {
-          updates.whatsapp_number_2 = data.whatsapp2;
-        }
-
-        if (Object.keys(updates).length > 0) {
-          if (typeof onBatchChange === "function") {
-            onBatchChange(updates);
-          } else if (typeof onChange === "function") {
-            Object.entries(updates).forEach(([name, value]) => {
-              onChange({ target: { name, value } });
-            });
-          }
-        }
-      } catch (err) {
-        console.warn("Info sinkronisasi kontak WA:", err);
-      }
-    }
-
-    syncFromContactsTable();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const wa1Formatted = formatWaPreview(form.whatsapp_number);
-  const wa2Formatted = formatWaPreview(form.whatsapp_number_2);
-  const defaultMsg = encodeURIComponent(
-    form.whatsapp_message ||
-      "Halo Admin Surya Snack, saya ingin bertanya tentang produk oleh-oleh."
-  );
-
+function IconSocialLinks({ className = "w-5 h-5" }) {
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3 pb-3 border-b border-[#6E1423]/15">
-        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-          <FontAwesomeIcon icon={faWhatsapp} className="w-5 h-5" />
-        </div>
-        <div>
-          <h2 className="text-lg font-serif font-bold text-[#3b0912]">
-            Pengaturan Nomor WhatsApp (Admin 1 &amp; Admin 2)
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="18" cy="5.5" r="2.5" fill="currentColor" fillOpacity="0.15" />
+      <circle cx="6" cy="12" r="2.5" fill="currentColor" fillOpacity="0.15" />
+      <circle cx="18" cy="18.5" r="2.5" fill="currentColor" fillOpacity="0.15" />
+      <path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" />
+    </svg>
+  );
+}
+
+function IconStoreLocation({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M12 21s7-5.7 7-11.5a7 7 0 1 0-14 0C5 15.3 12 21 12 21Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <circle cx="12" cy="9.5" r="2.3" />
+    </svg>
+  );
+}
+
+export default function TabKontak({ form = {}, onChange }) {
+  return (
+    <div className="space-y-8 font-sans antialiased text-[#231B16]">
+      {/* 1. Kontak WhatsApp Admin */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconWhatsAppChat className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            1. Layanan Chat WhatsApp
           </h2>
-          <p className="text-xs text-gray-500">
-            Nomor WhatsApp ini akan otomatis terhubung ke tombol pemesanan pada halaman Produk dan halaman Kontak.
-          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Nomor WhatsApp Utama
+            </label>
+            <input
+              type="text"
+              name="whatsapp_number"
+              value={form.whatsapp_number || ""}
+              onChange={onChange}
+              placeholder="089509604700"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Nomor WhatsApp Cadangan (Opsional)
+            </label>
+            <input
+              type="text"
+              name="whatsapp_number_2"
+              value={form.whatsapp_number_2 || ""}
+              onChange={onChange}
+              placeholder="08xxxxxxxxxx"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            Pesan Pembuka Otomatis WhatsApp
+          </label>
+          <textarea
+            rows={2}
+            name="whatsapp_message"
+            value={form.whatsapp_message || ""}
+            onChange={onChange}
+            className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+          />
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-5">
-        {/* WhatsApp Admin 1 */}
-        <div className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3">
-          <label className="block text-xs font-bold uppercase tracking-wider text-[#3b0912]">
-            Nomor Utama (WhatsApp Admin 1)
-          </label>
-          <input
-            type="text"
-            name="whatsapp_number"
-            value={form.whatsapp_number || ""}
-            onChange={onChange}
-            placeholder="089509604700"
-            className="w-full bg-white border border-gray-300 rounded-xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:border-[#6E1423]"
-          />
-          {wa1Formatted && (
-            <a
-              href={`https://wa.me/${wa1Formatted}?text=${defaultMsg}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800"
-            >
-              <span>Tes Chat Admin 1 (wa.me/{wa1Formatted})</span>
-              <FontAwesomeIcon
-                icon={faArrowUpRightFromSquare}
-                className="w-3 h-3"
-              />
-            </a>
-          )}
+      {/* 2. Kanal Sosial & Marketplace */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconSocialLinks className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            2. Kanal Sosial &amp; Marketplace
+          </h2>
         </div>
 
-        {/* WhatsApp Admin 2 */}
-        <div className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3">
-          <label className="block text-xs font-bold uppercase tracking-wider text-[#3b0912]">
-            Nomor Cadangan (WhatsApp Admin 2)
-          </label>
-          <input
-            type="text"
-            name="whatsapp_number_2"
-            value={form.whatsapp_number_2 || ""}
-            onChange={onChange}
-            placeholder="0812xxxxxxxx (Kosongkan jika hanya 1 admin)"
-            className="w-full bg-white border border-gray-300 rounded-xl px-4 py-2.5 text-sm text-[#2B211B] focus:outline-none focus:border-[#6E1423]"
-          />
-          {wa2Formatted ? (
-            <a
-              href={`https://wa.me/${wa2Formatted}?text=${defaultMsg}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800"
-            >
-              <span>Tes Chat Admin 2 (wa.me/{wa2Formatted})</span>
-              <FontAwesomeIcon
-                icon={faArrowUpRightFromSquare}
-                className="w-3 h-3"
-              />
-            </a>
-          ) : (
-            <p className="text-[11px] text-gray-500">
-              Jika diisi, pelanggan dapat memilih Admin 1 atau Admin 2 saat klik pesan via WhatsApp.
-            </p>
-          )}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Tautan TikTok Shop
+            </label>
+            <input
+              type="text"
+              name="tiktok_shop_url"
+              value={form.tiktok_shop_url || ""}
+              onChange={onChange}
+              placeholder="https://www.tiktok.com/@..."
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Tautan Instagram
+            </label>
+            <input
+              type="text"
+              name="instagram_url"
+              value={form.instagram_url || ""}
+              onChange={onChange}
+              placeholder="https://www.instagram.com/..."
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Alamat Email
+            </label>
+            <input
+              type="email"
+              name="email_address"
+              value={form.email_address || ""}
+              onChange={onChange}
+              placeholder="halo@suryasnack.com"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Template Pesan Otomatis */}
-      <div>
-        <label className="block text-xs font-bold text-gray-700 mb-1.5">
-          Template Pesan Otomatis WhatsApp
-        </label>
-        <input
-          type="text"
-          name="whatsapp_message"
-          value={form.whatsapp_message || ""}
-          onChange={onChange}
-          placeholder="Halo Admin Surya Snack, saya ingin bertanya tentang produk oleh-oleh."
-          className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-        />
+      {/* 3. Informasi Toko, Jam Operasional & Peta */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconStoreLocation className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            3. Lokasi Toko, Jam Operasional &amp; Peta
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Nama Usaha / Toko
+            </label>
+            <input
+              type="text"
+              name="store_name"
+              value={form.store_name || ""}
+              onChange={onChange}
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Jam Operasional
+            </label>
+            <input
+              type="text"
+              name="open_hours"
+              value={form.open_hours || ""}
+              onChange={onChange}
+              placeholder="Senin - Minggu: 08.00 - 21.00 WIB"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            Alamat Lengkap
+          </label>
+          <textarea
+            rows={2}
+            name="store_address"
+            value={form.store_address || ""}
+            onChange={onChange}
+            className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+          />
+        </div>
+
+        <div className="min-w-0">
+          <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            Embed URL / Kode Google Maps
+          </label>
+          <textarea
+            rows={2}
+            name="google_maps_embed"
+            value={form.google_maps_embed || ""}
+            onChange={onChange}
+            placeholder="https://www.google.com/maps/embed?pb=..."
+            className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+          />
+        </div>
       </div>
     </div>
   );

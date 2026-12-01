@@ -2,32 +2,129 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faLanguage, faSpinner } from "@fortawesome/free-solid-svg-icons";
-
-const DEFAULT_CATALOG_FIELDS = {
-  catalog_search_title: "Cari Produk",
-  catalog_search_title_en: "Search Product",
-  catalog_category_title: "Kategori Pilihan",
-  catalog_category_title_en: "Categories",
-  catalog_all_label: "Semua Produk",
-  catalog_all_label_en: "All Products",
-  catalog_food_label: "Makanan",
-  catalog_food_label_en: "Food",
-  catalog_beverage_label: "Minuman",
-  catalog_beverage_label_en: "Beverages",
-  catalog_empty_title: "Produk Tidak Ditemukan",
-  catalog_empty_title_en: "Products Not Found",
-  catalog_empty_desc:
-    "Maaf, tidak ada produk makanan atau minuman yang cocok dengan pencarian Anda.",
-  catalog_empty_desc_en:
-    "Sorry, no food or beverage products match your search criteria.",
-  catalog_empty_btn: "Tampilkan Semua Produk",
-  catalog_empty_btn_en: "Show All Products",
-};
+import SettingsImageField from "./SettingsImageField";
 
 const TRANSLATE_TIMEOUT_MS = 6000;
 const translateCache = new Map();
+
+function IconTranslate({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m5 8 6 6" />
+      <path d="m4 14 6-6 2-3" />
+      <path d="M2 5h12" />
+      <path d="M7 2h1" />
+      <path d="m22 22-5-10-5 10" />
+      <path d="M14 18h6" />
+    </svg>
+  );
+}
+
+function IconSpinnerRing({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={`${className} animate-spin`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+    >
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
+  );
+}
+
+function IconCatalogShowcase({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect
+        x="3.5"
+        y="4"
+        width="7.5"
+        height="7.5"
+        rx="2"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <rect
+        x="13"
+        y="4"
+        width="7.5"
+        height="7.5"
+        rx="2"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <rect
+        x="3.5"
+        y="13.5"
+        width="17"
+        height="6.5"
+        rx="2"
+        fill="currentColor"
+        fillOpacity="0.08"
+      />
+    </svg>
+  );
+}
+
+function IconFilterCategories({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M4 6h16l-6.5 7.2V19l-3 1.5v-7.3L4 6Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+    </svg>
+  );
+}
+
+function IconEmptyStateBox({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5v-7Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M3.5 8.5 12 13l8.5-4.5M12 13v7" />
+    </svg>
+  );
+}
 
 function extractTranslatedMap(result) {
   const rawMap =
@@ -41,7 +138,7 @@ function extractTranslatedMap(result) {
 
   const cleaned = {};
   Object.entries(rawMap).forEach(([key, val]) => {
-    if (typeof val === "string" && val.trim() !== "") {
+    if (typeof val === "string") {
       cleaned[key] = val.trim();
     }
   });
@@ -49,39 +146,16 @@ function extractTranslatedMap(result) {
   return Object.keys(cleaned).length > 0 ? cleaned : null;
 }
 
-export default function TabProduk({ form = {}, onChange, onBatchChange }) {
+export default function TabProduk({
+  form = {},
+  uploadingField,
+  onChange,
+  onBatchChange,
+  onUpload,
+}) {
   const [translating, setTranslating] = useState(false);
   const [translateMsg, setTranslateMsg] = useState(null);
   const abortRef = useRef(null);
-  const initializedRef = useRef(false);
-
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
-    const missingEntries = Object.entries(DEFAULT_CATALOG_FIELDS).filter(
-      ([key]) => form[key] === undefined || form[key] === null || form[key] === ""
-    );
-
-    if (missingEntries.length === 0) return;
-
-    if (typeof onBatchChange === "function") {
-      onBatchChange(Object.fromEntries(missingEntries));
-      return;
-    }
-
-    if (typeof onChange === "function") {
-      missingEntries.forEach(([key, defaultVal]) => {
-        onChange({
-          target: {
-            name: key,
-            value: defaultVal,
-          },
-        });
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -91,57 +165,62 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
     };
   }, []);
 
-  const applyTranslationsToForm = (translatedObj) => {
+  const applyTranslations = (tr) => {
+    const englishKeys = [
+      "catalog_subtitle_en",
+      "catalog_title_en",
+      "catalog_desc_en",
+      "catalog_search_title_en",
+      "catalog_category_title_en",
+      "catalog_all_label_en",
+      "catalog_food_label_en",
+      "catalog_beverage_label_en",
+      "catalog_empty_title_en",
+      "catalog_empty_desc_en",
+      "catalog_empty_btn_en",
+    ];
+
+    const batchUpdates = {};
+    englishKeys.forEach((key) => {
+      if (key in tr) {
+        batchUpdates[key] = tr[key];
+      }
+    });
+
     if (typeof onBatchChange === "function") {
-      onBatchChange(translatedObj);
+      onBatchChange(batchUpdates);
       return;
     }
 
-    if (typeof onChange === "function") {
-      Object.entries(translatedObj).forEach(([fieldName, translatedText]) => {
-        onChange({
-          target: {
-            name: fieldName,
-            value: translatedText,
-          },
-        });
-      });
-    }
+    Object.entries(batchUpdates).forEach(([name, value]) => {
+      onChange({ target: { name, value } });
+    });
   };
 
   const handleAutoTranslate = async () => {
     if (translating) return;
+    if (abortRef.current) abortRef.current.abort();
 
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-
-    const fieldsToTranslate = {
-      catalog_search_title_en:
-        form.catalog_search_title || DEFAULT_CATALOG_FIELDS.catalog_search_title,
-      catalog_category_title_en:
-        form.catalog_category_title || DEFAULT_CATALOG_FIELDS.catalog_category_title,
-      catalog_all_label_en:
-        form.catalog_all_label || DEFAULT_CATALOG_FIELDS.catalog_all_label,
-      catalog_food_label_en:
-        form.catalog_food_label || DEFAULT_CATALOG_FIELDS.catalog_food_label,
-      catalog_beverage_label_en:
-        form.catalog_beverage_label ||
-        DEFAULT_CATALOG_FIELDS.catalog_beverage_label,
-      catalog_empty_title_en:
-        form.catalog_empty_title || DEFAULT_CATALOG_FIELDS.catalog_empty_title,
-      catalog_empty_desc_en:
-        form.catalog_empty_desc || DEFAULT_CATALOG_FIELDS.catalog_empty_desc,
-      catalog_empty_btn_en:
-        form.catalog_empty_btn || DEFAULT_CATALOG_FIELDS.catalog_empty_btn,
+    const fieldsPayload = {
+      catalog_subtitle_en: form.catalog_subtitle || "",
+      catalog_title_en: form.catalog_title || "",
+      catalog_desc_en: form.catalog_desc || "",
+      catalog_search_title_en: form.catalog_search_title || "",
+      catalog_category_title_en: form.catalog_category_title || "",
+      catalog_all_label_en: form.catalog_all_label || "",
+      catalog_food_label_en: form.catalog_food_label || "",
+      catalog_beverage_label_en: form.catalog_beverage_label || "",
+      catalog_empty_title_en: form.catalog_empty_title || "",
+      catalog_empty_desc_en: form.catalog_empty_desc || "",
+      catalog_empty_btn_en: form.catalog_empty_btn || "",
     };
 
-    const cacheKey = JSON.stringify(fieldsToTranslate);
+    const cacheKey = JSON.stringify(fieldsPayload);
     if (translateCache.has(cacheKey)) {
-      applyTranslationsToForm(translateCache.get(cacheKey));
+      applyTranslations(translateCache.get(cacheKey));
       setTranslateMsg({
         type: "success",
-        text: "Diterjemahkan instan dari cache! Klik Simpan Pengaturan untuk menyimpan.",
+        text: "Diterjemahkan instan dari cache! Klik Simpan Perubahan untuk menyimpan.",
       });
       return;
     }
@@ -151,7 +230,10 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const timeoutId = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS);
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      TRANSLATE_TIMEOUT_MS
+    );
 
     try {
       const response = await fetch("/api/translate", {
@@ -161,32 +243,30 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
         body: JSON.stringify({
           sourceLang: "id",
           targetLang: "en",
-          fields: fieldsToTranslate,
+          fields: fieldsPayload,
         }),
       });
 
       const result = await response.json().catch(() => ({}));
-      const translatedMap = extractTranslatedMap(result);
+      const tr = extractTranslatedMap(result);
 
-      if (!response.ok || result?.success === false || !translatedMap) {
-        throw new Error(result?.error || "Gagal menerjemahkan konten katalog.");
+      if (!response.ok || result?.success === false || !tr) {
+        throw new Error(result?.error || "Gagal menerjemahkan teks katalog.");
       }
 
-      translateCache.set(cacheKey, translatedMap);
-      applyTranslationsToForm(translatedMap);
-
+      translateCache.set(cacheKey, tr);
+      applyTranslations(tr);
       setTranslateMsg({
         type: "success",
-        text: "Label kategori & teks katalog versi English berhasil diterjemahkan! Klik Simpan Pengaturan untuk menyimpan.",
+        text: "Teks katalog versi English berhasil diterjemahkan! Klik Simpan Perubahan untuk menyimpan.",
       });
     } catch (err) {
       if (err?.name === "AbortError") {
         setTranslateMsg({
           type: "error",
-          text: "Terjemahan terlalu lama (timeout). Coba lagi atau isi manual kolom English.",
+          text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
         });
       } else {
-        console.error("Gagal auto-translate katalog:", err);
         setTranslateMsg({
           type: "error",
           text: err?.message || "Gagal menerjemahkan otomatis.",
@@ -200,15 +280,15 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 font-sans antialiased text-[#231B16]">
       {/* Bar Terjemahan Otomatis */}
-      <div className="bg-[#FAF7F0] border border-[#6E1423]/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-xs sm:text-sm font-bold text-[#6E1423]">
-            Pengaturan Pilihan Kategori Produk
+      <div className="bg-[#FAF8F5]/90 border border-stone-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.05)]">
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.06em] text-[#8C5613]">
+            Terjemahan Bahasa Inggris (EN)
           </p>
-          <p className="text-xs text-gray-600 mt-0.5">
-            Atur label kategori (Makanan &amp; Minuman) lalu klik Terjemahkan untuk mengisi versi English secara otomatis.
+          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
+            Terjemahkan otomatis seluruh field Katalog Produk ke bahasa Inggris atau edit manual di kolom EN.
           </p>
         </div>
 
@@ -216,314 +296,352 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
           type="button"
           onClick={handleAutoTranslate}
           disabled={translating}
-          className="inline-flex items-center justify-center gap-2 bg-[#6E1423] hover:bg-[#5C0F1C] disabled:opacity-60 text-amber-300 font-bold px-4 py-2.5 rounded-lg text-xs uppercase tracking-wider shadow-xs transition cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#2a050c] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.12em] px-5 py-3 rounded-xl text-[11px] whitespace-nowrap transition cursor-pointer shrink-0 w-full sm:w-auto"
         >
           {translating ? (
-            <FontAwesomeIcon
-              icon={faSpinner}
-              className="w-3.5 h-3.5 animate-spin"
-            />
+            <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
           ) : (
-            <FontAwesomeIcon icon={faLanguage} className="w-4 h-4" />
+            <IconTranslate className="w-4 h-4 text-amber-300 shrink-0" />
           )}
-          <span>{translating ? "Menerjemahkan..." : "Terjemahkan (ID → EN)"}</span>
+          <span>{translating ? "Menerjemahkan..." : "Terjemah ke Inggris"}</span>
         </button>
       </div>
 
       {translateMsg && (
         <div
-          className={`p-3.5 rounded-xl border text-xs sm:text-sm font-medium ${
+          className={`p-4 rounded-2xl border text-xs font-semibold ${
             translateMsg.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-800"
+              ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+              : "bg-rose-50/95 border-rose-200 text-rose-900"
           }`}
         >
           {translateMsg.text}
         </div>
       )}
 
-      {/* Daftar Pilihan Kategori */}
+      {/* 1. Header & Banner Katalog */}
       <div className="space-y-4">
-        <h2 className="text-lg font-serif font-bold text-[#6E1423] border-b border-[#6E1423]/15 pb-2">
-          Pilihan Kategori Katalog
-        </h2>
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconCatalogShowcase className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            1. Header &amp; Banner Katalog Produk
+          </h2>
+        </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Semua Produk (Indonesia)
+        <SettingsImageField
+          label="Foto Banner Katalog Produk"
+          name="catalog_banner_url"
+          value={form.catalog_banner_url}
+          placeholder="Tempel link gambar atau unggah ke folder produk di Google Drive"
+          uploadingField={uploadingField}
+          onChange={onChange}
+          onUpload={onUpload}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Subjudul Katalog (Indonesia)
             </label>
             <input
               type="text"
-              name="catalog_all_label"
-              value={form.catalog_all_label ?? DEFAULT_CATALOG_FIELDS.catalog_all_label}
+              name="catalog_subtitle"
+              value={form.catalog_subtitle || ""}
               onChange={onChange}
-              placeholder="Semua Produk"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              placeholder="✦ Koleksi Lengkap ✦"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Semua Produk (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Subjudul Katalog (English)
             </label>
             <input
               type="text"
-              name="catalog_all_label_en"
-              value={
-                form.catalog_all_label_en ?? DEFAULT_CATALOG_FIELDS.catalog_all_label_en
-              }
+              name="catalog_subtitle_en"
+              value={form.catalog_subtitle_en || ""}
               onChange={onChange}
-              placeholder="All Products"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              placeholder="✦ Full Collection ✦"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Kategori Makanan (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Katalog (Indonesia)
             </label>
             <input
               type="text"
-              name="catalog_food_label"
-              value={form.catalog_food_label ?? DEFAULT_CATALOG_FIELDS.catalog_food_label}
+              name="catalog_title"
+              value={form.catalog_title || ""}
               onChange={onChange}
-              placeholder="Makanan"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              placeholder="Katalog Produk Surya Snack"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Kategori Makanan (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Katalog (English)
             </label>
             <input
               type="text"
-              name="catalog_food_label_en"
-              value={
-                form.catalog_food_label_en ?? DEFAULT_CATALOG_FIELDS.catalog_food_label_en
-              }
+              name="catalog_title_en"
+              value={form.catalog_title_en || ""}
               onChange={onChange}
-              placeholder="Food"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              placeholder="Surya Snack Product Catalog"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Kategori Minuman (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Deskripsi Katalog (Indonesia)
             </label>
-            <input
-              type="text"
-              name="catalog_beverage_label"
-              value={
-                form.catalog_beverage_label ??
-                DEFAULT_CATALOG_FIELDS.catalog_beverage_label
-              }
+            <textarea
+              rows={3}
+              name="catalog_desc"
+              value={form.catalog_desc || ""}
               onChange={onChange}
-              placeholder="Minuman"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Kategori Minuman (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Deskripsi Katalog (English)
             </label>
-            <input
-              type="text"
-              name="catalog_beverage_label_en"
-              value={
-                form.catalog_beverage_label_en ??
-                DEFAULT_CATALOG_FIELDS.catalog_beverage_label_en
-              }
+            <textarea
+              rows={3}
+              name="catalog_desc_en"
+              value={form.catalog_desc_en || ""}
               onChange={onChange}
-              placeholder="Beverages"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
       </div>
 
-      {/* Label Sidebar & Pencarian */}
+      {/* 2. Label Pencarian & Kategori (Makanan & Minuman) */}
       <div className="space-y-4">
-        <h2 className="text-lg font-serif font-bold text-[#6E1423] border-b border-[#6E1423]/15 pb-2">
-          Label Sidebar &amp; Pencarian
-        </h2>
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconFilterCategories className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            2. Label Pencarian &amp; Kategori Produk
+          </h2>
+        </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Pencarian (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Pencarian (ID)
             </label>
             <input
               type="text"
               name="catalog_search_title"
-              value={
-                form.catalog_search_title ??
-                DEFAULT_CATALOG_FIELDS.catalog_search_title
-              }
+              value={form.catalog_search_title || ""}
               onChange={onChange}
-              placeholder="Cari Produk"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Pencarian (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Pencarian (EN)
             </label>
             <input
               type="text"
               name="catalog_search_title_en"
-              value={
-                form.catalog_search_title_en ??
-                DEFAULT_CATALOG_FIELDS.catalog_search_title_en
-              }
+              value={form.catalog_search_title_en || ""}
               onChange={onChange}
-              placeholder="Search Product"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Daftar Kategori (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Bagian Kategori (ID)
             </label>
             <input
               type="text"
               name="catalog_category_title"
-              value={
-                form.catalog_category_title ??
-                DEFAULT_CATALOG_FIELDS.catalog_category_title
-              }
+              value={form.catalog_category_title || ""}
               onChange={onChange}
-              placeholder="Kategori Pilihan"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Daftar Kategori (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Bagian Kategori (EN)
             </label>
             <input
               type="text"
               name="catalog_category_title_en"
-              value={
-                form.catalog_category_title_en ??
-                DEFAULT_CATALOG_FIELDS.catalog_category_title_en
-              }
+              value={form.catalog_category_title_en || ""}
               onChange={onChange}
-              placeholder="Categories"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              Filter Semua Produk
+            </p>
+            <input
+              type="text"
+              name="catalog_all_label"
+              value={form.catalog_all_label || ""}
+              onChange={onChange}
+              placeholder="Label ID"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
+            />
+            <input
+              type="text"
+              name="catalog_all_label_en"
+              value={form.catalog_all_label_en || ""}
+              onChange={onChange}
+              placeholder="Label EN"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
+            />
+          </div>
+
+          <div className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              Kategori Makanan
+            </p>
+            <input
+              type="text"
+              name="catalog_food_label"
+              value={form.catalog_food_label || ""}
+              onChange={onChange}
+              placeholder="Makanan"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
+            />
+            <input
+              type="text"
+              name="catalog_food_label_en"
+              value={form.catalog_food_label_en || ""}
+              onChange={onChange}
+              placeholder="Food"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
+            />
+          </div>
+
+          <div className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              Kategori Minuman
+            </p>
+            <input
+              type="text"
+              name="catalog_beverage_label"
+              value={form.catalog_beverage_label || ""}
+              onChange={onChange}
+              placeholder="Minuman"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
+            />
+            <input
+              type="text"
+              name="catalog_beverage_label_en"
+              value={form.catalog_beverage_label_en || ""}
+              onChange={onChange}
+              placeholder="Beverages"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810]"
             />
           </div>
         </div>
       </div>
 
-      {/* Pesan Saat Produk Tidak Ditemukan */}
+      {/* 3. Pesan Saat Produk Kosong / Tidak Ditemukan */}
       <div className="space-y-4">
-        <h2 className="text-lg font-serif font-bold text-[#6E1423] border-b border-[#6E1423]/15 pb-2">
-          Pesan Saat Produk Tidak Ditemukan
-        </h2>
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconEmptyStateBox className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            3. Tampilan Saat Produk Tidak Ditemukan
+          </h2>
+        </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Kosong (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Kosong (ID)
             </label>
             <input
               type="text"
               name="catalog_empty_title"
-              value={
-                form.catalog_empty_title ?? DEFAULT_CATALOG_FIELDS.catalog_empty_title
-              }
+              value={form.catalog_empty_title || ""}
               onChange={onChange}
-              placeholder="Produk Tidak Ditemukan"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Kosong (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Judul Kosong (EN)
             </label>
             <input
               type="text"
               name="catalog_empty_title_en"
-              value={
-                form.catalog_empty_title_en ??
-                DEFAULT_CATALOG_FIELDS.catalog_empty_title_en
-              }
+              value={form.catalog_empty_title_en || ""}
               onChange={onChange}
-              placeholder="Products Not Found"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi Kosong (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Deskripsi Kosong (ID)
             </label>
             <textarea
               rows={2}
               name="catalog_empty_desc"
-              value={
-                form.catalog_empty_desc ?? DEFAULT_CATALOG_FIELDS.catalog_empty_desc
-              }
+              value={form.catalog_empty_desc || ""}
               onChange={onChange}
-              placeholder="Maaf, tidak ada produk makanan atau minuman yang cocok dengan pencarian Anda."
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi Kosong (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Deskripsi Kosong (EN)
             </label>
             <textarea
               rows={2}
               name="catalog_empty_desc_en"
-              value={
-                form.catalog_empty_desc_en ??
-                DEFAULT_CATALOG_FIELDS.catalog_empty_desc_en
-              }
+              value={form.catalog_empty_desc_en || ""}
               onChange={onChange}
-              placeholder="Sorry, no food or beverage products match your search criteria."
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Tombol Reset Kosong (Indonesia)
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Teks Tombol Reset Filter (ID)
             </label>
             <input
               type="text"
               name="catalog_empty_btn"
-              value={form.catalog_empty_btn ?? DEFAULT_CATALOG_FIELDS.catalog_empty_btn}
+              value={form.catalog_empty_btn || ""}
               onChange={onChange}
-              placeholder="Tampilkan Semua Produk"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Tombol Reset Kosong (English)
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Teks Tombol Reset Filter (EN)
             </label>
             <input
               type="text"
               name="catalog_empty_btn_en"
-              value={
-                form.catalog_empty_btn_en ?? DEFAULT_CATALOG_FIELDS.catalog_empty_btn_en
-              }
+              value={form.catalog_empty_btn_en || ""}
               onChange={onChange}
-              placeholder="Show All Products"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
         </div>

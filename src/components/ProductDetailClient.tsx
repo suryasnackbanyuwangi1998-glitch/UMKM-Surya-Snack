@@ -4,7 +4,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowLeft,
@@ -15,18 +14,13 @@ import {
   faMagnifyingGlassPlus,
   faXmark,
   faShieldHeart,
-  faTruck,
-  faCartPlus,
-  faBagShopping,
-  faStore,
   faHeart,
   faLayerGroup,
   faCheck,
-  faPlus,
-  faMinus,
+  faAward,
+  faArrowRight,
 } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
-import { useCart } from '@/context/CartProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { supabase } from '@/lib/supabase';
 
@@ -54,6 +48,11 @@ export interface ProductDetailData {
   name_en?: string | null;
   badge?: string | null;
   badge_en?: string | null;
+  is_best_seller?: boolean | null;
+  isBestSeller?: boolean | null;
+  best_seller_reason?: string | null;
+  bestSellerReason?: string | null;
+  best_seller_reason_en?: string | null;
   category?: string | null;
   price: number | null;
   stock?: number | null;
@@ -81,7 +80,6 @@ interface ProductDetailClientProps {
 
 const GLOBAL_TR_CACHE = new Map<string, string>();
 
-// Format nomor WA lokal (08...) menjadi format internasional (628...)
 function formatWaNumber(num: string): string {
   let clean = num.replace(/\D/g, '');
   if (clean.startsWith('0')) {
@@ -90,7 +88,6 @@ function formatWaNumber(num: string): string {
   return clean;
 }
 
-// Pisahkan emoji di awal baris (seperti 💛 atau 📍) sebelum dikirim ke API translate
 function extractLeadingEmoji(text: string): { prefix: string; coreText: string } {
   const match = text.match(/^([\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+)(.*)$/u);
   if (match && match[2].trim().length > 0) {
@@ -102,7 +99,6 @@ function extractLeadingEmoji(text: string): { prefix: string; coreText: string }
   return { prefix: '', coreText: text.trim() };
 }
 
-// Pecah daftar poin (Key Highlights & Ingredients) per baris dan bersihkan simbol bullet
 function cleanListLines(rawInput: unknown): string[] {
   if (!rawInput) return [];
   const rawString = Array.isArray(rawInput)
@@ -115,7 +111,6 @@ function cleanListLines(rawInput: unknown): string[] {
     .filter((line) => line.length > 0);
 }
 
-// Pecah teks deskripsi / kemasan panjang menjadi potongan per baris
 function splitParagraphLines(rawInput: unknown): string[] {
   if (!rawInput) return [];
   return String(rawInput)
@@ -128,11 +123,8 @@ export default function ProductDetailClient({
   product,
   relatedProducts = [],
 }: ProductDetailClientProps) {
-  const router = useRouter();
-  const { addToCart } = useCart();
   const { lang } = useLanguage();
 
-  // State 2 nomor WhatsApp dari Supabase
   const [waNumbers, setWaNumbers] = useState<{ wa1: string; wa2: string }>({
     wa1: '089509604700',
     wa2: '',
@@ -199,7 +191,6 @@ export default function ProductDetailClient({
   );
   const hasVariants = validVariants.length > 0;
 
-  // -1 = Produk Utama, >= 0 = Index Varian
   const [selectedVariantIndex, setSelectedVariantIndex] = useState<number>(-1);
   const activeVariant =
     hasVariants && selectedVariantIndex >= 0
@@ -211,7 +202,6 @@ export default function ProductDetailClient({
 
   const storageKey = `surya_snack_tr_${lang}_v6`;
 
-  // Muat cache terjemahan dari sessionStorage setiap kali bahasa berubah
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
@@ -230,7 +220,6 @@ export default function ProductDetailClient({
     }
   }, [lang, storageKey]);
 
-  // Kirim teks dalam batch kecil + pemisahan emoji agar semua paragraf diterjemahkan sempurna
   useEffect(() => {
     if (!product) return;
 
@@ -282,6 +271,12 @@ export default function ProductDetailClient({
           if (!item.name_en) enqueueText(item.name);
           if (!item.badge_en) enqueueText(item.badge);
 
+          const rawReason =
+            item.best_seller_reason || item.bestSellerReason || '';
+          if (!item.best_seller_reason_en && rawReason) {
+            enqueueParagraphs(rawReason);
+          }
+
           const descEn = item.long_description_en || item.description_en;
           const descId = item.long_description || item.description;
           if (!descEn) enqueueParagraphs(descId);
@@ -293,6 +288,11 @@ export default function ProductDetailClient({
         } else {
           enqueueText(item.name);
           enqueueText(item.badge);
+
+          const rawReason =
+            item.best_seller_reason || item.bestSellerReason || '';
+          if (rawReason) enqueueParagraphs(rawReason);
+
           enqueueParagraphs(item.long_description || item.description);
           enqueueLines(item.key_features);
           enqueueLines(item.ingredients);
@@ -471,7 +471,8 @@ export default function ProductDetailClient({
   const labels = {
     id: {
       back: 'Kembali ke Katalog',
-      brandTag: '✦ UMKM Surya Snack Banyuwangi ✦',
+      brandTag: 'UMKM Surya Snack Banyuwangi',
+      bestSellerWhyTitle: 'Kenapa Produk Ini Best Seller?',
       selectVariant: 'Pilih Menu / Varian:',
       mainProduct: 'Produk Utama',
       variantLabel: 'Varian:',
@@ -480,38 +481,32 @@ export default function ProductDetailClient({
       stockEmpty: 'Stok Habis',
       sold: 'Terjual:',
       origin: 'Asal: Banyuwangi',
-      quantity: 'Jumlah Pesanan',
-      estTotal: 'Total Estimasi:',
-      addToCartBtn: 'TAMBAHKAN KE KERANJANG',
-      waBtn: 'Tanya-Tanya Produk via WhatsApp',
+      waBtn: 'Tanya Produk via WhatsApp',
       waAdmin1Btn: 'WhatsApp Admin 1',
       waAdmin2Btn: 'WhatsApp Admin 2',
-      halalBadge: '100% Halal & Tanpa Pengawet',
-      shippingBadge: 'Pengiriman Seluruh Nusantara',
-      modalTag: 'Keranjang Belanja',
-      modalSuccess: 'Berhasil Ditambahkan!',
-      subtotal: 'Subtotal:',
-      addMore: '+ Tambah Produk Lain',
-      viewCart: 'Lihat Keranjang',
+      catalogBtn: 'Lihat Katalog Lainnya',
+      halalBadge: '100% Halal & Tanpa Pengawet Buatan',
+      infoNote:
+        'Informasi produk ini bersifat katalog. Untuk tanya ketersediaan atau pemesanan, silakan hubungi admin lewat WhatsApp.',
       tabDesc: 'Deskripsi & Keunggulan',
       tabComp: 'Komposisi & Kemasan',
-      tabOrder: 'Alur Pemesanan',
+      tabOrder: 'Info Pemesanan',
       aboutTitle: 'Tentang Produk Ini',
       highlightsTitle: 'Keunggulan Utama',
       compTitle: 'Detail Komposisi & Standar Kemasan',
       compSub: 'Komposisi / Bahan Utama',
       pkgSub: 'Standar Kemasan',
-      orderTitle: 'Alur Pemesanan Cepat & Transparan',
-      relatedTitle: 'Jajanan Khas Lainnya',
-      viewAll: 'Lihat Semua →',
+      orderTitle: 'Cara Tanya & Pemesanan',
+      relatedTitle: 'Produk Lainnya',
+      viewAll: 'Lihat Semua',
       zoomText: 'Perbesar Gambar',
       noRelated: 'Belum ada produk lainnya.',
-      alertQty: 'Silakan tentukan jumlah pesanan terlebih dahulu (minimal 1 pcs).',
       translatingNote: 'Menyesuaikan bahasa...',
     },
     en: {
       back: 'Back to Catalog',
-      brandTag: '✦ Banyuwangi Surya Snack MSME ✦',
+      brandTag: 'Banyuwangi Surya Snack MSME',
+      bestSellerWhyTitle: 'Why This Product is a Best Seller',
       selectVariant: 'Select Menu / Variant:',
       mainProduct: 'Main Product',
       variantLabel: 'Variant:',
@@ -520,38 +515,49 @@ export default function ProductDetailClient({
       stockEmpty: 'Out of Stock',
       sold: 'Sold:',
       origin: 'Origin: Banyuwangi',
-      quantity: 'Order Quantity',
-      estTotal: 'Estimated Total:',
-      addToCartBtn: 'ADD TO CART',
       waBtn: 'Ask About Product via WhatsApp',
       waAdmin1Btn: 'WhatsApp Admin 1',
       waAdmin2Btn: 'WhatsApp Admin 2',
-      halalBadge: '100% Halal & Preservative-Free',
-      shippingBadge: 'Nationwide Shipping',
-      modalTag: 'Shopping Cart',
-      modalSuccess: 'Successfully Added!',
-      subtotal: 'Subtotal:',
-      addMore: '+ Add Other Products',
-      viewCart: 'View Cart',
+      catalogBtn: 'Browse Other Products',
+      halalBadge: '100% Halal & No Artificial Preservatives',
+      infoNote:
+        'This page is a product catalog showcase. To ask about availability or order, contact our admin via WhatsApp.',
       tabDesc: 'Description & Highlights',
       tabComp: 'Ingredients & Packaging',
-      tabOrder: 'Ordering Process',
+      tabOrder: 'Ordering Info',
       aboutTitle: 'About This Product',
       highlightsTitle: 'Key Highlights',
       compTitle: 'Ingredients & Packaging Standards',
       compSub: 'Ingredients / Main Elements',
       pkgSub: 'Packaging Standard',
-      orderTitle: 'Fast & Transparent Ordering Process',
-      relatedTitle: 'Other Traditional Snacks',
-      viewAll: 'View All →',
+      orderTitle: 'How to Inquire & Order',
+      relatedTitle: 'Other Products',
+      viewAll: 'View All',
       zoomText: 'Zoom Image',
       noRelated: 'No other products available.',
-      alertQty: 'Please specify the order quantity first (minimum 1 pcs).',
       translatingNote: 'Translating content...',
     },
   };
 
   const t = labels[lang as 'id' | 'en'] || labels.id;
+
+  const isBestSeller =
+    Boolean(product.is_best_seller) ||
+    Boolean(product.isBestSeller) ||
+    (typeof product.badge === 'string' &&
+      product.badge.trim().toLowerCase() === 'best seller');
+
+  const rawBestSellerReason =
+    product.best_seller_reason || product.bestSellerReason || '';
+
+  const activeBestSellerReason = isBestSeller
+    ? resolveParagraphBlock(
+        rawBestSellerReason,
+        product.best_seller_reason_en,
+        '',
+        ''
+      )
+    : '';
 
   const getVariantDisplayName = (variant: ProductVariantItem): string =>
     resolveText(variant.name, variant.name_en, variant.name, variant.name);
@@ -564,10 +570,10 @@ export default function ProductDetailClient({
   );
 
   const activeBadge = resolveText(
-    product.badge || 'Best Seller',
+    product.badge || (isBestSeller ? 'Best Seller' : ''),
     product.badge_en,
-    'Best Seller',
-    'Best Seller'
+    isBestSeller ? 'Best Seller' : '',
+    isBestSeller ? 'Best Seller' : ''
   );
 
   const activeVariantDisplayName = activeVariant
@@ -646,54 +652,46 @@ export default function ProductDetailClient({
         'Packed using hygienic transparent mica box / airtight standing pouch packaging.'
       );
 
-  const orderSteps: [string, string][] =
+  const orderInfoItems: [string, string][] =
     lang === 'en'
       ? [
           [
+            '1. Check Product & Variant Details',
             hasVariants
-              ? '1. Select Variant & Quantity'
-              : '1. Specify Order Quantity',
-            hasVariants
-              ? 'Choose your preferred variant and order quantity as needed, then click Add to Cart.'
-              : 'Specify the order quantity as needed, then click Add to Cart.',
+              ? 'Review the product description, ingredients, and available variants before asking.'
+              : 'Review the product description, ingredients, and packaging details on this page.',
           ],
           [
-            '2. Added to Cart',
-            hasVariants
-              ? 'The product along with its selected variant will automatically be saved safely in your shopping cart.'
-              : 'Your selected product will automatically be saved safely in your shopping cart.',
+            '2. Ask Directly via WhatsApp',
+            'Click the WhatsApp button to send a message with the selected product name directly to our admin.',
           ],
           [
-            '3. Review Order Summary',
-            'Open the shopping cart menu to review your itemized order summary transparently.',
+            '3. Confirm Availability & Details',
+            'Our admin will help answer product availability, packaging, and ordering details directly in chat.',
           ],
           [
-            '4. Send Inquiry to WhatsApp',
-            'Click the order button to send an automated order recap directly to the Surya Snack admin via WhatsApp.',
+            '4. Catalog Showcase Only',
+            'This website serves as a product catalog and inquiry page without direct online checkout or cart.',
           ],
         ]
       : [
           [
+            '1. Cek Info Produk & Varian',
             hasVariants
-              ? '1. Tentukan Varian & Jumlah'
-              : '1. Tentukan Jumlah Pesanan',
-            hasVariants
-              ? 'Pilih varian rasa serta jumlah pesanan sesuai kebutuhan lalu klik Tambahkan ke Keranjang.'
-              : 'Tentukan jumlah pesanan sesuai kebutuhan lalu klik Tambahkan ke Keranjang.',
+              ? 'Perhatikan deskripsi, komposisi, serta pilihan varian produk sebelum bertanya ke admin.'
+              : 'Perhatikan deskripsi, komposisi, serta detail kemasan produk pada halaman ini.',
           ],
           [
-            '2. Masuk Keranjang',
-            hasVariants
-              ? 'Produk beserta varian pilihannya akan otomatis tersimpan aman di keranjang belanja.'
-              : 'Produk pilihan Anda akan otomatis tersimpan aman di keranjang belanja.',
+            '2. Hubungi Admin via WhatsApp',
+            'Klik tombol WhatsApp untuk mengirim pesan otomatis berisi nama produk langsung ke admin Surya Snack.',
           ],
           [
-            '3. Periksa Rincian Pesanan',
-            'Buka menu keranjang untuk melihat rincian daftar belanjaan Anda secara transparan.',
+            '3. Tanya Stok & Detail Produk',
+            'Admin akan membantu menjawab informasi ketersediaan produk, kemasan, dan pemesanan langsung di WhatsApp.',
           ],
           [
-            '4. Kirim ke WhatsApp',
-            'Klik tombol pemesanan untuk mengirimkan rekap pesanan otomatis langsung ke WhatsApp admin.',
+            '4. Halaman Katalog & Informasi',
+            'Website ini berfungsi sebagai etalase katalog produk dan informasi tanpa proses checkout di situs.',
           ],
         ];
 
@@ -708,18 +706,16 @@ export default function ProductDetailClient({
     .map((v: ProductVariantItem) => v.image_url)
     .filter((img): img is string => Boolean(img && img.trim() !== ''));
 
-  const images: string[] = Array.from(new Set([mainProductImage, ...variantImages]));
+  const images: string[] = Array.from(
+    new Set([mainProductImage, ...variantImages])
+  );
 
   const [selectedImage, setSelectedImage] = useState<number>(0);
   const [hoveredImageUrl, setHoveredImageUrl] = useState<string | null>(null);
-
   const [zoomOpen, setZoomOpen] = useState<boolean>(false);
-  const [showModal, setShowModal] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'deskripsi' | 'komposisi' | 'pemesanan'>(
-    'deskripsi'
-  );
-
-  const [quantity, setQuantity] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<
+    'deskripsi' | 'komposisi' | 'pemesanan'
+  >('deskripsi');
 
   const formatRupiah = (price: number | null | undefined): string =>
     price === null || price === undefined
@@ -728,35 +724,6 @@ export default function ProductDetailClient({
         : 'Hubungi untuk harga'
       : `Rp ${price.toLocaleString('id-ID')}`;
 
-  const handleDecrement = () => {
-    if (quantity > 0) setQuantity((prev) => prev - 1);
-  };
-
-  const handleIncrement = () => setQuantity((prev) => prev + 1);
-
-  const totalPrice = (currentPrice || 0) * quantity;
-
-  const handleAddToCartAndOpenModal = () => {
-    if (quantity <= 0) {
-      alert(t.alertQty);
-      return;
-    }
-
-    const activeVariantImage = activeVariant?.image_url;
-    const productWithVariant = {
-      ...product,
-      name: activeVariant
-        ? `${activeProductName} (${activeVariantDisplayName})`
-        : activeProductName,
-      price: currentPrice,
-      stock: currentStock,
-      image_url: activeVariantImage || product.image_url || fallbackImage,
-      selectedVariant: activeVariant ? activeVariantDisplayName : undefined,
-    };
-    addToCart(productWithVariant as any, quantity);
-    setShowModal(true);
-  };
-
   const handleAskWhatsApp = (targetPhone: string) => {
     const cleanPhone = formatWaNumber(targetPhone || waNumbers.wa1);
     const variantInfo = activeVariant
@@ -764,8 +731,8 @@ export default function ProductDetailClient({
       : '';
     const text =
       lang === 'en'
-        ? `Hello Admin Surya Snack 👋, I would like to inquire about the product *${activeProductName}${variantInfo}* priced at *${formatRupiah(currentPrice)}*. Please provide info, thank you!`
-        : `Halo Kak Admin Surya Snack 👋, saya ingin bertanya-tanya mengenai produk *${activeProductName}${variantInfo}* seharga *${formatRupiah(currentPrice)}*. Mohon informasinya ya, terima kasih!`;
+        ? `Hello Admin Surya Snack, I would like to ask about *${activeProductName}${variantInfo}* (${formatRupiah(currentPrice)}). Thank you!`
+        : `Halo Admin Surya Snack, saya ingin bertanya mengenai *${activeProductName}${variantInfo}* (${formatRupiah(currentPrice)}). Terima kasih!`;
     window.open(
       `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`,
       '_blank'
@@ -799,30 +766,37 @@ export default function ProductDetailClient({
     mainProductImage;
 
   return (
-    <div className="min-h-screen bg-white text-[#2B211B] font-sans selection:bg-[#5A0A14] selection:text-amber-100">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:pb-20">
-        {/* ===== TOMBOL KEMBALI & BREADCRUMB ===== */}
-        <div className="flex items-center justify-between mb-6 sm:mb-8">
+    <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased overflow-x-hidden">
+      <div className="mx-auto w-full max-w-[1120px] px-4 sm:px-6 pb-20 pt-20 sm:pt-24">
+        {/* ===== TOMBOL KEMBALI & LABEL ===== */}
+        <div className="flex items-center justify-between gap-4 mb-6">
           <Link
             href="/katalog"
-            className="inline-flex items-center gap-2 rounded-full border border-[#5A0A14]/20 bg-[#FAF7F0] px-4 py-2 text-xs font-bold text-[#5A0A14] shadow-2xs transition hover:bg-[#5A0A14] hover:text-amber-200"
+            className="group inline-flex items-center gap-2 min-h-[42px] rounded-[10px] border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
           >
-            <FontAwesomeIcon icon={faArrowLeft} className="h-3 w-3" />
+            <FontAwesomeIcon
+              icon={faArrowLeft}
+              className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
+            />
             <span>{t.back}</span>
           </Link>
-          <span className="text-[11px] uppercase tracking-[0.22em] text-[#9A5D0A] font-extrabold hidden sm:block">
-            {t.brandTag}
-          </span>
+
+          <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
+            <span className="text-xs font-semibold text-[#4A0810]">
+              {t.brandTag}
+            </span>
+          </div>
         </div>
 
         {/* ===== KONTEN UTAMA ===== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start bg-[#FAF7F0] rounded-3xl border border-[#5A0A14]/15 p-5 sm:p-10 shadow-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start bg-white rounded-[16px] border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs">
           {/* GALERI FOTO */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-6 space-y-4 min-w-0">
             <button
               type="button"
               onClick={() => setZoomOpen(true)}
-              className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[#5A0A14]/12 bg-white shadow-2xs"
+              className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-[16px] border border-[#4A0810]/20 bg-stone-50"
             >
               <Image
                 src={activeDisplayImage}
@@ -830,11 +804,14 @@ export default function ProductDetailClient({
                 fill
                 unoptimized
                 priority
-                className="object-contain p-4 transition-transform duration-500 group-hover:scale-105"
+                className="object-contain p-4 transition-transform duration-500 ease-out group-hover:scale-105"
               />
-              <span className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-[#5A0A14]/85 px-3.5 py-1.5 text-[11px] font-bold text-amber-200 backdrop-blur-md">
-                <FontAwesomeIcon icon={faMagnifyingGlassPlus} className="h-3 w-3" />
-                {t.zoomText}
+              <span className="bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-[#4A0810] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs absolute">
+                <FontAwesomeIcon
+                  icon={faMagnifyingGlassPlus}
+                  className="h-3.5 w-3.5"
+                />
+                <span>{t.zoomText}</span>
               </span>
             </button>
 
@@ -844,7 +821,8 @@ export default function ProductDetailClient({
                   const isMainImage = idx === 0;
                   const isSelected = isMainImage
                     ? selectedVariantIndex === -1 && hoveredImageUrl === null
-                    : selectedVariantIndex === idx - 1 && hoveredImageUrl === null;
+                    : selectedVariantIndex === idx - 1 &&
+                      hoveredImageUrl === null;
 
                   return (
                     <button
@@ -859,13 +837,19 @@ export default function ProductDetailClient({
                         setSelectedImage(idx);
                         setHoveredImageUrl(null);
                       }}
-                      className={`relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition cursor-pointer ${
+                      className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-[10px] border-2 bg-white transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-[#5A0A14] ring-2 ring-[#9A5D0A]/30'
-                          : 'border-[#5A0A14]/15 opacity-65 hover:opacity-100'
+                          ? 'border-[#4A0810] ring-2 ring-[#4A0810]/20'
+                          : 'border-[#4A0810]/20 opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <Image src={img} alt="" fill unoptimized className="object-cover" />
+                      <Image
+                        src={img}
+                        alt=""
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
                     </button>
                   );
                 })}
@@ -874,34 +858,51 @@ export default function ProductDetailClient({
           </div>
 
           {/* INFORMASI & AKSI UTAMA */}
-          <div className="lg:col-span-6 space-y-6">
+          <div className="lg:col-span-6 space-y-5 min-w-0">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="bg-[#5A0A14] text-amber-200 text-[11px] font-bold uppercase tracking-widest px-3.5 py-1 rounded-full shadow-2xs border border-amber-300/30">
-                  {activeBadge}
-                </span>
+                {activeBadge && (
+                  <span className="bg-[#4A0810] text-white text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+                    {activeBadge}
+                  </span>
+                )}
                 {product.category && (
-                  <span className="bg-[#EFE6D5] text-[#5A0A14] border border-[#5A0A14]/15 text-xs font-bold px-3 py-1 rounded-full">
+                  <span className="bg-white text-[#4A0810] border border-[#4A0810]/25 text-xs font-semibold px-3 py-1 rounded-full">
                     {getTranslatedCategory(product.category)}
                   </span>
                 )}
                 {isTranslating && (
-                  <span className="text-[10px] font-semibold text-[#9A5D0A] animate-pulse">
+                  <span className="text-xs font-medium text-[#4A0810]/70 animate-pulse">
                     {t.translatingNote}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-serif font-bold text-[#5A0A14] leading-tight">
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[24px] sm:text-[32px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight break-words">
                 {activeVariant
                   ? `${activeProductName} (${activeVariantDisplayName})`
                   : activeProductName}
               </h1>
 
-              <div className="text-2xl sm:text-3xl font-black text-[#5A0A14] pt-2 font-serif bg-[#EFE6D5]/80 px-4 py-3 rounded-2xl border border-[#5A0A14]/15 flex items-center justify-between gap-2">
+              {isBestSeller && activeBestSellerReason && (
+                <div className="bg-white border border-[#4A0810]/25 rounded-[12px] p-3.5 sm:p-4 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A0810]">
+                    <FontAwesomeIcon
+                      icon={faAward}
+                      className="w-3.5 h-3.5 shrink-0"
+                    />
+                    <span>{t.bestSellerWhyTitle}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#4A0810]/85 leading-relaxed whitespace-pre-line">
+                    {activeBestSellerReason}
+                  </p>
+                </div>
+              )}
+
+              <div className="text-xl sm:text-2xl font-extrabold text-[#4A0810] bg-white px-4 py-3 rounded-[12px] border border-[#4A0810]/20 flex flex-wrap items-center justify-between gap-2">
                 <span>{formatRupiah(currentPrice)}</span>
                 {hasVariants && (
-                  <span className="text-xs font-sans font-bold text-[#5A0A14] bg-white px-3 py-1 rounded-full border border-[#5A0A14]/20">
+                  <span className="text-xs font-semibold text-[#4A0810] bg-stone-50 px-3 py-1 rounded-full border border-[#4A0810]/20">
                     {activeVariant
                       ? `${t.variantLabel} ${activeVariantDisplayName}`
                       : t.mainProduct}
@@ -912,19 +913,21 @@ export default function ProductDetailClient({
 
             {/* PILIHAN MENU PRODUK UTAMA & VARIAN */}
             {hasVariants && (
-              <div className="space-y-3 pt-3 border-t border-[#5A0A14]/12 font-sans">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-extrabold uppercase tracking-widest text-[#5A0A14] flex items-center gap-2">
-                    <FontAwesomeIcon icon={faLayerGroup} className="text-[#9A5D0A]" />
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#4A0810] flex items-center gap-2">
+                    <FontAwesomeIcon
+                      icon={faLayerGroup}
+                      className="text-[#4A0810]"
+                    />
                     <span>{t.selectVariant}</span>
                   </label>
-                  <span className="text-xs font-bold text-[#5A0A14] bg-[#EFE6D5] px-2.5 py-0.5 rounded-full border border-[#5A0A14]/15">
+                  <span className="text-xs font-semibold text-[#4A0810] bg-white px-2.5 py-0.5 rounded-full border border-[#4A0810]/20">
                     {activeVariant ? activeVariantDisplayName : t.mainProduct}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
-                  {/* Tombol Produk Utama */}
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onMouseEnter={() => setHoveredImageUrl(mainProductImage)}
@@ -934,108 +937,98 @@ export default function ProductDetailClient({
                       setSelectedImage(0);
                       setHoveredImageUrl(null);
                     }}
-                    className={`relative px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2.5 border ${
+                    className={`relative min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
                       selectedVariantIndex === -1
-                        ? 'border-[#5A0A14] bg-[#5A0A14] text-amber-200 shadow-sm scale-[1.02]'
-                        : 'border-[#5A0A14]/20 bg-white text-[#2B211B] hover:border-[#5A0A14]/50 hover:bg-[#EFE6D5]/50'
+                        ? 'border-[#4A0810] bg-[#4A0810] text-white shadow-2xs'
+                        : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
                     }`}
                   >
-                    <div className="relative w-6 h-6 rounded-lg overflow-hidden shrink-0 border border-black/10 bg-white">
+                    <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 border border-black/10 bg-white">
                       <img
                         src={mainProductImage}
                         alt={t.mainProduct}
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span>{t.mainProduct}</span>
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          selectedVariantIndex === -1
-                            ? 'text-amber-300/90'
-                            : 'text-[#6b5a50]'
-                        }`}
-                      >
-                        ({formatRupiah(product.price)})
-                      </span>
-                    </div>
+                    <span>{t.mainProduct}</span>
+                    <span className="text-[11px] opacity-85">
+                      ({formatRupiah(product.price)})
+                    </span>
                     {selectedVariantIndex === -1 && (
-                      <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 bg-amber-400 text-[#5A0A14] rounded-full flex items-center justify-center text-[9px] font-black shadow-xs border border-white">
-                        <FontAwesomeIcon icon={faCheck} />
-                      </span>
+                      <FontAwesomeIcon icon={faCheck} className="w-3 h-3" />
                     )}
                   </button>
 
-                  {/* Daftar Tombol Varian */}
-                  {validVariants.map((variant: ProductVariantItem, idx: number) => {
-                    const isSelected = selectedVariantIndex === idx;
-                    const translatedName = getVariantDisplayName(variant);
+                  {validVariants.map(
+                    (variant: ProductVariantItem, idx: number) => {
+                      const isSelected = selectedVariantIndex === idx;
+                      const translatedName = getVariantDisplayName(variant);
 
-                    return (
-                      <button
-                        key={variant.id || idx}
-                        type="button"
-                        onMouseEnter={() => {
-                          if (variant.image_url) setHoveredImageUrl(variant.image_url);
-                        }}
-                        onMouseLeave={() => {
-                          setHoveredImageUrl(null);
-                        }}
-                        onClick={() => {
-                          setSelectedVariantIndex(idx);
-                          setHoveredImageUrl(null);
-                        }}
-                        className={`relative px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2.5 border ${
-                          isSelected
-                            ? 'border-[#5A0A14] bg-[#5A0A14] text-amber-200 shadow-sm scale-[1.02]'
-                            : 'border-[#5A0A14]/20 bg-white text-[#2B211B] hover:border-[#5A0A14]/50 hover:bg-[#EFE6D5]/50'
-                        }`}
-                      >
-                        {variant.image_url && (
-                          <div className="relative w-6 h-6 rounded-lg overflow-hidden shrink-0 border border-black/10 bg-white">
-                            <img
-                              src={variant.image_url}
-                              alt={translatedName}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                        )}
+                      return (
+                        <button
+                          key={variant.id || idx}
+                          type="button"
+                          onMouseEnter={() => {
+                            if (variant.image_url)
+                              setHoveredImageUrl(variant.image_url);
+                          }}
+                          onMouseLeave={() => {
+                            setHoveredImageUrl(null);
+                          }}
+                          onClick={() => {
+                            setSelectedVariantIndex(idx);
+                            setHoveredImageUrl(null);
+                          }}
+                          className={`relative min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
+                            isSelected
+                              ? 'border-[#4A0810] bg-[#4A0810] text-white shadow-2xs'
+                              : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
+                          }`}
+                        >
+                          {variant.image_url && (
+                            <div className="relative w-6 h-6 rounded-md overflow-hidden shrink-0 border border-black/10 bg-white">
+                              <img
+                                src={variant.image_url}
+                                alt={translatedName}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
 
-                        <div className="flex items-center gap-1.5">
                           <span>{translatedName}</span>
-                          <span
-                            className={`text-[11px] font-semibold ${
-                              isSelected ? 'text-amber-300/90' : 'text-[#6b5a50]'
-                            }`}
-                          >
+                          <span className="text-[11px] opacity-85">
                             ({formatRupiah(variant.price)})
                           </span>
-                        </div>
 
-                        {isSelected && (
-                          <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 bg-amber-400 text-[#5A0A14] rounded-full flex items-center justify-center text-[9px] font-black shadow-xs border border-white">
-                            <FontAwesomeIcon icon={faCheck} />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                          {isSelected && (
+                            <FontAwesomeIcon icon={faCheck} className="w-3 h-3" />
+                          )}
+                        </button>
+                      );
+                    }
+                  )}
                 </div>
               </div>
             )}
 
             {/* SPESIFIKASI SINGKAT */}
-            <div className="grid grid-cols-2 gap-3 py-3 border-y border-[#5A0A14]/12 text-xs font-semibold text-[#2B211B]">
+            <div className="grid grid-cols-2 gap-3 py-2 text-xs sm:text-sm font-medium text-[#4A0810]">
               {product.weight && (
                 <div className="flex items-center gap-2">
-                  <FontAwesomeIcon icon={faWeightHanging} className="text-[#5A0A14]" />
+                  <FontAwesomeIcon
+                    icon={faWeightHanging}
+                    className="text-[#4A0810] shrink-0"
+                  />
                   <span>
                     {t.weight} {product.weight}
                   </span>
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faBoxOpen} className="text-[#5A0A14]" />
+                <FontAwesomeIcon
+                  icon={faBoxOpen}
+                  className="text-[#4A0810] shrink-0"
+                />
                 <span>
                   {(currentStock ?? 0) > 0
                     ? `${currentStock} ${t.stockAvailable}`
@@ -1044,250 +1037,164 @@ export default function ProductDetailClient({
               </div>
               {(product.sales ?? 0) > 0 && (
                 <div className="flex items-center gap-2">
-                  <FontAwesomeIcon icon={faFire} className="text-[#9A5D0A]" />
+                  <FontAwesomeIcon
+                    icon={faFire}
+                    className="text-[#4A0810] shrink-0"
+                  />
                   <span>
                     {t.sold} {product.sales}+ pcs
                   </span>
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faLocationDot} className="text-[#5A0A14]" />
+                <FontAwesomeIcon
+                  icon={faLocationDot}
+                  className="text-[#4A0810] shrink-0"
+                />
                 <span>{t.origin}</span>
               </div>
             </div>
 
-            {/* AKSI: KUANTITAS & TOMBOL */}
-            <div className="space-y-4 pt-1">
-              <div className="flex items-center justify-between bg-[#EFE6D5]/70 p-3.5 rounded-2xl border border-[#5A0A14]/15">
-                <span className="text-xs font-bold text-[#5A0A14]">{t.quantity}</span>
-
-                <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full border border-[#5A0A14]/20 shadow-2xs">
-                  <button
-                    type="button"
-                    onClick={handleDecrement}
-                    disabled={quantity <= 0}
-                    className="w-7 h-7 rounded-full bg-white hover:bg-[#EFE6D5] text-[#5A0A14] flex items-center justify-center font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <FontAwesomeIcon icon={faMinus} className="w-3 h-3" />
-                  </button>
-
-                  <span className="w-8 text-center text-sm font-black text-[#5A0A14]">
-                    {quantity}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={handleIncrement}
-                    className="w-7 h-7 rounded-full bg-[#5A0A14] hover:bg-[#46070F] text-amber-200 flex items-center justify-center font-bold transition cursor-pointer shadow-2xs"
-                  >
-                    <FontAwesomeIcon icon={faPlus} className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex justify-between items-center text-xs px-1">
-                  <span className="text-[#6b5a50] font-medium">{t.estTotal}</span>
-                  <span className="font-black text-lg text-[#5A0A14] font-serif">
-                    {formatRupiah(totalPrice)}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddToCartAndOpenModal}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-xs font-extrabold text-amber-200 bg-[#5A0A14] hover:bg-[#46070F] shadow-sm transition-all uppercase tracking-wider cursor-pointer active:scale-95"
-                >
-                  <FontAwesomeIcon icon={faCartPlus} className="h-4 w-4 text-amber-300" />
-                  <span>{t.addToCartBtn}</span>
-                </button>
-
-                {/* TOMBOL TANYA WHATSAPP (OTOMATIS 1 ATAU 2 NOMOR DARI SUPABASE) */}
-                {hasSecondWa ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleAskWhatsApp(waNumbers.wa1)}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full py-3 px-3 text-[11px] font-extrabold text-white bg-[#18C95A] hover:bg-[#15b550] shadow-xs transition-all uppercase tracking-wide whitespace-nowrap cursor-pointer active:scale-95"
-                    >
-                      <FontAwesomeIcon icon={faWhatsapp} className="h-3.5 w-3.5 shrink-0" />
-                      <span>{t.waAdmin1Btn}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleAskWhatsApp(waNumbers.wa2)}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full py-3 px-3 text-[11px] font-extrabold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-all uppercase tracking-wide whitespace-nowrap cursor-pointer active:scale-95"
-                    >
-                      <FontAwesomeIcon icon={faWhatsapp} className="h-3.5 w-3.5 shrink-0" />
-                      <span>{t.waAdmin2Btn}</span>
-                    </button>
-                  </div>
-                ) : (
+            {/* TOMBOL TANYA WHATSAPP & KATALOG */}
+            <div className="space-y-3 pt-1">
+              {hasSecondWa ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => handleAskWhatsApp(waNumbers.wa1)}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-xs font-extrabold text-white bg-[#18C95A] hover:bg-[#15b550] shadow-xs transition-all uppercase tracking-wider cursor-pointer active:scale-95"
+                    className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
                   >
-                    <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4 text-base" />
-                    <span>{t.waBtn}</span>
+                    <FontAwesomeIcon
+                      icon={faWhatsapp}
+                      className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    />
+                    <span>{t.waAdmin1Btn}</span>
                   </button>
-                )}
-              </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAskWhatsApp(waNumbers.wa2)}
+                    className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
+                  >
+                    <FontAwesomeIcon
+                      icon={faWhatsapp}
+                      className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    />
+                    <span>{t.waAdmin2Btn}</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleAskWhatsApp(waNumbers.wa1)}
+                  className="group flex w-full min-h-[42px] items-center justify-center gap-2.5 rounded-[10px] py-2.5 px-5 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
+                >
+                  <FontAwesomeIcon
+                    icon={faWhatsapp}
+                    className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                  />
+                  <span>{t.waBtn}</span>
+                </button>
+              )}
+
+              <Link
+                href="/katalog"
+                className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-5 text-xs sm:text-sm font-semibold text-[#4A0810] bg-white hover:bg-[#4A0810] hover:text-white border border-[#4A0810] active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <span>{t.catalogBtn}</span>
+                <FontAwesomeIcon
+                  icon={faArrowRight}
+                  className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                />
+              </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-1 text-[11px] text-[#5f524a]">
-              <div className="flex items-center gap-2 bg-white p-3 rounded-2xl border border-[#5A0A14]/12">
-                <FontAwesomeIcon icon={faShieldHeart} className="text-[#5A0A14] text-base" />
+            <div className="bg-white p-3.5 rounded-[12px] border border-[#4A0810]/20 space-y-2 text-xs text-[#4A0810]/85">
+              <div className="flex items-center gap-2 font-semibold text-[#4A0810]">
+                <FontAwesomeIcon
+                  icon={faShieldHeart}
+                  className="text-[#4A0810] shrink-0"
+                />
                 <span>{t.halalBadge}</span>
               </div>
-              <div className="flex items-center gap-2 bg-white p-3 rounded-2xl border border-[#5A0A14]/12">
-                <FontAwesomeIcon icon={faTruck} className="text-[#5A0A14] text-base" />
-                <span>{t.shippingBadge}</span>
-              </div>
+              <p className="leading-relaxed">{t.infoNote}</p>
             </div>
           </div>
         </div>
 
-        {/* POP-UP MODAL */}
-        {showModal && (
-          <div className="fixed inset-0 bg-[#2B1607]/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-            <div className="bg-[#FAF7F0] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#5A0A14]/20 relative font-sans space-y-5">
-              <button
-                onClick={() => setShowModal(false)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#EFE6D5] hover:bg-[#5A0A14] text-[#5A0A14] hover:text-amber-200 flex items-center justify-center transition cursor-pointer"
-              >
-                <FontAwesomeIcon icon={faXmark} className="w-4 h-4" />
-              </button>
-
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A0A14] bg-[#EFE6D5] border border-[#5A0A14]/15 px-3 py-1 rounded-full">
-                  {t.modalTag}
-                </span>
-                <h3 className="font-serif font-bold text-xl text-[#5A0A14] mt-2.5">
-                  {t.modalSuccess}
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-3.5 bg-white p-3.5 rounded-2xl border border-[#5A0A14]/12">
-                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-[#FAF7F0] border border-[#5A0A14]/12 shrink-0">
-                  <Image
-                    src={activeVariant?.image_url || images[0]}
-                    alt={activeProductName}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-bold text-[#2B211B] text-sm truncate">
-                    {activeProductName}{' '}
-                    {activeVariant ? `(${activeVariantDisplayName})` : ''}
-                  </h4>
-                  <p className="text-xs text-[#5A0A14] font-bold mt-0.5">
-                    {quantity} pcs x {formatRupiah(currentPrice)}
-                  </p>
-                  <p className="text-xs font-extrabold text-[#5f524a] mt-1">
-                    {t.subtotal}{' '}
-                    <span className="text-[#5A0A14]">{formatRupiah(totalPrice)}</span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="w-full bg-[#EFE6D5] hover:bg-[#e5d9c3] text-[#5A0A14] font-bold py-3 px-3 rounded-full border border-[#5A0A14]/20 text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <FontAwesomeIcon icon={faStore} />
-                  <span>{t.addMore}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/keranjang')}
-                  className="w-full bg-[#5A0A14] hover:bg-[#46070F] text-amber-200 font-bold py-3 px-3 rounded-full shadow-sm text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <FontAwesomeIcon icon={faBagShopping} />
-                  <span>{t.viewCart}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* SECTION TAB: DESCRIPTION & HIGHLIGHTS | INGREDIENTS & PACKAGING | ORDERING PROCESS */}
-        <div className="mt-10 bg-[#FAF7F0] rounded-3xl border border-[#5A0A14]/15 p-5 sm:p-10 shadow-xs space-y-7">
-          <div className="flex flex-wrap gap-2 border-b border-[#5A0A14]/12 pb-4">
+        {/* ===== SECTION 3 TAB: DESKRIPSI & KEUNGGULAN | KOMPOSISI & KEMASAN | INFO PEMESANAN ===== */}
+        <div className="mt-8 bg-white rounded-[16px] border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs space-y-6">
+          <div className="flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => setActiveTab('deskripsi')}
-              className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'deskripsi'
-                  ? 'bg-[#5A0A14] text-amber-200 shadow-xs'
-                  : 'bg-[#EFE6D5] text-[#2B211B] hover:text-[#5A0A14]'
+                  ? 'bg-[#4A0810] text-white shadow-2xs'
+                  : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
               }`}
             >
               {t.tabDesc}
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('komposisi')}
-              className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'komposisi'
-                  ? 'bg-[#5A0A14] text-amber-200 shadow-xs'
-                  : 'bg-[#EFE6D5] text-[#2B211B] hover:text-[#5A0A14]'
+                  ? 'bg-[#4A0810] text-white shadow-2xs'
+                  : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
               }`}
             >
               {t.tabComp}
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('pemesanan')}
-              className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'pemesanan'
-                  ? 'bg-[#5A0A14] text-amber-200 shadow-xs'
-                  : 'bg-[#EFE6D5] text-[#2B211B] hover:text-[#5A0A14]'
+                  ? 'bg-[#4A0810] text-white shadow-2xs'
+                  : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
               }`}
             >
               {t.tabOrder}
             </button>
           </div>
 
-          <div className="min-h-45">
-            {/* TAB 1: DESCRIPTION & HIGHLIGHTS */}
+          <div className="min-h-[160px]">
             {activeTab === 'deskripsi' && (
               <div className="space-y-6">
                 <div>
-                  <div className="flex items-center justify-between mb-3 gap-2">
-                    <h3 className="text-xl font-serif font-bold text-[#5A0A14]">
+                  <div className="flex flex-wrap items-center justify-between mb-3 gap-2">
+                    <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-lg sm:text-xl font-bold text-[#4A0810]">
                       {t.aboutTitle}
                     </h3>
                     {hasVariants && (
-                      <span className="text-[11px] font-bold text-[#5A0A14] bg-[#EFE6D5] px-3 py-1 rounded-full border border-[#5A0A14]/15">
+                      <span className="text-xs font-semibold text-[#4A0810] bg-stone-50 px-3 py-1 rounded-full border border-[#4A0810]/20">
                         {activeVariant
                           ? `${t.variantLabel} ${activeVariantDisplayName}`
                           : t.mainProduct}
                       </span>
                     )}
                   </div>
-                  <div className="text-[#5f524a] text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                  <div className="text-[#4A0810]/85 text-sm sm:text-[15px] leading-[1.65] whitespace-pre-line">
                     {activeDescription}
                   </div>
                 </div>
 
-                <div className="pt-5 border-t border-[#5A0A14]/12 space-y-4">
-                  <h4 className="text-lg sm:text-xl font-serif font-bold text-[#5A0A14]">
+                <div className="pt-2 space-y-3.5">
+                  <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg font-bold text-[#4A0810]">
                     {t.highlightsTitle}
                   </h4>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {highlights.map((item: string, idx: number) => (
                       <div
                         key={idx}
-                        className="flex items-start gap-3 text-sm sm:text-base text-[#2B211B]"
+                        className="flex items-start gap-2.5 text-sm text-[#4A0810]"
                       >
                         <FontAwesomeIcon
                           icon={faHeart}
-                          className="text-[#9A5D0A] mt-1 shrink-0 text-sm"
+                          className="text-[#4A0810] mt-1 shrink-0 text-xs"
                         />
                         <p className="leading-relaxed flex-1">{item}</p>
                       </div>
@@ -1297,15 +1204,14 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {/* TAB 2: INGREDIENTS & PACKAGING */}
             {activeTab === 'komposisi' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between mb-3 gap-2">
-                  <h3 className="text-xl font-serif font-bold text-[#5A0A14]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-lg sm:text-xl font-bold text-[#4A0810]">
                     {t.compTitle}
                   </h3>
                   {hasVariants && (
-                    <span className="text-[11px] font-bold text-[#5A0A14] bg-[#EFE6D5] px-3 py-1 rounded-full border border-[#5A0A14]/15">
+                    <span className="text-xs font-semibold text-[#4A0810] bg-stone-50 px-3 py-1 rounded-full border border-[#4A0810]/20">
                       {activeVariant
                         ? `${t.variantLabel} ${activeVariantDisplayName}`
                         : t.mainProduct}
@@ -1314,8 +1220,8 @@ export default function ProductDetailClient({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-white p-5 rounded-2xl border border-[#5A0A14]/12 space-y-3">
-                    <h4 className="text-lg font-serif font-bold text-[#5A0A14] mb-2">
+                  <div className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-3">
+                    <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg font-bold text-[#4A0810]">
                       {t.compSub}
                     </h4>
 
@@ -1323,11 +1229,11 @@ export default function ProductDetailClient({
                       {ingredientLines.map((item: string, idx: number) => (
                         <div
                           key={idx}
-                          className="flex items-start gap-2.5 text-sm text-[#2B211B]"
+                          className="flex items-start gap-2.5 text-sm text-[#4A0810]"
                         >
                           <FontAwesomeIcon
                             icon={faHeart}
-                            className="text-[#9A5D0A] mt-1 shrink-0 text-xs"
+                            className="text-[#4A0810] mt-1 shrink-0 text-xs"
                           />
                           <p className="leading-relaxed flex-1">{item}</p>
                         </div>
@@ -1335,12 +1241,12 @@ export default function ProductDetailClient({
                     </div>
                   </div>
 
-                  <div className="bg-white p-5 rounded-2xl border border-[#5A0A14]/12 space-y-3">
-                    <h4 className="text-lg font-serif font-bold text-[#5A0A14] mb-2">
+                  <div className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-3">
+                    <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg font-bold text-[#4A0810]">
                       {t.pkgSub}
                     </h4>
 
-                    <p className="text-sm text-[#2B211B] whitespace-pre-line leading-relaxed">
+                    <p className="text-sm text-[#4A0810]/85 whitespace-pre-line leading-relaxed">
                       {activePackaging}
                     </p>
                   </div>
@@ -1348,29 +1254,33 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {/* TAB 3: ORDERING PROCESS */}
             {activeTab === 'pemesanan' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xl font-serif font-bold text-[#5A0A14]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-lg sm:text-xl font-bold text-[#4A0810]">
                     {t.orderTitle}
                   </h3>
                   {hasVariants && (
-                    <span className="text-[11px] font-bold text-[#5A0A14] bg-[#EFE6D5] px-3 py-1 rounded-full border border-[#5A0A14]/15">
+                    <span className="text-xs font-semibold text-[#4A0810] bg-stone-50 px-3 py-1 rounded-full border border-[#4A0810]/20">
                       {activeVariant
                         ? `${t.variantLabel} ${activeVariantDisplayName}`
                         : t.mainProduct}
                     </span>
                   )}
                 </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {orderSteps.map(([title, desc], idx) => (
+                  {orderInfoItems.map(([title, desc], idx) => (
                     <div
                       key={idx}
-                      className="bg-white p-5 rounded-2xl border border-[#5A0A14]/12 space-y-1.5 hover:border-[#5A0A14]/30 transition"
+                      className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-1.5"
                     >
-                      <h4 className="font-bold text-sm text-[#5A0A14]">{title}</h4>
-                      <p className="text-xs text-[#5f524a] leading-relaxed">{desc}</p>
+                      <h4 className="font-bold text-sm text-[#4A0810]">
+                        {title}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-[#4A0810]/80 leading-relaxed">
+                        {desc}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -1379,17 +1289,21 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* ===== PRODUK LAINNYA / REKOMENDASI ===== */}
-        <div className="mt-12 space-y-6">
-          <div className="flex items-center justify-between border-b border-[#5A0A14]/12 pb-4">
-            <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#5A0A14]">
+        {/* ===== PRODUK LAINNYA ===== */}
+        <div className="mt-10 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl sm:text-2xl font-bold text-[#4A0810]">
               {t.relatedTitle}
             </h3>
             <Link
               href="/katalog"
-              className="text-xs font-bold text-[#5A0A14] hover:text-[#9A5D0A] uppercase tracking-wider transition"
+              className="group inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4A0810] hover:text-[#32040A] transition"
             >
-              {t.viewAll}
+              <span>{t.viewAll}</span>
+              <FontAwesomeIcon
+                icon={faArrowRight}
+                className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
+              />
             </Link>
           </div>
 
@@ -1406,9 +1320,9 @@ export default function ProductDetailClient({
                   <Link
                     key={item.id}
                     href={`/katalog/${item.slug || item.id}`}
-                    className="group bg-[#FAF7F0] rounded-2xl border border-[#5A0A14]/15 overflow-hidden hover:shadow-[0_14px_30px_-10px_rgba(90,10,20,0.18)] hover:border-[#5A0A14]/35 transition flex flex-col justify-between"
+                    className="group bg-white rounded-[16px] border border-[#4A0810]/20 overflow-hidden shadow-2xs hover:shadow-[0_14px_28px_-12px_rgba(74,8,16,0.2)] hover:border-[#4A0810]/45 transition-all duration-300 flex flex-col justify-between min-w-0"
                   >
-                    <div className="relative aspect-square w-full overflow-hidden bg-[#EFE6D5]">
+                    <div className="relative aspect-square w-full overflow-hidden bg-stone-100">
                       <Image
                         src={
                           item.image_url ||
@@ -1420,11 +1334,11 @@ export default function ProductDetailClient({
                         className="object-cover transition duration-500 group-hover:scale-105"
                       />
                     </div>
-                    <div className="p-3.5 bg-white space-y-1">
-                      <h4 className="font-semibold text-xs sm:text-sm text-[#2B211B] line-clamp-1 group-hover:text-[#5A0A14] transition">
+                    <div className="p-3 sm:p-4 bg-white space-y-1">
+                      <h4 className="font-semibold text-xs sm:text-sm text-[#4A0810] line-clamp-1 group-hover:text-[#32040A] transition">
                         {relatedName}
                       </h4>
-                      <p className="text-xs sm:text-sm font-bold text-[#5A0A14]">
+                      <p className="text-xs sm:text-sm font-bold text-[#4A0810]">
                         {formatRupiah(item.price)}
                       </p>
                     </div>
@@ -1432,7 +1346,9 @@ export default function ProductDetailClient({
                 );
               })
             ) : (
-              <p className="text-xs text-[#6b5a50] col-span-full">{t.noRelated}</p>
+              <p className="text-xs sm:text-sm text-[#4A0810]/75 col-span-full">
+                {t.noRelated}
+              </p>
             )}
           </div>
         </div>
@@ -1442,13 +1358,13 @@ export default function ProductDetailClient({
       {zoomOpen && (
         <div
           role="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1607]/90 p-4 backdrop-blur-sm sm:p-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs sm:p-8"
           onClick={() => setZoomOpen(false)}
         >
           <button
             type="button"
             onClick={() => setZoomOpen(false)}
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-amber-200 cursor-pointer transition"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer transition"
           >
             <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
           </button>

@@ -13,7 +13,6 @@ import {
   faCheck,
   faPhone,
   faChevronDown,
-  faTruckFast,
   faShieldHalved,
   faCircleQuestion,
   faArrowRight,
@@ -32,7 +31,6 @@ export default function KontakPage(): React.ReactElement {
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // State untuk data kontak, jam operasional, dan FAQ dari Supabase
   const [contactData, setContactData] = useState({
     whatsapp1: '089509604700',
     whatsapp2: '',
@@ -53,7 +51,7 @@ export default function KontakPage(): React.ReactElement {
       heroTitlePart1: 'Mari Berkunjung &',
       heroTitlePart2: 'Terhubung dengan Kami.',
       heroDesc:
-        'Berada di lokasi strategis jalur utama Banyuwangi dengan akses mudah dan area parkir luas. Mau belanja langsung di toko atau pesan oleh-oleh khas berkualitas tinggi dengan resep pusaka leluhur? Tim kami siap melayani Anda sepenuh hati.',
+        'Berada di lokasi strategis jalur utama Banyuwangi dengan akses mudah dan area parkir luas. Mau belanja langsung di toko atau tanya detail produk oleh-oleh khas Banyuwangi? Tim kami siap membantu Anda.',
       waAdmin1: 'WHATSAPP ADMIN 1',
       waAdmin2: 'WHATSAPP ADMIN 2',
       directCall: 'TELEPON LANGSUNG',
@@ -65,7 +63,7 @@ export default function KontakPage(): React.ReactElement {
       openMapsBtn: 'Buka di Google Maps',
       tipsTitle: 'Keunggulan Lokasi Strategis Kami',
       tipsDesc:
-        'Terletak di lokasi strategis pada jalur utama menuju pusat Kota Banyuwangi dan akses wisata Kawah Ijen dengan area parkir luas. Mudah dijangkau kendaraan pribadi maupun rombongan wisata dengan standar pelayanan artisan!',
+        'Terletak di lokasi strategis pada jalur utama menuju pusat Kota Banyuwangi dan akses wisata Kawah Ijen dengan area parkir luas. Mudah dijangkau kendaraan pribadi maupun rombongan wisata.',
       quickServiceTag: 'Layanan Cepat',
       contactDirectTitle: 'Hubungi Langsung',
       waAdmin1Card: 'WhatsApp Admin 1',
@@ -84,30 +82,27 @@ export default function KontakPage(): React.ReactElement {
       ctaBadge: 'Cita Rasa Khas Banyuwangi',
       ctaTitle: 'Siap Menikmati Kelezatan Khas Banyuwangi?',
       ctaDesc:
-        'Jelajahi katalog lengkap kami atau langsung chat admin untuk rekomendasi camilan terbaik sesuai kebutuhanmu.',
+        'Jelajahi katalog lengkap kami atau langsung chat admin untuk tanya produk makanan dan minuman khas Banyuwangi.',
       exploreBtn: 'Jelajahi Katalog',
       chatAdminBtn: 'Chat Admin',
-      waDefaultMsg: 'Halo Surya Snack, saya ingin bertanya tentang produk oleh-oleh.',
+      waDefaultMsg:
+        'Halo Surya Snack, saya ingin bertanya tentang produk oleh-oleh khas Banyuwangi.',
       faqs: [
         {
-          q: 'Apakah bisa pesan untuk dikirim ke luar kota?',
-          a: 'Tentu! Kami melayani pengiriman ke seluruh Indonesia via ekspedisi JNE, J&T, SiCepat, dan Pos Indonesia. Kemasan kami sudah food-grade dan dirancang khusus agar camilan tetap utuh sampai tujuan.',
-        },
-        {
-          q: 'Berapa lama waktu produksi pesanan?',
-          a: 'Pesanan diproses dalam 1x24 jam pada hari kerja. Produk dibuat fresh dari dapur produksi kami di hari yang sama sebelum dikemas dan dikirim.',
-        },
-        {
-          q: 'Apakah ada minimum order untuk pengiriman?',
-          a: 'Tidak ada minimum order khusus untuk pembelian retail. Untuk pembelian grosir atau reseller, silakan chat admin untuk penawaran harga khusus.',
-        },
-        {
           q: 'Bisakah saya mengunjungi toko langsung?',
-          a: 'Bisa banget! Toko kami berada di lokasi strategis dan buka setiap hari. Silakan datang langsung ke alamat pusat kami. Tersedia area parkir yang luas.',
+          a: 'Bisa banget! Toko kami berada di lokasi strategis dan buka setiap hari. Silakan datang langsung ke alamat pusat kami dengan area parkir yang luas.',
         },
         {
-          q: 'Metode pembayaran apa saja yang tersedia?',
-          a: 'Kami menerima transfer bank (BCA, Mandiri, BRI, BNI), e-wallet (OVO, DANA, GoPay, ShopeePay), QRIS, serta COD untuk area Banyuwangi.',
+          q: 'Bagaimana cara tanya ketersediaan atau detail produk?',
+          a: 'Anda dapat melihat daftar makanan dan minuman di halaman Katalog, lalu klik tombol WhatsApp untuk bertanya langsung ke admin Surya Snack.',
+        },
+        {
+          q: 'Apakah produk Surya Snack menggunakan bahan pilihan?',
+          a: 'Ya, kami menjaga cita rasa khas Banyuwangi dengan bahan pilihan, resep turun-temurun, serta kemasan yang rapi dan higienis.',
+        },
+        {
+          q: 'Bagaimana jika ingin membeli dalam jumlah banyak atau bertanya info lebih lanjut?',
+          a: 'Silakan hubungi admin Surya Snack melalui WhatsApp Admin 1 atau Admin 2 pada jam operasional untuk informasi lengkap.',
         },
       ],
     },
@@ -116,7 +111,7 @@ export default function KontakPage(): React.ReactElement {
       heroTitlePart1: 'Visit &',
       heroTitlePart2: 'Connect with Us.',
       heroDesc:
-        'Situated in a strategic location along Banyuwangi’s main route with easy access and spacious parking. Want to shop directly at our store or order high-quality souvenirs crafted from ancestral recipes? Our team is ready to serve you wholeheartedly.',
+        'Situated in a strategic location along Banyuwangi’s main route with easy access and spacious parking. Want to visit our store in person or ask about Banyuwangi souvenirs? Our team is ready to help.',
       waAdmin1: 'WHATSAPP ADMIN 1',
       waAdmin2: 'WHATSAPP ADMIN 2',
       directCall: 'DIRECT CALL',
@@ -128,7 +123,7 @@ export default function KontakPage(): React.ReactElement {
       openMapsBtn: 'Open in Google Maps',
       tipsTitle: 'Strategic Location Advantages',
       tipsDesc:
-        'Positioned in a strategic location along the main route toward central Banyuwangi and the Ijen Crater tourism corridor with spacious parking. Easy to reach by private cars or tour groups with artisan hospitality!',
+        'Positioned along the main route toward central Banyuwangi and the Ijen Crater tourism corridor with spacious parking. Easy to reach by private cars or tour groups.',
       quickServiceTag: 'Quick Service',
       contactDirectTitle: 'Contact Directly',
       waAdmin1Card: 'WhatsApp Admin 1',
@@ -147,30 +142,27 @@ export default function KontakPage(): React.ReactElement {
       ctaBadge: 'Authentic Banyuwangi Flavor',
       ctaTitle: 'Ready to Enjoy Authentic Banyuwangi Flavors?',
       ctaDesc:
-        'Explore our complete catalog or chat directly with our admin for snack recommendations tailored to your needs.',
+        'Explore our catalog or chat directly with our admin to ask about Banyuwangi food and beverage products.',
       exploreBtn: 'Explore Catalog',
       chatAdminBtn: 'Chat Admin',
-      waDefaultMsg: 'Hello Surya Snack, I would like to ask about your souvenir products.',
+      waDefaultMsg:
+        'Hello Surya Snack, I would like to ask about Banyuwangi souvenir products.',
       faqs: [
         {
-          q: 'Can I place an order for delivery outside the city?',
-          a: 'Of course! We ship nationwide across Indonesia via JNE, J&T, SiCepat, and Pos Indonesia. Our packaging is food-grade and specially designed to keep snacks intact until they arrive.',
-        },
-        {
-          q: 'How long does order preparation take?',
-          a: 'Orders are processed within 1x24 hours on working days. Products are made fresh from our kitchen on the same day before packing and shipping.',
-        },
-        {
-          q: 'Is there a minimum order for shipping?',
-          a: 'There is no specific minimum order for retail purchases. For wholesale or reseller orders, please chat with our admin for special pricing.',
-        },
-        {
           q: 'Can I visit the store in person?',
-          a: 'Definitely! Our store is in a strategic location and open every day. Feel free to visit our main address, where spacious parking is available.',
+          a: 'Definitely! Our store is in a strategic location and open every day. Feel free to visit our main address with spacious parking available.',
         },
         {
-          q: 'What payment methods are available?',
-          a: 'We accept bank transfers (BCA, Mandiri, BRI, BNI), e-wallets (OVO, DANA, GoPay, ShopeePay), QRIS, as well as COD for the Banyuwangi area.',
+          q: 'How can I ask about product availability or details?',
+          a: 'You can browse our food and beverage items in the Catalog page, then tap WhatsApp to chat directly with the Surya Snack admin.',
+        },
+        {
+          q: 'Are Surya Snack products made with selected ingredients?',
+          a: 'Yes, we preserve authentic Banyuwangi flavors using selected ingredients, heritage recipes, and neat, hygienic packaging.',
+        },
+        {
+          q: 'What if I want to inquire about larger quantities or more product info?',
+          a: 'Please contact our admin via WhatsApp Admin 1 or Admin 2 during operating hours for complete details.',
         },
       ],
     },
@@ -281,7 +273,7 @@ export default function KontakPage(): React.ReactElement {
       label: t.waAdmin1,
       value: waDisplay,
       href: `https://wa.me/${waNumber}?text=${encodeURIComponent(t.waDefaultMsg)}`,
-      iconBg: 'bg-emerald-600/12 text-emerald-700',
+      iconBg: 'bg-[#15803D]/12 text-[#15803D]',
     },
     ...(contactData.whatsapp2
       ? [
@@ -290,7 +282,7 @@ export default function KontakPage(): React.ReactElement {
             label: t.waAdmin2,
             value: contactData.whatsapp2,
             href: `https://wa.me/${secondaryWa}?text=${encodeURIComponent(t.waDefaultMsg)}`,
-            iconBg: 'bg-teal-600/12 text-teal-700',
+            iconBg: 'bg-[#15803D]/12 text-[#15803D]',
           },
         ]
       : []),
@@ -299,37 +291,40 @@ export default function KontakPage(): React.ReactElement {
       label: t.directCall,
       value: waDisplay,
       href: `tel:+${waNumber}`,
-      iconBg: 'bg-neutral-200/80 text-[#5A0A14]',
+      iconBg: 'bg-stone-100 text-[#4A0810]',
     },
   ];
 
   return (
-    <div className="min-h-screen bg-white text-[#2B211B] font-serif selection:bg-[#5A0A14] selection:text-amber-100 antialiased pt-14 sm:pt-20 pb-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 space-y-12 sm:space-y-16">
+    <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased pt-20 sm:pt-24 pb-24 overflow-x-hidden">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-12 sm:space-y-16">
         {/* ===== HERO ===== */}
-        <section className="space-y-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-neutral-200 pb-8">
-            <div className="space-y-2 max-w-3xl">
-              <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-sans font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
-                {t.heroBadgeTag}
-              </span>
-              <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-bold text-[#5A0A14] tracking-tight leading-[1.08]">
+        <section className="space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2.5 max-w-3xl min-w-0">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs max-w-full">
+                <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
+                <span className="text-xs font-semibold text-[#4A0810] truncate">
+                  {t.heroBadgeTag}
+                </span>
+              </div>
+
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[28px] sm:text-[42px] lg:text-[46px] font-extrabold text-[#4A0810] tracking-tight leading-[1.15]">
                 {t.heroTitlePart1}{' '}
-                <span className="italic font-normal text-[#9A5D0A]">
+                <span className="font-bold text-[#4A0810]/80">
                   {t.heroTitlePart2}
                 </span>
               </h1>
             </div>
 
-            <p className="font-sans text-xs sm:text-sm text-[#5f524a] max-w-md leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#4A0810]/80 max-w-md leading-relaxed">
               {t.heroDesc}
             </p>
           </div>
 
           {/* KARTU KONTAK CEPAT */}
           <div
-            className={`grid grid-cols-1 gap-3.5 sm:gap-5 font-sans ${
+            className={`grid grid-cols-1 gap-3.5 sm:gap-5 ${
               quickContacts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
             }`}
           >
@@ -338,19 +333,23 @@ export default function KontakPage(): React.ReactElement {
                 key={item.label}
                 href={item.href}
                 target={item.href.startsWith('http') ? '_blank' : undefined}
-                rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                className="group flex items-center gap-3.5 rounded-3xl border border-neutral-200 bg-neutral-50 p-4 sm:p-5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#5A0A14]/35 hover:shadow-md"
+                rel={
+                  item.href.startsWith('http')
+                    ? 'noopener noreferrer'
+                    : undefined
+                }
+                className="group flex items-center gap-3.5 rounded-[16px] border border-[#4A0810]/20 bg-white p-4 sm:p-5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-md min-w-0"
               >
                 <span
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${item.iconBg}`}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] ${item.iconBg}`}
                 >
                   <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#9A5D0A]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0810]/70">
                     {item.label}
                   </p>
-                  <p className="text-sm sm:text-base font-bold text-[#2B211B] group-hover:text-[#5A0A14] transition-colors truncate">
+                  <p className="text-sm sm:text-base font-bold text-[#4A0810] group-hover:text-[#32040A] transition-colors truncate">
                     {item.value}
                   </p>
                 </div>
@@ -363,23 +362,26 @@ export default function KontakPage(): React.ReactElement {
         <section>
           <div className="grid items-start gap-8 lg:grid-cols-12">
             {/* KOLOM KIRI: LOKASI & MAPS */}
-            <div className="space-y-6 lg:col-span-7">
-              <div className="flex flex-col space-y-6 rounded-3xl border border-neutral-200 bg-neutral-50 p-6 sm:p-8 shadow-2xs font-sans">
+            <div className="space-y-6 lg:col-span-7 min-w-0">
+              <div className="flex flex-col space-y-6 rounded-[16px] border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
                 <div className="space-y-4">
-                  <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
+                  <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
+                    <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
                     {t.locationTag}
                   </span>
 
                   <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-neutral-200/80 text-[#5A0A14]">
-                      <FontAwesomeIcon icon={faMapMarkerAlt} className="h-5 w-5" />
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810]">
+                      <FontAwesomeIcon
+                        icon={faMapMarkerAlt}
+                        className="h-5 w-5"
+                      />
                     </div>
                     <div className="min-w-0 space-y-1.5">
-                      <h2 className="text-xl font-serif font-bold leading-snug text-[#5A0A14] md:text-2xl">
+                      <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-bold leading-snug text-[#4A0810] md:text-2xl">
                         Surya Snack
                       </h2>
-                      <p className="text-xs sm:text-sm leading-relaxed text-[#5f524a]">
+                      <p className="text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                         {fullAddress}
                       </p>
                     </div>
@@ -390,39 +392,45 @@ export default function KontakPage(): React.ReactElement {
                       href={googleMapsDirectionsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#5A0A14] px-5 py-2.5 text-xs font-extrabold text-amber-200 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#46070F] uppercase tracking-wider"
+                      className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#4A0810] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-2xs transition-all duration-200 hover:bg-[#32040A]"
                     >
-                      <FontAwesomeIcon icon={faDirections} className="h-3.5 w-3.5" />
-                      {t.directionsBtn}
+                      <FontAwesomeIcon
+                        icon={faDirections}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span>{t.directionsBtn}</span>
                     </a>
                     <a
                       href={googleMapsViewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-white px-5 py-2.5 text-xs font-bold text-[#5A0A14] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-100 uppercase tracking-wider"
+                      className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:border-[#4A0810] hover:bg-stone-50"
                     >
-                      <FontAwesomeIcon icon={faMapMarkerAlt} className="h-3.5 w-3.5" />
-                      {t.viewMapsBtn}
+                      <FontAwesomeIcon
+                        icon={faMapMarkerAlt}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span>{t.viewMapsBtn}</span>
                     </a>
                     <button
                       type="button"
                       onClick={handleCopyAddress}
-                      className={`inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-xs font-bold shadow-2xs transition-all duration-200 uppercase tracking-wider cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] border px-4 py-2 text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 cursor-pointer ${
                         copied
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                          : 'border-neutral-300 bg-white text-[#2B211B] hover:border-[#5A0A14]/40 hover:text-[#5A0A14]'
+                          : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
                       }`}
                     >
                       <FontAwesomeIcon
                         icon={copied ? faCheck : faCopy}
                         className="h-3.5 w-3.5"
                       />
-                      {copied ? t.copiedBtn : t.copyBtn}
+                      <span>{copied ? t.copiedBtn : t.copyBtn}</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="group relative h-96 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200">
+                <div className="group relative h-80 sm:h-96 w-full overflow-hidden rounded-[12px] border border-[#4A0810]/20 bg-stone-100">
                   <iframe
                     title="Pusat Oleh-Oleh Khas Banyuwangi Surya Snack"
                     src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1778.0674498492522!2d114.35055334475906!3d-8.22083597406677!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd1454c95cde09f%3A0x39d4a19b8f537844!2sOleh-oleh%20khas%20Banyuwangi%20Surya%20Snack!5e0!3m2!1sen!2sid!4v1795052457538!5m2!1sen!2sid"
@@ -439,24 +447,30 @@ export default function KontakPage(): React.ReactElement {
                     href={googleMapsViewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute bottom-3 right-3 flex items-center gap-2 rounded-full bg-white/95 border border-neutral-300 px-4 py-2 text-xs font-bold text-[#5A0A14] shadow-md backdrop-blur-md transition-all duration-200 hover:bg-[#5A0A14] hover:text-amber-200 font-sans"
+                    className="absolute bottom-3 right-3 flex items-center gap-2 min-h-[38px] rounded-[10px] bg-white border border-[#4A0810]/25 px-3.5 py-2 text-xs font-semibold text-[#4A0810] shadow-md transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
                   >
-                    <FontAwesomeIcon icon={faDirections} className="h-3 w-3" />
-                    {t.openMapsBtn}
+                    <FontAwesomeIcon
+                      icon={faDirections}
+                      className="h-3.5 w-3.5"
+                    />
+                    <span>{t.openMapsBtn}</span>
                   </a>
                 </div>
               </div>
 
               {/* Keunggulan Lokasi Strategis */}
-              <div className="flex items-start gap-4 rounded-3xl border border-neutral-200 bg-neutral-100 p-5 sm:p-6 font-sans">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#5A0A14] text-amber-200">
-                  <FontAwesomeIcon icon={faCircleQuestion} className="h-4 w-4" />
+              <div className="flex items-start gap-4 rounded-[16px] border border-[#4A0810]/20 bg-white p-5 sm:p-6 shadow-2xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#4A0810] text-white">
+                  <FontAwesomeIcon
+                    icon={faCircleQuestion}
+                    className="h-4 w-4"
+                  />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-sm sm:text-base font-serif font-bold text-[#5A0A14]">
+                  <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-sm sm:text-base font-bold text-[#4A0810]">
                     {t.tipsTitle}
                   </h4>
-                  <p className="text-xs sm:text-sm leading-relaxed text-[#5f524a]">
+                  <p className="text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                     {t.tipsDesc}
                   </p>
                 </div>
@@ -464,14 +478,14 @@ export default function KontakPage(): React.ReactElement {
             </div>
 
             {/* KOLOM KANAN: KONTAK & JAM OPERASIONAL */}
-            <div className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 font-sans">
-              <div className="space-y-4 rounded-3xl border border-neutral-200 bg-neutral-50 p-6 sm:p-8 shadow-2xs">
-                <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
+            <div className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 min-w-0">
+              <div className="space-y-4 rounded-[16px] border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
+                  <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
                   {t.quickServiceTag}
                 </span>
 
-                <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#5A0A14]">
+                <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl sm:text-2xl font-bold text-[#4A0810]">
                   {t.contactDirectTitle}
                 </h3>
 
@@ -480,22 +494,22 @@ export default function KontakPage(): React.ReactElement {
                   href={`https://wa.me/${waNumber}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-2xl border border-emerald-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-md"
+                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                    <FontAwesomeIcon icon={faWhatsapp} className="h-6 w-6" />
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                    <FontAwesomeIcon icon={faWhatsapp} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
                       {t.waAdmin1Card}
                     </p>
-                    <p className="truncate text-base font-bold text-[#2B211B] md:text-lg">
+                    <p className="truncate text-sm sm:text-base font-bold text-[#4A0810]">
                       {waDisplay}
                     </p>
                   </div>
                   <FontAwesomeIcon
                     icon={faArrowRight}
-                    className="h-4 w-4 shrink-0 text-emerald-600"
+                    className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
                   />
                 </a>
 
@@ -505,22 +519,22 @@ export default function KontakPage(): React.ReactElement {
                     href={`https://wa.me/${secondaryWa}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-center gap-4 rounded-2xl border border-teal-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md"
+                    className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                      <FontAwesomeIcon icon={faWhatsapp} className="h-6 w-6" />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                      <FontAwesomeIcon icon={faWhatsapp} className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-extrabold uppercase tracking-widest text-teal-700">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
                         {t.waAdmin2Card}
                       </p>
-                      <p className="truncate text-base font-bold text-[#2B211B] md:text-lg">
+                      <p className="truncate text-sm sm:text-base font-bold text-[#4A0810]">
                         {contactData.whatsapp2}
                       </p>
                     </div>
                     <FontAwesomeIcon
                       icon={faArrowRight}
-                      className="h-4 w-4 shrink-0 text-teal-600"
+                      className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
                     />
                   </a>
                 )}
@@ -530,22 +544,22 @@ export default function KontakPage(): React.ReactElement {
                   href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-2xl border border-pink-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-pink-400 hover:shadow-md"
+                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                    <FontAwesomeIcon icon={faInstagram} className="h-6 w-6" />
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                    <FontAwesomeIcon icon={faInstagram} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-extrabold uppercase tracking-widest text-pink-700">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0810]/70">
                       {t.igCard}
                     </p>
-                    <p className="truncate text-base font-bold text-[#2B211B] md:text-lg">
+                    <p className="truncate text-sm sm:text-base font-bold text-[#4A0810]">
                       {igHandle}
                     </p>
                   </div>
                   <FontAwesomeIcon
                     icon={faArrowRight}
-                    className="h-4 w-4 shrink-0 text-pink-600"
+                    className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
                   />
                 </a>
 
@@ -554,71 +568,64 @@ export default function KontakPage(): React.ReactElement {
                   href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2B211B] hover:shadow-md"
+                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2B211B] text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#4A0810] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
                     <FontAwesomeIcon icon={faTiktok} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#5f524a]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0810]/70">
                       {t.tiktokCard}
                     </p>
-                    <p className="truncate text-base font-bold text-[#2B211B] md:text-lg">
+                    <p className="truncate text-sm sm:text-base font-bold text-[#4A0810]">
                       {tiktokHandle}
                     </p>
                   </div>
                   <FontAwesomeIcon
                     icon={faArrowRight}
-                    className="h-4 w-4 shrink-0 text-[#2B211B]"
+                    className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
                   />
                 </a>
               </div>
 
               {/* JAM OPERASIONAL */}
-              <div className="relative overflow-hidden rounded-3xl bg-[#5A0A14] p-6 sm:p-8 text-amber-50 shadow-sm font-sans">
-                <div
-                  className="pointer-events-none absolute inset-0 opacity-[0.06]"
-                  style={{
-                    backgroundImage: 'radial-gradient(#fde68a 1px, transparent 1px)',
-                    backgroundSize: '20px 20px',
-                  }}
-                />
+              <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-6 sm:p-8 text-white shadow-xs">
                 <div className="relative flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 border border-amber-300/25 text-amber-200">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-white">
                     <FontAwesomeIcon icon={faClock} className="h-5 w-5" />
                   </div>
                   <div>
-                    <h4 className="text-lg font-serif font-bold text-amber-50">
+                    <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-lg font-bold text-white">
                       {t.hoursTitle}
                     </h4>
-                    <p className="text-xs text-amber-100/75">{t.hoursSub}</p>
+                    <p className="text-xs text-white/80">{t.hoursSub}</p>
                   </div>
                 </div>
 
-                <div className="relative mt-6 space-y-3 border-t border-amber-200/15 pt-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-sm text-amber-100/90">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                <div className="relative mt-5 space-y-3 pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-xs sm:text-sm text-white/90">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
                       {t.monSat}
                     </span>
-                    <span className="text-sm font-bold text-amber-200">
+                    <span className="text-xs sm:text-sm font-bold text-white">
                       {contactData.jam_operasional_senin_sabtu}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-sm text-amber-100/90">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-xs sm:text-sm text-white/90">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
                       {t.sun}
                     </span>
-                    <span className="text-sm font-bold text-amber-200">
+                    <span className="text-xs sm:text-sm font-bold text-white">
                       {contactData.jam_operasional_minggu}
                     </span>
                   </div>
 
-                  <div className="mt-5 rounded-2xl bg-white/10 border border-amber-200/15 p-3 text-center text-xs text-amber-100/85">
+                  <div className="mt-4 rounded-[10px] bg-white/15 p-3 text-center text-xs text-white/90">
                     <FontAwesomeIcon
                       icon={faShieldHalved}
-                      className="mr-1.5 h-3 w-3 text-amber-300"
+                      className="mr-1.5 h-3.5 w-3.5 inline"
                     />
                     {t.fastReplyNote}
                   </div>
@@ -629,47 +636,43 @@ export default function KontakPage(): React.ReactElement {
         </section>
 
         {/* ===== SECTION FAQ ===== */}
-        <section className="max-w-4xl mx-auto font-sans">
-          <div className="text-center space-y-2.5">
-            <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
+        <section className="max-w-4xl mx-auto">
+          <div className="text-center space-y-2">
+            <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
+              <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
               {t.faqTag}
             </span>
-            <h2 className="text-2xl sm:text-4xl font-serif font-bold tracking-tight text-[#5A0A14]">
+            <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl sm:text-4xl font-bold tracking-tight text-[#4A0810]">
               {t.faqTitle}
             </h2>
-            <p className="mx-auto max-w-xl text-xs sm:text-sm text-[#5f524a]">
+            <p className="mx-auto max-w-xl text-xs sm:text-sm text-[#4A0810]/80">
               {t.faqSub}
             </p>
           </div>
 
-          <div className="mt-8 space-y-3">
+          <div className="mt-7 space-y-3">
             {faqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div
                   key={idx}
-                  className={`overflow-hidden rounded-3xl border transition-all duration-300 ${
+                  className={`overflow-hidden rounded-[16px] border transition-all duration-300 ${
                     isOpen
-                      ? 'border-[#5A0A14]/30 bg-white shadow-sm'
-                      : 'border-neutral-200 bg-neutral-50 hover:border-[#5A0A14]/30 hover:bg-white'
+                      ? 'border-[#4A0810]/40 bg-white shadow-xs'
+                      : 'border-[#4A0810]/20 bg-white hover:border-[#4A0810]/40'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left md:px-6 cursor-pointer"
+                    className="flex w-full min-h-[52px] items-center justify-between gap-4 px-5 py-4 text-left md:px-6 cursor-pointer"
                   >
-                    <span
-                      className={`text-sm font-bold transition-colors md:text-base font-serif ${
-                        isOpen ? 'text-[#5A0A14]' : 'text-[#2B211B]'
-                      }`}
-                    >
+                    <span className="font-['Plus_Jakarta_Sans',sans-serif] text-sm font-bold text-[#4A0810] md:text-base">
                       {faq.q}
                     </span>
                     <FontAwesomeIcon
                       icon={faChevronDown}
-                      className={`h-3.5 w-3.5 shrink-0 text-[#5A0A14] transition-transform duration-300 ${
+                      className={`h-3.5 w-3.5 shrink-0 text-[#4A0810] transition-transform duration-300 ${
                         isOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -680,7 +683,7 @@ export default function KontakPage(): React.ReactElement {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <p className="px-5 pb-5 text-xs sm:text-sm leading-relaxed text-[#5f524a] md:px-6">
+                      <p className="px-5 pb-5 text-xs sm:text-sm leading-relaxed text-[#4A0810]/80 md:px-6">
                         {faq.a}
                       </p>
                     </div>
@@ -692,52 +695,40 @@ export default function KontakPage(): React.ReactElement {
         </section>
 
         {/* ===== CTA AKHIR ===== */}
-        <section className="font-sans">
-          <div className="relative overflow-hidden rounded-3xl bg-[#5A0A14] p-8 sm:p-12 md:p-16 text-center shadow-sm">
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.06]"
-              style={{
-                backgroundImage: 'radial-gradient(#fde68a 1px, transparent 1px)',
-                backgroundSize: '22px 22px',
-              }}
-            />
-
-            <div className="relative z-10 mx-auto max-w-2xl space-y-5">
+        <section>
+          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
+            <div className="relative z-10 mx-auto max-w-2xl space-y-4">
               <div className="flex justify-center gap-3">
                 <FontAwesomeIcon
-                  icon={faTruckFast}
-                  className="h-5 w-5 text-amber-200"
+                  icon={faStore}
+                  className="h-5 w-5 text-white/90"
                 />
                 <FontAwesomeIcon
                   icon={faShieldHalved}
-                  className="h-5 w-5 text-amber-200"
-                />
-                <FontAwesomeIcon
-                  icon={faStore}
-                  className="h-5 w-5 text-amber-200"
+                  className="h-5 w-5 text-white/90"
                 />
               </div>
 
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold leading-tight tracking-tight text-amber-50">
+              <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl sm:text-3xl md:text-4xl font-bold leading-tight tracking-tight text-white">
                 {t.ctaTitle}
               </h2>
-              <p className="text-xs sm:text-sm md:text-base leading-relaxed text-amber-100/80">
+              <p className="text-xs sm:text-sm md:text-base leading-relaxed text-white/85">
                 {t.ctaDesc}
               </p>
 
               <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-200 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#5A0A14] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white shadow-sm"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
                 >
-                  {t.exploreBtn}
+                  <span>{t.exploreBtn}</span>
                   <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
                 </Link>
                 <a
                   href={`https://wa.me/${waNumber}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-200/35 bg-white/10 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-amber-100 transition-all duration-300 hover:border-amber-200 hover:bg-white/15"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
                 >
                   <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4" />
                   <span>{t.chatAdminBtn}</span>

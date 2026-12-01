@@ -74,92 +74,132 @@ const INITIAL_FORM = {
 
   // Tentang Kami (about_content)
   subtitle: "★ EST. 1998 ★ TENTANG SURYA SNACK",
+  subtitle_en: "★ EST. 1998 ★ ABOUT SURYA SNACK",
   title: "Menjaga Resep Leluhur, Menghadirkan Kehangatan Banyuwangi",
+  title_en: "Preserving Ancestral Recipes, Bringing the Warmth of Banyuwangi",
   description:
     "Berawal dari dapur sederhana di Banyuwangi pada tahun 1998, kami mendedikasikan diri untuk menghadirkan camilan tradisional berkualitas tinggi dengan resep pusaka leluhur.",
+  description_en:
+    "Starting from a humble kitchen in Banyuwangi in 1998, we have dedicated ourselves to delivering high-quality traditional snacks crafted from ancestral heritage recipes.",
   vision_text:
     "Menjadi pusat oleh-oleh khas Banyuwangi terdepan dan terpercaya dengan menjunjung tinggi kualitas rasa tradisional serta kearifan lokal.",
+  vision_text_en:
+    "To become the leading and most trusted Banyuwangi souvenir center by upholding traditional taste quality and local wisdom.",
   about_image: "/foto-depan.jpeg",
   photo_badge: "SEJAK 1998",
+  photo_badge_en: "SINCE 1998",
   photo_quote:
     "Konsistensi rasa otentik adalah resep utama kami bertahan hingga hari ini.",
+  photo_quote_en:
+    "Consistency of authentic flavor is our main secret to enduring until today.",
   stats_items: [
     {
       label: "BERDIRI SEJAK",
+      label_en: "ESTABLISHED SINCE",
       value: "1998",
       desc: "Dari dapur kecil di belakang rumah.",
+      desc_en: "From a small kitchen at the back of the house.",
       tone: "dark",
     },
     {
       label: "RESMI & LEGAL",
+      label_en: "OFFICIAL & LEGAL",
       value: "2000",
       desc: "Toko depan rumah & sertifikat lengkap.",
+      desc_en: "Front-house store & complete certifications.",
       tone: "light",
     },
     {
       label: "TAHUN PENGALAMAN",
+      label_en: "YEARS OF EXPERIENCE",
       value: "25+",
       desc: "Resep dijaga lintas generasi.",
+      desc_en: "Recipes preserved across generations.",
       tone: "light",
     },
     {
       label: "PELANGGAN PUAS",
+      label_en: "HAPPY CUSTOMERS",
       value: "10rb+",
       desc: "Dikirim ke berbagai kota di Indonesia.",
+      desc_en: "Shipped to various cities across Indonesia.",
       tone: "amber",
     },
   ],
   timeline: [
     {
       year: "1998",
+      year_en: "1998",
       title: "Awal yang Sederhana",
+      title_en: "A Humble Beginning",
       desc: "Surya Snack dirintis sebagai usaha rumahan berskala kecil di bagian belakang rumah.",
+      desc_en: "Surya Snack started as a small-scale home business at the back of the house.",
     },
     {
       year: "2000",
+      year_en: "2000",
       title: "Toko Resmi & Perizinan Lengkap",
+      title_en: "Official Store & Complete Permits",
       desc: "Langkah besar diambil dengan membuka toko di bagian depan rumah.",
+      desc_en: "A major step was taken by opening a shop at the front of the house.",
     },
     {
       year: "SEKARANG",
+      year_en: "PRESENT",
       title: "Tumbuh di Era Digital",
+      title_en: "Growing in the Digital Era",
       desc: "Kini Surya Snack melayani pemesanan online dan pengiriman ke berbagai kota.",
+      desc_en: "Today Surya Snack serves online orders and shipping to various cities.",
     },
   ],
   pilar_misi: [
     {
       num: "01",
       title: "Kualitas Rasa",
+      title_en: "Taste Quality",
       desc: "Mengembangkan resep otentik dengan prinsip produksi tradisional untuk menghadirkan cita rasa terbaik.",
+      desc_en: "Developing authentic recipes with traditional production principles to deliver the best flavor.",
     },
     {
       num: "02",
       title: "Mutu & Kualitas",
+      title_en: "Quality & Standards",
       desc: "Menggunakan bahan baku alami pilihan tanpa pengawet tambahan agar produk aman dikonsumsi.",
+      desc_en: "Using selected natural ingredients with no added preservatives so products are safe to consume.",
     },
     {
       num: "03",
       title: "Pemberdayaan Lokal",
+      title_en: "Local Empowerment",
       desc: "Bermitra dengan UMKM dan petani lokal Banyuwangi dalam proses produksi untuk tumbuh bersama.",
+      desc_en: "Partnering with local MSMEs and farmers in Banyuwangi during production to grow together.",
     },
     {
       num: "04",
       title: "Kepuasan Pelanggan",
+      title_en: "Customer Satisfaction",
       desc: "Menghadirkan pelayanan hangat dan produk segar dengan konsistensi kualitas yang selalu terjaga.",
+      desc_en: "Delivering warm service and fresh products with consistently maintained quality.",
     },
   ],
   nilai_items: [
     {
       title: "Integritas & Kejujuran",
+      title_en: "Integrity & Honesty",
       desc: "Transparansi penuh dalam setiap bahan baku dan proses pembuatan produk.",
+      desc_en: "Full transparency in every raw material and product manufacturing process.",
     },
     {
       title: "Komitmen Mutu",
+      title_en: "Commitment to Quality",
       desc: "Konsistensi rasa otentik yang selalu dijaga dari generasi ke generasi.",
+      desc_en: "Consistency of authentic taste preserved from generation to generation.",
     },
     {
       title: "Keberlanjutan",
+      title_en: "Sustainability",
       desc: "Kepedulian terhadap lingkungan dan kolaborasi erat bersama masyarakat lokal.",
+      desc_en: "Care for the environment and close collaboration with the local community.",
     },
   ],
 
@@ -301,12 +341,22 @@ export default function AdminPengaturanPage() {
 
           if (aboutData) {
             merged.subtitle = aboutData.subtitle ?? prev.subtitle;
+            merged.subtitle_en = aboutData.subtitle_en ?? prev.subtitle_en;
             merged.title = aboutData.title ?? prev.title;
+            merged.title_en = aboutData.title_en ?? prev.title_en;
             merged.description = aboutData.description ?? prev.description;
+            merged.description_en =
+              aboutData.description_en ?? prev.description_en;
             merged.vision_text = aboutData.vision_text ?? prev.vision_text;
+            merged.vision_text_en =
+              aboutData.vision_text_en ?? prev.vision_text_en;
             merged.about_image = aboutData.about_image ?? prev.about_image;
             merged.photo_badge = aboutData.photo_badge ?? prev.photo_badge;
+            merged.photo_badge_en =
+              aboutData.photo_badge_en ?? prev.photo_badge_en;
             merged.photo_quote = aboutData.photo_quote ?? prev.photo_quote;
+            merged.photo_quote_en =
+              aboutData.photo_quote_en ?? prev.photo_quote_en;
 
             const rawStats =
               Array.isArray(aboutData.stats_items) &&
@@ -449,12 +499,18 @@ export default function AdminPengaturanPage() {
       const aboutPayload = {
         id: "main",
         subtitle: form.subtitle,
+        subtitle_en: form.subtitle_en,
         title: form.title,
+        title_en: form.title_en,
         description: form.description,
+        description_en: form.description_en,
         vision_text: form.vision_text,
+        vision_text_en: form.vision_text_en,
         about_image: form.about_image,
         photo_badge: form.photo_badge,
+        photo_badge_en: form.photo_badge_en,
         photo_quote: form.photo_quote,
+        photo_quote_en: form.photo_quote_en,
         stats_items: form.stats_items,
         timeline: form.timeline,
         pilar_misi: form.pilar_misi,
@@ -527,11 +583,11 @@ export default function AdminPengaturanPage() {
       };
 
       const [
-        { error: aboutErr },
-        { error: storeErr, strippedEn },
+        { error: aboutErr, strippedEn: aboutStrippedEn },
+        { error: storeErr, strippedEn: storeStrippedEn },
         { error: contactErr },
       ] = await Promise.all([
-        supabase.from("about_content").upsert(aboutPayload),
+        upsertWithFallback("about_content", aboutPayload),
         upsertWithFallback("store_settings", storePayload),
         supabase.from("contacts").upsert(contactPayload),
       ]);
@@ -563,10 +619,12 @@ export default function AdminPengaturanPage() {
         );
       }
 
+      const anyStrippedEn = Boolean(aboutStrippedEn || storeStrippedEn);
+
       setStatusMsg({
         type: "success",
-        text: strippedEn
-          ? "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel store_settings, jadi teks bahasa Indonesia sudah tersimpan aman)."
+        text: anyStrippedEn
+          ? "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel Supabase, jadi teks bahasa Indonesia sudah tersimpan aman)."
           : "Semua pengaturan berhasil disimpan dan langsung diperbarui!",
       });
     } catch (err) {
@@ -590,24 +648,24 @@ export default function AdminPengaturanPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white text-[#6E1423] font-semibold">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#3b0912] text-xs font-semibold tracking-wide font-sans antialiased">
         Memuat pengaturan tampilan website...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#2B211B] py-10 px-4 sm:px-8">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#231B16] py-10 px-4 sm:px-8 font-sans antialiased selection:bg-[#4A0810] selection:text-amber-100">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-[#6E1423]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#6E1423]">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
               Panel Kontrol Tampilan
             </span>
-            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#26060C] mt-1">
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912]">
               Pengaturan Halaman Website
             </h1>
-            <p className="text-xs sm:text-sm text-gray-600 mt-1">
+            <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
               Ubah tulisan, foto banner, cerita usaha, dan kontak untuk setiap halaman Surya Snack.
             </p>
           </div>
@@ -616,12 +674,18 @@ export default function AdminPengaturanPage() {
             type="submit"
             form="store-settings-form"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2.5 bg-[#6E1423] hover:bg-[#5C0F1C] disabled:opacity-60 text-amber-300 font-bold px-6 py-3.5 rounded-xl text-xs sm:text-sm uppercase tracking-wider shadow-md transition cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.14em] px-6 py-3.5 rounded-xl text-[11px] transition cursor-pointer shrink-0"
           >
             {saving ? (
-              <FontAwesomeIcon icon={faSpinner} className="w-4 h-4 animate-spin" />
+              <FontAwesomeIcon
+                icon={faSpinner}
+                className="w-3.5 h-3.5 animate-spin text-amber-300"
+              />
             ) : (
-              <FontAwesomeIcon icon={faFloppyDisk} className="w-4 h-4" />
+              <FontAwesomeIcon
+                icon={faFloppyDisk}
+                className="w-3.5 h-3.5 text-amber-300"
+              />
             )}
             <span>{saving ? "Menyimpan..." : "Simpan Perubahan"}</span>
           </button>
@@ -629,10 +693,10 @@ export default function AdminPengaturanPage() {
 
         {statusMsg && (
           <div
-            className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium ${
+            className={`p-4 rounded-2xl border flex items-center gap-3 text-xs font-semibold ${
               statusMsg.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-red-50 border-red-200 text-red-800"
+                ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+                : "bg-rose-50/95 border-rose-200 text-rose-900"
             }`}
           >
             <FontAwesomeIcon
@@ -647,7 +711,7 @@ export default function AdminPengaturanPage() {
           </div>
         )}
 
-        <div className="inline-flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-[#6E1423]/15 shadow-xs">
+        <div className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-stone-200/90 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)]">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -655,10 +719,10 @@ export default function AdminPengaturanPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition cursor-pointer ${
                   isActive
-                    ? "bg-[#6E1423] text-amber-300 shadow-xs"
-                    : "text-[#2B211B] hover:bg-[#FAF7F0]"
+                    ? "bg-[#4A0810] text-amber-100 font-bold"
+                    : "text-[#6B5A4E] hover:text-[#231B16] hover:bg-[#FAF8F5]"
                 }`}
               >
                 {tab.label}
@@ -670,7 +734,7 @@ export default function AdminPengaturanPage() {
         <form
           id="store-settings-form"
           onSubmit={handleSave}
-          className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-[#6E1423]/15 space-y-8"
+          className="bg-white rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 space-y-8"
         >
           {activeTab === "login" && (
             <TabLogin
@@ -723,16 +787,22 @@ export default function AdminPengaturanPage() {
             />
           )}
 
-          <div className="pt-4 border-t border-gray-200 flex justify-end">
+          <div className="pt-5 border-t border-stone-200/80 flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2.5 bg-[#6E1423] hover:bg-[#5C0F1C] disabled:opacity-60 text-amber-300 font-bold px-7 py-3.5 rounded-xl text-xs sm:text-sm uppercase tracking-wider shadow-md transition cursor-pointer"
+              className="inline-flex items-center gap-2 bg-[#4A0810] hover:bg-[#36050B] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.14em] px-6 py-3.5 rounded-xl text-[11px] transition cursor-pointer"
             >
               {saving ? (
-                <FontAwesomeIcon icon={faSpinner} className="w-4 h-4 animate-spin" />
+                <FontAwesomeIcon
+                  icon={faSpinner}
+                  className="w-3.5 h-3.5 animate-spin text-amber-300"
+                />
               ) : (
-                <FontAwesomeIcon icon={faFloppyDisk} className="w-4 h-4" />
+                <FontAwesomeIcon
+                  icon={faFloppyDisk}
+                  className="w-3.5 h-3.5 text-amber-300"
+                />
               )}
               <span>{saving ? "Menyimpan..." : "Simpan Pengaturan"}</span>
             </button>

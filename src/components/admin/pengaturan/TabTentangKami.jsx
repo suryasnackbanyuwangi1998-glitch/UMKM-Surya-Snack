@@ -1,267 +1,177 @@
 // src/components/admin/pengaturan/TabTentangKami.jsx
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faLanguage,
-  faSpinner,
-  faStore,
-  faChartColumn,
-  faClockRotateLeft,
-  faBullseye,
-  faListCheck,
-  faBullhorn,
-  faPlus,
-  faTrash,
-} from "@fortawesome/free-solid-svg-icons";
+import React, { useState } from "react";
 import SettingsImageField from "./SettingsImageField";
 
-const DEFAULTS_ABOUT = {
-  subtitle: "★ EST. 1998 ★ TENTANG SURYA SNACK",
-  subtitle_en: "★ EST. 1998 ★ ABOUT SURYA SNACK",
-  title: "Menjaga Resep Leluhur, Menghadirkan Kehangatan Banyuwangi",
-  title_en: "Preserving Ancestral Recipes, Bringing Banyuwangi Warmth",
-  description:
-    "Berawal dari dapur sederhana di Banyuwangi pada tahun 1998, kami mendedikasikan diri untuk menghadirkan camilan tradisional berkualitas tinggi dengan resep pusaka leluhur.",
-  description_en:
-    "Starting from a humble kitchen in Banyuwangi in 1998, we are dedicated to bringing high-quality traditional snacks with ancestral heritage recipes.",
-  vision_text:
-    "Menjadi pusat oleh-oleh khas Banyuwangi terdepan dan terpercaya dengan menjunjung tinggi kualitas rasa tradisional serta kearifan lokal.",
-  vision_text_en:
-    "To be the leading and trusted Banyuwangi souvenir center by upholding traditional taste quality and local wisdom.",
-  about_image: "/foto-depan.jpeg",
-  photo_badge: "SEJAK 1998",
-  photo_badge_en: "SINCE 1998",
-  photo_quote:
-    "Konsistensi rasa otentik adalah resep utama kami bertahan hingga hari ini.",
-  photo_quote_en:
-    "Authentic taste consistency is our main recipe for surviving until today.",
-  // Bagian 6: Banner Ajakan (CTA Bawah)
-  cta_badge: "CITA RASA KHAS BANYUWANGI",
-  cta_badge_en: "AUTHENTIC BANYUWANGI FLAVORS",
-  cta_title: "Siap Menikmati Kelezatan Produk Kami?",
-  cta_title_en: "Ready to Enjoy the Deliciousness of Our Products?",
-  cta_desc:
-    "Temukan berbagai pilihan camilan renyah dan gurih berkualitas tinggi yang siap melengkapi momen santai dan kebersamaan Anda.",
-  cta_desc_en:
-    "Discover a wide selection of crispy and savory high-quality snacks ready to complement your relaxing moments and togetherness.",
-  cta_btn_catalog: "JELAJAHI KATALOG",
-  cta_btn_catalog_en: "EXPLORE CATALOG",
-  cta_btn_whatsapp: "CHAT ADMIN",
-  cta_btn_whatsapp_en: "CHAT ADMIN",
-};
+const LABEL_ID_CLASS =
+  "block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5";
+const LABEL_EN_CLASS =
+  "block text-[11px] font-bold uppercase tracking-[0.12em] text-[#8C5613] mb-1.5";
+const INPUT_ID_CLASS =
+  "w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition";
+const INPUT_EN_CLASS =
+  "w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition";
+const TEXTAREA_ID_CLASS =
+  "w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition";
+const TEXTAREA_EN_CLASS =
+  "w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] focus:outline-none focus:border-[#4A0810] transition";
+const CARD_INPUT_CLASS =
+  "w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition";
+const CARD_TEXTAREA_CLASS =
+  "w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-none";
 
-const DEFAULT_STATS = [
-  {
-    label: "BERDIRI SEJAK",
-    label_en: "ESTABLISHED",
-    value: "1998",
-    desc: "Dari dapur kecil di belakang rumah.",
-    desc_en: "From a small kitchen in the backyard.",
-    tone: "dark",
-  },
-  {
-    label: "RESMI & LEGAL",
-    label_en: "OFFICIAL & LEGAL",
-    value: "2000",
-    desc: "Toko depan rumah & sertifikat lengkap.",
-    desc_en: "Front store & complete permits.",
-    tone: "light",
-  },
-  {
-    label: "TAHUN PENGALAMAN",
-    label_en: "YEARS OF EXPERIENCE",
-    value: "25+",
-    desc: "Resep dijaga lintas generasi.",
-    desc_en: "Recipes passed across generations.",
-    tone: "light",
-  },
-  {
-    label: "PELANGGAN PUAS",
-    label_en: "HAPPY CUSTOMERS",
-    value: "10rb+",
-    desc: "Dikirim ke berbagai kota di Indonesia.",
-    desc_en: "Shipped to various cities across Indonesia.",
-    tone: "amber",
-  },
-];
-
-const DEFAULT_TIMELINE = [
-  {
-    year: "1998",
-    year_en: "1998",
-    title: "Awal yang Sederhana",
-    title_en: "A Humble Beginning",
-    desc: "Surya Snack dirintis sebagai usaha rumahan berskala kecil di bagian belakang rumah.",
-    desc_en:
-      "Surya Snack started as a small-scale home business in the backyard.",
-  },
-  {
-    year: "2000",
-    year_en: "2000",
-    title: "Toko Resmi & Perizinan Lengkap",
-    title_en: "Official Store & Licensing",
-    desc: "Langkah besar diambil dengan membuka toko di bagian depan rumah.",
-    desc_en: "A big step taken by opening a store in front of the house.",
-  },
-  {
-    year: "SEKARANG",
-    year_en: "NOW",
-    title: "Tumbuh di Era Digital",
-    title_en: "Growing in the Digital Era",
-    desc: "Kini Surya Snack melayani pemesanan online dan pengiriman ke berbagai kota.",
-    desc_en:
-      "Now Surya Snack serves online orders and nationwide shipping.",
-  },
-];
-
-const DEFAULT_PILAR_MISI = [
-  {
-    num: "01",
-    title: "Kualitas Rasa",
-    title_en: "Taste Quality",
-    desc: "Mengembangkan resep otentik dengan prinsip produksi tradisional untuk menghadirkan cita rasa terbaik.",
-    desc_en:
-      "Developing authentic recipes with traditional production principles to deliver the best taste.",
-  },
-  {
-    num: "02",
-    title: "Mutu & Kualitas",
-    title_en: "Quality & Mutu",
-    desc: "Menggunakan bahan baku alami pilihan tanpa pengawet tambahan agar produk aman dikonsumsi.",
-    desc_en:
-      "Using selected natural raw materials without artificial preservatives for safe consumption.",
-  },
-  {
-    num: "03",
-    title: "Pemberdayaan Lokal",
-    title_en: "Local Empowerment",
-    desc: "Bermitra dengan UMKM dan petani lokal Banyuwangi dalam proses produksi untuk tumbuh bersama.",
-    desc_en:
-      "Partnering with local MSMEs and farmers in Banyuwangi to grow together.",
-  },
-  {
-    num: "04",
-    title: "Kepuasan Pelanggan",
-    title_en: "Customer Satisfaction",
-    desc: "Menghadirkan pelayanan hangat dan produk segar dengan konsistensi kualitas yang selalu terjaga.",
-    desc_en:
-      "Providing warm service and fresh products with consistent quality.",
-  },
-];
-
-const DEFAULT_NILAI = [
-  {
-    title: "Integritas & Kejujuran",
-    title_en: "Integrity & Honesty",
-    desc: "Transparansi penuh dalam setiap bahan baku dan proses pembuatan produk.",
-    desc_en:
-      "Full transparency in every raw material and product manufacturing process.",
-  },
-  {
-    title: "Komitmen Mutu",
-    title_en: "Quality Commitment",
-    desc: "Konsistensi rasa otentik yang selalu dijaga dari generasi ke generasi.",
-    desc_en:
-      "Authentic taste consistency preserved from generation to generation.",
-  },
-  {
-    title: "Keberlanjutan",
-    title_en: "Sustainability",
-    desc: "Kepedulian terhadap lingkungan dan kolaborasi erat bersama masyarakat lokal.",
-    desc_en:
-      "Environmental care and close collaboration with local communities.",
-  },
-];
-
-const TRANSLATE_TIMEOUT_MS = 6000;
-const aboutTranslateCache = new Map();
-
-function extractTranslatedMap(result) {
-  const rawMap =
-    result?.translated ||
-    result?.data?.translated ||
-    result?.translations ||
-    result?.data ||
-    null;
-
-  if (!rawMap || typeof rawMap !== "object") return null;
-
-  const cleaned = {};
-  Object.entries(rawMap).forEach(([key, val]) => {
-    if (typeof val === "string") {
-      cleaned[key] = val.trim();
-    }
-  });
-
-  return Object.keys(cleaned).length > 0 ? cleaned : null;
+function IconStoryBook({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v18H7a2.5 2.5 0 0 1-2.5-2.5v-13Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M8.5 8h7M8.5 11.5h5.5" />
+    </svg>
+  );
 }
 
-async function compressImageBeforeUpload(file) {
-  if (
-    typeof window === "undefined" ||
-    !file?.type?.startsWith("image/") ||
-    file.type === "image/gif"
-  ) {
-    return file;
-  }
+function IconChartPulse({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 19.5h16" strokeWidth="1.8" />
+      <rect
+        x="6"
+        y="11"
+        width="3"
+        height="8.5"
+        rx="1"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+      <rect
+        x="11"
+        y="7"
+        width="3"
+        height="12.5"
+        rx="1"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+      <rect
+        x="16"
+        y="4.5"
+        width="3"
+        height="15"
+        rx="1"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+    </svg>
+  );
+}
 
-  return new Promise((resolve) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
+function IconMilestonePin({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="8.5" fill="currentColor" fillOpacity="0.14" />
+      <path d="M12 7.5v5l3 2" />
+    </svg>
+  );
+}
 
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      const maxDimension = 1280;
-      let { width, height } = img;
+function IconCompassStar({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="m12 3.5 2.5 5.4 5.9.8-4.3 4.1 1 5.9-5.1-2.8-5.1 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+    </svg>
+  );
+}
 
-      if (width > maxDimension || height > maxDimension) {
-        if (width >= height) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-      }
+function IconPlusAdd({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
 
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve(file);
-        return;
-      }
+function IconTrashRemove({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.5 7h15M9.5 7V5h5v2M7.5 7l.8 12.5h7.4L16.5 7" />
+    </svg>
+  );
+}
 
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob || blob.size >= file.size) {
-            resolve(file);
-            return;
-          }
-          const baseName = file.name.replace(/\.[^/.]+$/, "");
-          resolve(
-            new File([blob], `${baseName}.jpg`, {
-              type: "image/jpeg",
-              lastModified: Date.now(),
-            })
-          );
-        },
-        "image/jpeg",
-        0.82
-      );
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(file);
-    };
-
-    img.src = objectUrl;
-  });
+function IconTranslate({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m5 8 6 6" />
+      <path d="m4 14 6-6 2-3" />
+      <path d="M2 5h12" />
+      <path d="M7 2h1" />
+      <path d="m22 22-5-10-5 10" />
+      <path d="M14 18h6" />
+    </svg>
+  );
 }
 
 export default function TabTentangKami({
@@ -275,702 +185,475 @@ export default function TabTentangKami({
   onRemoveArrayItem,
 }) {
   const [translating, setTranslating] = useState(false);
-  const [translateMsg, setTranslateMsg] = useState(null);
-  const abortRef = useRef(null);
-  const initializedRef = useRef(false);
+  const [translateStatus, setTranslateStatus] = useState(null);
 
-  const stats =
-    Array.isArray(form.stats_items) && form.stats_items.length > 0
-      ? form.stats_items
-      : DEFAULT_STATS;
+  const statsItems = Array.isArray(form.stats_items) ? form.stats_items : [];
+  const timelineItems = Array.isArray(form.timeline) ? form.timeline : [];
+  const pilarItems = Array.isArray(form.pilar_misi) ? form.pilar_misi : [];
+  const nilaiItems = Array.isArray(form.nilai_items) ? form.nilai_items : [];
 
-  const timeline =
-    Array.isArray(form.timeline) && form.timeline.length > 0
-      ? form.timeline
-      : DEFAULT_TIMELINE;
-
-  const pilarMisi =
-    Array.isArray(form.pilar_misi) && form.pilar_misi.length > 0
-      ? form.pilar_misi
-      : DEFAULT_PILAR_MISI;
-
-  const nilaiItems =
-    Array.isArray(form.nilai_items) && form.nilai_items.length > 0
-      ? form.nilai_items
-      : DEFAULT_NILAI;
-
-  const applyUpdates = (updates) => {
-    if (!updates || typeof updates !== "object") return;
-    if (typeof onBatchChange === "function") {
-      onBatchChange(updates);
-      return;
-    }
-    Object.entries(updates).forEach(([name, value]) => {
-      onChange({ target: { name, value } });
-    });
-  };
-
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
-    const missingDefaults = {};
-    Object.entries(DEFAULTS_ABOUT).forEach(([key, defaultVal]) => {
-      if (form[key] === undefined || form[key] === null || form[key] === "") {
-        missingDefaults[key] = defaultVal;
-      }
-    });
-
-    if (!Array.isArray(form.stats_items) || form.stats_items.length === 0) {
-      missingDefaults.stats_items = DEFAULT_STATS;
-    }
-    if (!Array.isArray(form.timeline) || form.timeline.length === 0) {
-      missingDefaults.timeline = DEFAULT_TIMELINE;
-    }
-    if (!Array.isArray(form.pilar_misi) || form.pilar_misi.length === 0) {
-      missingDefaults.pilar_misi = DEFAULT_PILAR_MISI;
-    }
-    if (!Array.isArray(form.nilai_items) || form.nilai_items.length === 0) {
-      missingDefaults.nilai_items = DEFAULT_NILAI;
-    }
-
-    if (Object.keys(missingDefaults).length > 0) {
-      applyUpdates(missingDefaults);
-    }
-
-    return () => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const getVal = (key) =>
-    form[key] !== undefined && form[key] !== null
-      ? form[key]
-      : DEFAULTS_ABOUT[key] || "";
-
-  const handleFastUpload = async (fieldName, file) => {
-    if (!file || typeof onUpload !== "function") return;
-    const optimizedFile = await compressImageBeforeUpload(file);
-    return onUpload(fieldName, optimizedFile);
-  };
-
-  const handleItemFieldChange = (fieldName, index, key, value) => {
-    if (typeof onArrayChange === "function") {
-      onArrayChange(fieldName, index, key, value);
-      return;
-    }
-    const currentList =
-      fieldName === "stats_items"
-        ? stats
-        : fieldName === "timeline"
-        ? timeline
-        : fieldName === "pilar_misi"
-        ? pilarMisi
-        : nilaiItems;
-    const next = currentList.map((item, idx) =>
-      idx === index ? { ...item, [key]: value } : item
-    );
-    onChange({ target: { name: fieldName, value: next } });
-  };
-
-  const handleAddItem = (fieldName, newItem) => {
-    if (typeof onAddArrayItem === "function") {
-      onAddArrayItem(fieldName, newItem);
-      return;
-    }
-    const currentList =
-      fieldName === "stats_items"
-        ? stats
-        : fieldName === "timeline"
-        ? timeline
-        : fieldName === "pilar_misi"
-        ? pilarMisi
-        : nilaiItems;
-    onChange({ target: { name: fieldName, value: [...currentList, newItem] } });
-  };
-
-  const handleRemoveItem = (fieldName, index) => {
-    if (typeof onRemoveArrayItem === "function") {
-      onRemoveArrayItem(fieldName, index);
-      return;
-    }
-    const currentList =
-      fieldName === "stats_items"
-        ? stats
-        : fieldName === "timeline"
-        ? timeline
-        : fieldName === "pilar_misi"
-        ? pilarMisi
-        : nilaiItems;
-    onChange({
-      target: {
-        name: fieldName,
-        value: currentList.filter((_, i) => i !== index),
-      },
-    });
-  };
-
-  const applyTranslations = (tr) => {
-    const updates = {};
-
-    [
-      "subtitle_en",
-      "title_en",
-      "description_en",
-      "vision_text_en",
-      "photo_badge_en",
-      "photo_quote_en",
-      "cta_badge_en",
-      "cta_title_en",
-      "cta_desc_en",
-      "cta_btn_catalog_en",
-      "cta_btn_whatsapp_en",
-    ].forEach((fieldName) => {
-      if (fieldName in tr) {
-        updates[fieldName] = tr[fieldName];
-      }
-    });
-
-    updates.stats_items = stats.map((item, idx) => ({
-      ...item,
-      label_en: tr[`stat_${idx}_label_en`] ?? item.label_en ?? "",
-      desc_en: tr[`stat_${idx}_desc_en`] ?? item.desc_en ?? "",
-    }));
-
-    updates.timeline = timeline.map((item, idx) => ({
-      ...item,
-      year_en: tr[`tl_${idx}_year_en`] ?? item.year_en ?? item.year ?? "",
-      title_en: tr[`tl_${idx}_title_en`] ?? item.title_en ?? "",
-      desc_en: tr[`tl_${idx}_desc_en`] ?? item.desc_en ?? "",
-    }));
-
-    updates.pilar_misi = pilarMisi.map((item, idx) => ({
-      ...item,
-      title_en: tr[`misi_${idx}_title_en`] ?? item.title_en ?? "",
-      desc_en: tr[`misi_${idx}_desc_en`] ?? item.desc_en ?? "",
-    }));
-
-    updates.nilai_items = nilaiItems.map((item, idx) => ({
-      ...item,
-      title_en: tr[`nilai_${idx}_title_en`] ?? item.title_en ?? "",
-      desc_en: tr[`nilai_${idx}_desc_en`] ?? item.desc_en ?? "",
-    }));
-
-    applyUpdates(updates);
-  };
-
-  const handleAutoTranslate = async () => {
+  const handleTranslateAll = async () => {
     if (translating) return;
-
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-
-    const dynamicFields = {};
-
-    stats.forEach((item, idx) => {
-      dynamicFields[`stat_${idx}_label_en`] = item.label || "";
-      dynamicFields[`stat_${idx}_desc_en`] = item.desc || "";
-    });
-
-    timeline.forEach((item, idx) => {
-      dynamicFields[`tl_${idx}_year_en`] = item.year || "";
-      dynamicFields[`tl_${idx}_title_en`] = item.title || "";
-      dynamicFields[`tl_${idx}_desc_en`] = item.desc || "";
-    });
-
-    pilarMisi.forEach((item, idx) => {
-      dynamicFields[`misi_${idx}_title_en`] = item.title || "";
-      dynamicFields[`misi_${idx}_desc_en`] = item.desc || "";
-    });
-
-    nilaiItems.forEach((item, idx) => {
-      dynamicFields[`nilai_${idx}_title_en`] = item.title || "";
-      dynamicFields[`nilai_${idx}_desc_en`] = item.desc || "";
-    });
-
-    const fieldsPayload = {
-      subtitle_en: getVal("subtitle"),
-      title_en: getVal("title"),
-      description_en: getVal("description"),
-      vision_text_en: getVal("vision_text"),
-      photo_badge_en: getVal("photo_badge"),
-      photo_quote_en: getVal("photo_quote"),
-      cta_badge_en: getVal("cta_badge"),
-      cta_title_en: getVal("cta_title"),
-      cta_desc_en: getVal("cta_desc"),
-      cta_btn_catalog_en: getVal("cta_btn_catalog"),
-      cta_btn_whatsapp_en: getVal("cta_btn_whatsapp"),
-      ...dynamicFields,
-    };
-
-    const cacheKey = JSON.stringify(fieldsPayload);
-    if (aboutTranslateCache.has(cacheKey)) {
-      applyTranslations(aboutTranslateCache.get(cacheKey));
-      setTranslateMsg({
-        type: "success",
-        text: "Diterjemahkan instan dari cache! Klik Simpan Perubahan untuk menyimpan.",
-      });
-      return;
-    }
-
     setTranslating(true);
-    setTranslateMsg(null);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const timeoutId = setTimeout(
-      () => controller.abort(),
-      TRANSLATE_TIMEOUT_MS
-    );
+    setTranslateStatus(null);
 
     try {
-      const response = await fetch("/api/translate", {
+      const fieldsToSend = {};
+      const keyMap = [];
+
+      const pushField = (idKey, text) => {
+        if (typeof text === "string" && text.trim() !== "") {
+          const slot = `t_${keyMap.length}`;
+          fieldsToSend[slot] = text.trim();
+          keyMap.push({ idKey, slot });
+        }
+      };
+
+      pushField("subtitle_en", form.subtitle);
+      pushField("photo_badge_en", form.photo_badge);
+      pushField("title_en", form.title);
+      pushField("description_en", form.description);
+      pushField("vision_text_en", form.vision_text);
+      pushField("photo_quote_en", form.photo_quote);
+
+      statsItems.forEach((stat, idx) => {
+        pushField(`stats_${idx}_label_en`, stat?.label);
+        pushField(`stats_${idx}_desc_en`, stat?.desc);
+      });
+
+      timelineItems.forEach((item, idx) => {
+        pushField(`timeline_${idx}_year_en`, item?.year);
+        pushField(`timeline_${idx}_title_en`, item?.title);
+        pushField(`timeline_${idx}_desc_en`, item?.desc);
+      });
+
+      pilarItems.forEach((pilar, idx) => {
+        pushField(`pilar_${idx}_title_en`, pilar?.title);
+        pushField(`pilar_${idx}_desc_en`, pilar?.desc);
+      });
+
+      nilaiItems.forEach((nilai, idx) => {
+        pushField(`nilai_${idx}_title_en`, nilai?.title);
+        pushField(`nilai_${idx}_desc_en`, nilai?.desc);
+      });
+
+      if (keyMap.length === 0) {
+        setTranslateStatus({
+          type: "error",
+          text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
+        });
+        return;
+      }
+
+      const res = await fetch("/api/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
         body: JSON.stringify({
+          fields: fieldsToSend,
           sourceLang: "id",
           targetLang: "en",
-          fields: fieldsPayload,
         }),
       });
 
-      const result = await response.json().catch(() => ({}));
-      const tr = extractTranslatedMap(result);
-
-      if (!response.ok || result?.success === false || !tr) {
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.translated) {
         throw new Error(
-          result?.error || "Gagal menerjemahkan teks Tentang Kami."
+          data?.error || data?.message || "Gagal menerjemahkan konten Tentang Kami."
         );
       }
 
-      aboutTranslateCache.set(cacheKey, tr);
-      applyTranslations(tr);
-
-      setTranslateMsg({
-        type: "success",
-        text: "Semua teks Tentang Kami (termasuk Banner Ajakan) berhasil diterjemahkan ke English! Klik Simpan Perubahan untuk menyimpan.",
+      const tr = data.translated;
+      const lookup = {};
+      keyMap.forEach(({ idKey, slot }) => {
+        if (typeof tr[slot] === "string" && tr[slot].trim() !== "") {
+          lookup[idKey] = tr[slot].trim();
+        }
       });
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        setTranslateMsg({
-          type: "error",
-          text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
-        });
-      } else {
-        console.error("Gagal auto-translate Tentang Kami:", err);
-        setTranslateMsg({
-          type: "error",
-          text: err?.message || "Gagal menerjemahkan otomatis.",
+
+      const updates = {
+        subtitle_en: lookup.subtitle_en ?? form.subtitle_en ?? "",
+        photo_badge_en: lookup.photo_badge_en ?? form.photo_badge_en ?? "",
+        title_en: lookup.title_en ?? form.title_en ?? "",
+        description_en: lookup.description_en ?? form.description_en ?? "",
+        vision_text_en: lookup.vision_text_en ?? form.vision_text_en ?? "",
+        photo_quote_en: lookup.photo_quote_en ?? form.photo_quote_en ?? "",
+        stats_items: statsItems.map((stat, idx) => ({
+          ...stat,
+          label_en:
+            lookup[`stats_${idx}_label_en`] ?? stat?.label_en ?? stat?.label ?? "",
+          desc_en:
+            lookup[`stats_${idx}_desc_en`] ?? stat?.desc_en ?? stat?.desc ?? "",
+        })),
+        timeline: timelineItems.map((item, idx) => ({
+          ...item,
+          year_en:
+            lookup[`timeline_${idx}_year_en`] ?? item?.year_en ?? item?.year ?? "",
+          title_en:
+            lookup[`timeline_${idx}_title_en`] ??
+            item?.title_en ??
+            item?.title ??
+            "",
+          desc_en:
+            lookup[`timeline_${idx}_desc_en`] ?? item?.desc_en ?? item?.desc ?? "",
+        })),
+        pilar_misi: pilarItems.map((pilar, idx) => ({
+          ...pilar,
+          title_en:
+            lookup[`pilar_${idx}_title_en`] ??
+            pilar?.title_en ??
+            pilar?.title ??
+            "",
+          desc_en:
+            lookup[`pilar_${idx}_desc_en`] ?? pilar?.desc_en ?? pilar?.desc ?? "",
+        })),
+        nilai_items: nilaiItems.map((nilai, idx) => ({
+          ...nilai,
+          title_en:
+            lookup[`nilai_${idx}_title_en`] ??
+            nilai?.title_en ??
+            nilai?.title ??
+            "",
+          desc_en:
+            lookup[`nilai_${idx}_desc_en`] ?? nilai?.desc_en ?? nilai?.desc ?? "",
+        })),
+      };
+
+      if (typeof onBatchChange === "function") {
+        onBatchChange(updates);
+      } else if (typeof onChange === "function") {
+        Object.entries(updates).forEach(([name, value]) => {
+          onChange({ target: { name, value } });
         });
       }
+
+      setTranslateStatus({
+        type: "success",
+        text: "Terjemahan bahasa Inggris berhasil diperbarui! Klik Simpan Perubahan untuk menyimpan ke database.",
+      });
+    } catch (err) {
+      console.error("Gagal menerjemahkan Tentang Kami:", err);
+      setTranslateStatus({
+        type: "error",
+        text: err?.message || "Terjadi kesalahan saat menerjemahkan.",
+      });
     } finally {
-      clearTimeout(timeoutId);
-      abortRef.current = null;
       setTranslating(false);
     }
   };
 
   return (
-    <div className="space-y-8">
-      {/* Bar Terjemahan Otomatis */}
-      <div className="bg-[#FAF7F0] border border-[#6E1423]/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-xs sm:text-sm font-bold text-[#6E1423]">
-            Terjemahan Otomatis Bahasa Inggris (Tentang Kami)
-          </p>
-          <p className="text-xs text-gray-600 mt-0.5">
-            Atur konten Bahasa Indonesia, lalu klik Terjemahkan untuk mengisi versi English secara otomatis.
+    <div className="space-y-8 font-sans antialiased text-[#231B16]">
+      {/* Toolbar Terjemahan Bahasa Inggris */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FAF8F5] border border-stone-200/90 rounded-2xl p-4">
+        <div className="space-y-1">
+          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#8C5613]">
+            Terjemahan Bahasa Inggris (EN)
+          </span>
+          <p className="text-xs leading-relaxed text-[#6B5A4E]">
+            Terjemahkan otomatis seluruh field Tentang Kami ke bahasa Inggris atau edit manual di kolom EN.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={handleAutoTranslate}
+          onClick={handleTranslateAll}
           disabled={translating}
-          className="inline-flex items-center justify-center gap-2 bg-[#6E1423] hover:bg-[#5C0F1C] disabled:opacity-60 text-amber-300 font-bold px-4 py-2.5 rounded-lg text-xs uppercase tracking-wider shadow-xs transition cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] transition cursor-pointer shrink-0 w-full sm:w-auto"
         >
-          {translating ? (
-            <FontAwesomeIcon
-              icon={faSpinner}
-              className="w-3.5 h-3.5 animate-spin"
-            />
-          ) : (
-            <FontAwesomeIcon icon={faLanguage} className="w-4 h-4" />
-          )}
-          <span>{translating ? "Menerjemahkan..." : "Terjemahkan (ID → EN)"}</span>
+          <IconTranslate className="w-4 h-4 text-amber-300" />
+          <span>{translating ? "Menerjemahkan..." : "Terjemah ke Inggris"}</span>
         </button>
       </div>
 
-      {translateMsg && (
+      {translateStatus && (
         <div
-          className={`p-3.5 rounded-xl border text-xs sm:text-sm font-medium ${
-            translateMsg.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-800"
+          className={`px-4 py-3 rounded-xl border text-xs font-semibold ${
+            translateStatus.type === "success"
+              ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+              : "bg-rose-50/95 border-rose-200 text-rose-900"
           }`}
         >
-          {translateMsg.text}
+          {translateStatus.text}
         </div>
       )}
 
-      {/* 1. KONTEN UTAMA, FOTO TOKO & VISI */}
-      <div className="space-y-5">
-        <div className="flex items-center gap-2.5 pb-3 border-b border-[#6E1423]/15">
-          <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-            <FontAwesomeIcon icon={faStore} className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-serif font-bold text-[#3b0912]">
-              1. Konten Teks Utama, Foto Toko &amp; Visi
-            </h2>
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Sub Judul / Badge Atas Halaman (ID)
-            </label>
-            <input
-              type="text"
-              name="subtitle"
-              value={getVal("subtitle")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Sub Judul / Badge Atas Halaman (EN)
-            </label>
-            <input
-              type="text"
-              name="subtitle_en"
-              value={getVal("subtitle_en")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Utama Halaman (ID)
-            </label>
-            <input
-              type="text"
-              name="title"
-              value={getVal("title")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Utama Halaman (EN)
-            </label>
-            <input
-              type="text"
-              name="title_en"
-              value={getVal("title_en")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi / Paragraf Pengantar (ID)
-            </label>
-            <textarea
-              rows={4}
-              name="description"
-              value={getVal("description")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi / Paragraf Pengantar (EN)
-            </label>
-            <textarea
-              rows={4}
-              name="description_en"
-              value={getVal("description_en")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
+      {/* 1. Profil Utama & Foto Usaha */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconStoryBook className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            1. Profil Utama &amp; Foto Usaha
+          </h2>
         </div>
 
         <SettingsImageField
-          label="Foto Toko Tampak Depan"
+          label="Foto Utama Tentang Kami"
           name="about_image"
-          value={getVal("about_image")}
-          placeholder="/foto-depan.jpeg atau link gambar"
+          value={form.about_image}
+          placeholder="/foto-depan.jpeg atau link gambar Google Drive"
           uploadingField={uploadingField}
           onChange={onChange}
-          onUpload={handleFastUpload}
+          onUpload={onUpload}
         />
 
-        <div className="grid sm:grid-cols-2 gap-4 p-4 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Badge di Pojok Foto (ID)
-            </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0 space-y-3">
+            <div>
+              <label className={LABEL_ID_CLASS}>Subjudul / Badge Atas (ID)</label>
+              <input
+                type="text"
+                name="subtitle"
+                value={form.subtitle || ""}
+                onChange={onChange}
+                placeholder="★ EST. 1998 ★ TENTANG SURYA SNACK"
+                className={INPUT_ID_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_EN_CLASS}>Subjudul / Badge Atas (EN)</label>
+              <input
+                type="text"
+                name="subtitle_en"
+                value={form.subtitle_en || ""}
+                onChange={onChange}
+                placeholder="★ EST. 1998 ★ ABOUT SURYA SNACK"
+                className={INPUT_EN_CLASS}
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0 space-y-3">
+            <div>
+              <label className={LABEL_ID_CLASS}>Badge Pada Foto (ID)</label>
+              <input
+                type="text"
+                name="photo_badge"
+                value={form.photo_badge || ""}
+                onChange={onChange}
+                placeholder="SEJAK 1998"
+                className={INPUT_ID_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_EN_CLASS}>Badge Pada Foto (EN)</label>
+              <input
+                type="text"
+                name="photo_badge_en"
+                value={form.photo_badge_en || ""}
+                onChange={onChange}
+                placeholder="SINCE 1998"
+                className={INPUT_EN_CLASS}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className={LABEL_ID_CLASS}>Judul Utama Tentang Kami (ID)</label>
             <input
               type="text"
-              name="photo_badge"
-              value={getVal("photo_badge")}
+              name="title"
+              value={form.title || ""}
               onChange={onChange}
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+              className={INPUT_ID_CLASS}
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Badge di Pojok Foto (EN)
-            </label>
+          <div className="min-w-0">
+            <label className={LABEL_EN_CLASS}>Judul Utama Tentang Kami (EN)</label>
             <input
               type="text"
-              name="photo_badge_en"
-              value={getVal("photo_badge_en")}
+              name="title_en"
+              value={form.title_en || ""}
               onChange={onChange}
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Kutipan di Bawah Foto (ID)
-            </label>
-            <input
-              type="text"
-              name="photo_quote"
-              value={getVal("photo_quote")}
-              onChange={onChange}
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Kutipan di Bawah Foto (EN)
-            </label>
-            <input
-              type="text"
-              name="photo_quote_en"
-              value={getVal("photo_quote_en")}
-              onChange={onChange}
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+              className={INPUT_EN_CLASS}
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Visi Utama Perusahaan (ID)
-            </label>
-            <textarea
-              rows={3}
-              name="vision_text"
-              value={getVal("vision_text")}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0 space-y-3">
+            <div>
+              <label className={LABEL_ID_CLASS}>Deskripsi Cerita Usaha (ID)</label>
+              <textarea
+                rows={3}
+                name="description"
+                value={form.description || ""}
+                onChange={onChange}
+                className={TEXTAREA_ID_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_EN_CLASS}>Deskripsi Cerita Usaha (EN)</label>
+              <textarea
+                rows={3}
+                name="description_en"
+                value={form.description_en || ""}
+                onChange={onChange}
+                className={TEXTAREA_EN_CLASS}
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0 space-y-3">
+            <div>
+              <label className={LABEL_ID_CLASS}>Visi Usaha (ID)</label>
+              <textarea
+                rows={3}
+                name="vision_text"
+                value={form.vision_text || ""}
+                onChange={onChange}
+                className={TEXTAREA_ID_CLASS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_EN_CLASS}>Visi Usaha (EN)</label>
+              <textarea
+                rows={3}
+                name="vision_text_en"
+                value={form.vision_text_en || ""}
+                onChange={onChange}
+                className={TEXTAREA_EN_CLASS}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <label className={LABEL_ID_CLASS}>Kutipan / Caption Foto (ID)</label>
+            <input
+              type="text"
+              name="photo_quote"
+              value={form.photo_quote || ""}
               onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className={INPUT_ID_CLASS}
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Visi Utama Perusahaan (EN)
-            </label>
-            <textarea
-              rows={3}
-              name="vision_text_en"
-              value={getVal("vision_text_en")}
+          <div className="min-w-0">
+            <label className={LABEL_EN_CLASS}>Kutipan / Caption Foto (EN)</label>
+            <input
+              type="text"
+              name="photo_quote_en"
+              value={form.photo_quote_en || ""}
               onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
+              className={INPUT_EN_CLASS}
             />
           </div>
         </div>
       </div>
 
-      {/* 2. KARTU STATISTIK */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6E1423]/15">
+      {/* 2. Statistik Singkat */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-              <FontAwesomeIcon icon={faChartColumn} className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-serif font-bold text-[#3b0912]">
-                2. Pengaturan Kartu Statistik
-              </h2>
-              <p className="text-xs text-gray-500">
-                Atur, tambah, atau hapus kartu statistik.
-              </p>
-            </div>
+            <IconChartPulse className="w-5 h-5 text-[#8C5613] shrink-0" />
+            <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              2. Statistik Singkat ({statsItems.length})
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              handleAddItem("stats_items", {
-                label: "",
-                label_en: "",
-                value: "",
-                desc: "",
-                desc_en: "",
-                tone: "light",
-              })
-            }
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 text-xs font-bold px-4 py-2.5 rounded-xl transition uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} /> Tambah Statistik
-          </button>
+          {typeof onAddArrayItem === "function" && (
+            <button
+              type="button"
+              onClick={() =>
+                onAddArrayItem("stats_items", {
+                  label: "STATISTIK BARU",
+                  label_en: "NEW STATISTIC",
+                  value: "100%",
+                  desc: "Keterangan singkat statistik.",
+                  desc_en: "Short statistic description.",
+                  tone: "light",
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] px-3.5 py-2 rounded-xl text-[11px] cursor-pointer transition w-full sm:w-auto shrink-0"
+            >
+              <IconPlusAdd className="w-3.5 h-3.5 text-amber-300" />
+              <span>Tambah Statistik</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {stats.map((stat, idx) => (
+          {statsItems.map((stat, idx) => (
             <div
               key={idx}
-              className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3"
+              className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-3"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#5c0f1c] uppercase">
-                  Statistik #{idx + 1}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#3b0912]">
+                  Kartu #{idx + 1}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveItem("stats_items", idx)}
-                  className="text-rose-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer bg-white px-3 py-1 rounded-lg border border-rose-200"
-                >
-                  <FontAwesomeIcon icon={faTrash} /> Hapus
-                </button>
+                {typeof onRemoveArrayItem === "function" && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveArrayItem("stats_items", idx)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 hover:text-rose-900 cursor-pointer"
+                  >
+                    <IconTrashRemove className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Label (ID)
-                  </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <label className={LABEL_ID_CLASS}>Label (ID)</label>
                   <input
                     type="text"
                     value={stat.label || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "label",
-                        e.target.value
-                      )
+                      onArrayChange("stats_items", idx, "label", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Label (EN)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_EN_CLASS}>Label (EN)</label>
                   <input
                     type="text"
                     value={stat.label_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "label_en",
-                        e.target.value
-                      )
+                      onArrayChange("stats_items", idx, "label_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Nilai
-                  </label>
-                  <input
-                    type="text"
-                    value={stat.value || ""}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "value",
-                        e.target.value
-                      )
-                    }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Warna Tema
-                  </label>
-                  <select
-                    value={stat.tone || "light"}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "tone",
-                        e.target.value
-                      )
-                    }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-                  >
-                    <option value="light">Putih (Light)</option>
-                    <option value="dark">Merah Tua (Dark)</option>
-                    <option value="amber">Kuning Emas (Amber)</option>
-                  </select>
-                </div>
+              <div className="min-w-0">
+                <label className={LABEL_ID_CLASS}>Nilai / Angka</label>
+                <input
+                  type="text"
+                  value={stat.value || ""}
+                  onChange={(e) =>
+                    onArrayChange("stats_items", idx, "value", e.target.value)
+                  }
+                  className={CARD_INPUT_CLASS}
+                />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Keterangan (ID)
-                  </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <label className={LABEL_ID_CLASS}>Keterangan (ID)</label>
                   <input
                     type="text"
                     value={stat.desc || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "desc",
-                        e.target.value
-                      )
+                      onArrayChange("stats_items", idx, "desc", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Keterangan (EN)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_EN_CLASS}>Keterangan (EN)</label>
                   <input
                     type="text"
                     value={stat.desc_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "stats_items",
-                        idx,
-                        "desc_en",
-                        e.target.value
-                      )
+                      onArrayChange("stats_items", idx, "desc_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
               </div>
@@ -979,170 +662,127 @@ export default function TabTentangKami({
         </div>
       </div>
 
-      {/* 3. TIMELINE SEJARAH */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6E1423]/15">
+      {/* 3. Jejak Langkah / Timeline */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-              <FontAwesomeIcon icon={faClockRotateLeft} className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-serif font-bold text-[#3b0912]">
-                3. Jejak Langkah (Timeline)
-              </h2>
-            </div>
+            <IconMilestonePin className="w-5 h-5 text-[#8C5613] shrink-0" />
+            <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              3. Jejak Langkah Perjalanan ({timelineItems.length})
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              handleAddItem("timeline", {
-                year: "",
-                year_en: "",
-                title: "",
-                title_en: "",
-                desc: "",
-                desc_en: "",
-              })
-            }
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 text-xs font-bold px-4 py-2.5 rounded-xl transition uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} /> Tambah Riwayat
-          </button>
+          {typeof onAddArrayItem === "function" && (
+            <button
+              type="button"
+              onClick={() =>
+                onAddArrayItem("timeline", {
+                  year: "BARU",
+                  year_en: "NEW",
+                  title: "Tahap Baru",
+                  title_en: "New Milestone",
+                  desc: "Deskripsi perjalanan usaha.",
+                  desc_en: "Business journey description.",
+                })
+              }
+              className="inline-flex items-center justify-center gap-1.5 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] px-3.5 py-2 rounded-xl text-[11px] cursor-pointer transition w-full sm:w-auto shrink-0"
+            >
+              <IconPlusAdd className="w-3.5 h-3.5 text-amber-300" />
+              <span>Tambah Jejak</span>
+            </button>
+          )}
         </div>
 
-        <div className="space-y-4">
-          {timeline.map((item, idx) => (
+        <div className="space-y-3.5">
+          {timelineItems.map((item, idx) => (
             <div
               key={idx}
-              className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3"
+              className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-3"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#5c0f1c] uppercase">
-                  Timeline #{idx + 1}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#3b0912]">
+                  Langkah #{idx + 1}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveItem("timeline", idx)}
-                  className="text-rose-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer bg-white px-3 py-1 rounded-lg border border-rose-200"
-                >
-                  <FontAwesomeIcon icon={faTrash} /> Hapus
-                </button>
+                {typeof onRemoveArrayItem === "function" && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveArrayItem("timeline", idx)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 hover:text-rose-900 cursor-pointer"
+                  >
+                    <IconTrashRemove className="w-3.5 h-3.5" />
+                    <span>Hapus</span>
+                  </button>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Tahun / Periode (ID)
-                  </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="min-w-0">
+                  <label className={LABEL_ID_CLASS}>Tahun / Periode (ID)</label>
                   <input
                     type="text"
                     value={item.year || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "year",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "year", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Tahun / Periode (EN)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_EN_CLASS}>Tahun / Periode (EN)</label>
                   <input
                     type="text"
                     value={item.year_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "year_en",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "year_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Peristiwa (ID)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_ID_CLASS}>Judul Tahap (ID)</label>
                   <input
                     type="text"
                     value={item.title || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "title",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "title", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Peristiwa (EN)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_EN_CLASS}>Judul Tahap (EN)</label>
                   <input
                     type="text"
                     value={item.title_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "title_en",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "title_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Lengkap (ID)
-                  </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <label className={LABEL_ID_CLASS}>Deskripsi (ID)</label>
                   <textarea
                     rows={2}
                     value={item.desc || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "desc",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "desc", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 resize-none"
+                    className={CARD_TEXTAREA_CLASS}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Lengkap (EN)
-                  </label>
+                <div className="min-w-0">
+                  <label className={LABEL_EN_CLASS}>Deskripsi (EN)</label>
                   <textarea
                     rows={2}
                     value={item.desc_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "timeline",
-                        idx,
-                        "desc_en",
-                        e.target.value
-                      )
+                      onArrayChange("timeline", idx, "desc_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 resize-none"
+                    className={CARD_TEXTAREA_CLASS}
                   />
                 </div>
               </div>
@@ -1151,441 +791,136 @@ export default function TabTentangKami({
         </div>
       </div>
 
-      {/* 4. 4 PILAR MISI */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6E1423]/15">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-              <FontAwesomeIcon icon={faBullseye} className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-serif font-bold text-[#3b0912]">
-                4. Pengaturan Pilar Misi
-              </h2>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddItem("pilar_misi", {
-                num: String(pilarMisi.length + 1).padStart(2, "0"),
-                title: "",
-                title_en: "",
-                desc: "",
-                desc_en: "",
-              })
-            }
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 text-xs font-bold px-4 py-2.5 rounded-xl transition uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} /> Tambah Pilar
-          </button>
+      {/* 4. Pilar Misi & Nilai Inti */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+          <IconCompassStar className="w-5 h-5 text-[#8C5613] shrink-0" />
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            4. Pilar Misi ({pilarItems.length}) &amp; Nilai Inti ({nilaiItems.length})
+          </h2>
         </div>
 
-        <div className="space-y-4">
-          {pilarMisi.map((item, idx) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {pilarItems.map((pilar, idx) => (
             <div
               key={idx}
-              className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3"
+              className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-2.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#5c0f1c] uppercase">
-                  Pilar #{item.num || String(idx + 1).padStart(2, "0")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveItem("pilar_misi", idx)}
-                  className="text-rose-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer bg-white px-3 py-1 rounded-lg border border-rose-200"
-                >
-                  <FontAwesomeIcon icon={faTrash} /> Hapus
-                </button>
-              </div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#3b0912]">
+                Pilar Misi {pilar.num || `#${idx + 1}`}
+              </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Nomor (Cth: 01)
-                  </label>
+                  <label className={LABEL_ID_CLASS}>Judul (ID)</label>
                   <input
                     type="text"
-                    value={item.num || ""}
+                    value={pilar.title || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "pilar_misi",
-                        idx,
-                        "num",
-                        e.target.value
-                      )
+                      onArrayChange("pilar_misi", idx, "title", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Pilar (ID)
-                  </label>
+                  <label className={LABEL_EN_CLASS}>Judul (EN)</label>
                   <input
                     type="text"
-                    value={item.title || ""}
+                    value={pilar.title_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "pilar_misi",
-                        idx,
-                        "title",
-                        e.target.value
-                      )
+                      onArrayChange("pilar_misi", idx, "title_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Pilar (EN)
-                  </label>
-                  <input
-                    type="text"
-                    value={item.title_en || ""}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        "pilar_misi",
-                        idx,
-                        "title_en",
-                        e.target.value
-                      )
-                    }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Pilar (ID)
-                  </label>
-                  <input
-                    type="text"
-                    value={item.desc || ""}
+                  <label className={LABEL_ID_CLASS}>Deskripsi (ID)</label>
+                  <textarea
+                    rows={2}
+                    value={pilar.desc || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "pilar_misi",
-                        idx,
-                        "desc",
-                        e.target.value
-                      )
+                      onArrayChange("pilar_misi", idx, "desc", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_TEXTAREA_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Pilar (EN)
-                  </label>
-                  <input
-                    type="text"
-                    value={item.desc_en || ""}
+                  <label className={LABEL_EN_CLASS}>Deskripsi (EN)</label>
+                  <textarea
+                    rows={2}
+                    value={pilar.desc_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "pilar_misi",
-                        idx,
-                        "desc_en",
-                        e.target.value
-                      )
+                      onArrayChange("pilar_misi", idx, "desc_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_TEXTAREA_CLASS}
                   />
                 </div>
               </div>
             </div>
           ))}
         </div>
-      </div>
 
-      {/* 5. NILAI YANG KAMI JAGA */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#6E1423]/15">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-              <FontAwesomeIcon icon={faListCheck} className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-serif font-bold text-[#3b0912]">
-                5. Pengaturan Nilai yang Kami Jaga
-              </h2>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleAddItem("nilai_items", {
-                title: "",
-                title_en: "",
-                desc: "",
-                desc_en: "",
-              })
-            }
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 text-xs font-bold px-4 py-2.5 rounded-xl transition uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} /> Tambah Nilai
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          {nilaiItems.map((item, idx) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          {nilaiItems.map((nilai, idx) => (
             <div
               key={idx}
-              className="p-5 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl space-y-3"
+              className="min-w-0 p-4 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-2.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#5c0f1c] uppercase">
-                  Nilai #{idx + 1}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveItem("nilai_items", idx)}
-                  className="text-rose-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer bg-white px-3 py-1 rounded-lg border border-rose-200"
-                >
-                  <FontAwesomeIcon icon={faTrash} /> Hapus
-                </button>
-              </div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
+                Nilai Inti #{idx + 1}
+              </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Nilai (ID)
-                  </label>
+                  <label className={LABEL_ID_CLASS}>Judul (ID)</label>
                   <input
                     type="text"
-                    value={item.title || ""}
+                    value={nilai.title || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "nilai_items",
-                        idx,
-                        "title",
-                        e.target.value
-                      )
+                      onArrayChange("nilai_items", idx, "title", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Judul Nilai (EN)
-                  </label>
+                  <label className={LABEL_EN_CLASS}>Judul (EN)</label>
                   <input
                     type="text"
-                    value={item.title_en || ""}
+                    value={nilai.title_en || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "nilai_items",
-                        idx,
-                        "title_en",
-                        e.target.value
-                      )
+                      onArrayChange("nilai_items", idx, "title_en", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800 font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Nilai (ID)
-                  </label>
-                  <input
-                    type="text"
-                    value={item.desc || ""}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        "nilai_items",
-                        idx,
-                        "desc",
-                        e.target.value
-                      )
-                    }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Deskripsi Nilai (EN)
-                  </label>
-                  <input
-                    type="text"
-                    value={item.desc_en || ""}
+                  <label className={LABEL_ID_CLASS}>Deskripsi (ID)</label>
+                  <textarea
+                    rows={2}
+                    value={nilai.desc || ""}
                     onChange={(e) =>
-                      handleItemFieldChange(
-                        "nilai_items",
-                        idx,
-                        "desc_en",
-                        e.target.value
-                      )
+                      onArrayChange("nilai_items", idx, "desc", e.target.value)
                     }
-                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
+                    className={CARD_TEXTAREA_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_EN_CLASS}>Deskripsi (EN)</label>
+                  <textarea
+                    rows={2}
+                    value={nilai.desc_en || ""}
+                    onChange={(e) =>
+                      onArrayChange("nilai_items", idx, "desc_en", e.target.value)
+                    }
+                    className={CARD_TEXTAREA_CLASS}
                   />
                 </div>
               </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      {/* 6. BANNER AJAKAN (CTA BAWAH HALAMAN) */}
-      <div className="space-y-5">
-        <div className="flex items-center gap-2.5 pb-3 border-b border-[#6E1423]/15">
-          <div className="w-9 h-9 rounded-xl bg-[#5c0f1c]/10 text-[#5c0f1c] flex items-center justify-center">
-            <FontAwesomeIcon icon={faBullhorn} className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-serif font-bold text-[#3b0912]">
-              6. Banner Ajakan (CTA Bawah Halaman)
-            </h2>
-            <p className="text-xs text-gray-500">
-              Atur teks badge, judul ajakan, deskripsi, dan tombol Katalog / Chat Admin di bagian bawah halaman Tentang Kami.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Badge Atas CTA (ID)
-            </label>
-            <input
-              type="text"
-              name="cta_badge"
-              value={getVal("cta_badge")}
-              onChange={onChange}
-              placeholder="CITA RASA KHAS BANYUWANGI"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Badge Atas CTA (EN)
-            </label>
-            <input
-              type="text"
-              name="cta_badge_en"
-              value={getVal("cta_badge_en")}
-              onChange={onChange}
-              placeholder="AUTHENTIC BANYUWANGI FLAVORS"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Ajakan CTA (ID)
-            </label>
-            <input
-              type="text"
-              name="cta_title"
-              value={getVal("cta_title")}
-              onChange={onChange}
-              placeholder="Siap Menikmati Kelezatan Produk Kami?"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Judul Ajakan CTA (EN)
-            </label>
-            <input
-              type="text"
-              name="cta_title_en"
-              value={getVal("cta_title_en")}
-              onChange={onChange}
-              placeholder="Ready to Enjoy the Deliciousness of Our Products?"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi CTA (ID)
-            </label>
-            <textarea
-              rows={3}
-              name="cta_desc"
-              value={getVal("cta_desc")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Deskripsi CTA (EN)
-            </label>
-            <textarea
-              rows={3}
-              name="cta_desc_en"
-              value={getVal("cta_desc_en")}
-              onChange={onChange}
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6E1423]"
-            />
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4 p-4 bg-[#FAF8F5] border border-[#EBE3D5] rounded-2xl">
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Tombol 1 / Katalog (ID)
-            </label>
-            <input
-              type="text"
-              name="cta_btn_catalog"
-              value={getVal("cta_btn_catalog")}
-              onChange={onChange}
-              placeholder="JELAJAHI KATALOG"
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Tombol 1 / Katalog (EN)
-            </label>
-            <input
-              type="text"
-              name="cta_btn_catalog_en"
-              value={getVal("cta_btn_catalog_en")}
-              onChange={onChange}
-              placeholder="EXPLORE CATALOG"
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Tombol 2 / WhatsApp (ID)
-            </label>
-            <input
-              type="text"
-              name="cta_btn_whatsapp"
-              value={getVal("cta_btn_whatsapp")}
-              onChange={onChange}
-              placeholder="CHAT ADMIN"
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Teks Tombol 2 / WhatsApp (EN)
-            </label>
-            <input
-              type="text"
-              name="cta_btn_whatsapp_en"
-              value={getVal("cta_btn_whatsapp_en")}
-              onChange={onChange}
-              placeholder="CHAT ADMIN"
-              className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-800"
-            />
-          </div>
         </div>
       </div>
     </div>

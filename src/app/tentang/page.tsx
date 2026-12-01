@@ -94,7 +94,7 @@ export default function TentangKamiPage() {
         {
           label: 'PELANGGAN PUAS',
           value: '10rb+',
-          desc: 'Dikirim ke berbagai kota di Indonesia.',
+          desc: 'Dipercaya pelanggan dari berbagai daerah.',
           tone: 'amber',
         },
       ],
@@ -112,7 +112,7 @@ export default function TentangKamiPage() {
         {
           year: 'SEKARANG',
           title: 'Tumbuh di Era Digital',
-          desc: 'Kini Surya Snack melayani pemesanan online dan pengiriman ke berbagai kota.',
+          desc: 'Kini Surya Snack hadir lebih dekat melalui katalog digital, TikTok Shop, dan WhatsApp.',
         },
       ],
       pilarMisi: [
@@ -203,7 +203,7 @@ export default function TentangKamiPage() {
         {
           label: 'SATISFIED CLIENTS',
           value: '10k+',
-          desc: 'Shipped to various cities in Indonesia.',
+          desc: 'Trusted by customers across regions.',
           tone: 'amber',
         },
       ],
@@ -221,7 +221,7 @@ export default function TentangKamiPage() {
         {
           year: 'NOW',
           title: 'Growing in the Digital Era',
-          desc: 'Now Surya Snack serves online orders and nationwide shipping.',
+          desc: 'Now Surya Snack is closer through our digital catalog, TikTok Shop, and WhatsApp.',
         },
       ],
       pilarMisi: [
@@ -284,26 +284,29 @@ export default function TentangKamiPage() {
   const heroChipIcons = [faCircleCheck, faLeaf, faStore];
 
   return (
-    <div className="min-h-screen bg-white text-[#2B211B] font-serif selection:bg-[#5A0A14] selection:text-amber-100 antialiased pt-14 sm:pt-20 pb-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 space-y-14 sm:space-y-20">
+    <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased pt-20 sm:pt-24 pb-24 overflow-x-hidden">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-14 sm:space-y-20">
         {/* HERO */}
         <section className="space-y-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-neutral-200 pb-8">
-            <div className="space-y-2 max-w-3xl">
-              <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-sans font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
-                {t.subtitle}
-              </span>
-              <h1 className="text-3xl sm:text-5xl md:text-6xl font-serif font-bold text-[#5A0A14] tracking-tight leading-[1.08]">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
+            <div className="space-y-2.5 max-w-3xl">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs">
+                <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
+                <span className="text-xs font-semibold text-[#4A0810]">
+                  {t.subtitle}
+                </span>
+              </div>
+
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[28px] sm:text-[42px] lg:text-[46px] font-extrabold text-[#4A0810] tracking-tight leading-[1.15]">
                 {t.titlePart1}{' '}
-                <span className="italic font-normal text-[#9A5D0A]">
+                <span className="font-bold text-[#4A0810]/80">
                   {t.titlePart2}
                 </span>
               </h1>
             </div>
 
-            <div className="space-y-4 max-w-md font-sans">
-              <p className="text-xs sm:text-sm text-[#5f524a] leading-relaxed">
+            <div className="space-y-4 max-w-md">
+              <p className="text-xs sm:text-sm text-[#4A0810]/80 leading-relaxed">
                 {t.description}
               </p>
 
@@ -311,11 +314,11 @@ export default function TentangKamiPage() {
                 {t.heroChips.map((chip, idx) => (
                   <span
                     key={chip.label}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3.5 py-1.5 text-xs font-bold text-[#5A0A14] shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#4A0810]/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#4A0810] shadow-2xs"
                   >
                     <FontAwesomeIcon
                       icon={heroChipIcons[idx]}
-                      className="h-3 w-3 text-[#9A5D0A]"
+                      className="h-3 w-3 text-[#4A0810]"
                     />
                     {chip.label}
                   </span>
@@ -324,40 +327,36 @@ export default function TentangKamiPage() {
             </div>
           </div>
 
-          {/* STATISTIK DALAM KARTU EDITORIAL */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6 font-sans">
+          {/* STATISTIK */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {t.stats.map((stat, idx) => (
               <div
                 key={idx}
-                className={`flex flex-col justify-between space-y-2.5 rounded-3xl p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 ${
+                className={`flex flex-col justify-between space-y-2 rounded-[16px] p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 ${
                   stat.tone === 'dark'
-                    ? 'bg-[#5A0A14] text-amber-100 shadow-sm'
+                    ? 'bg-[#4A0810] text-white shadow-xs'
                     : stat.tone === 'amber'
-                      ? 'border border-neutral-300 bg-neutral-100 shadow-2xs'
-                      : 'border border-neutral-200 bg-neutral-50 shadow-2xs'
+                      ? 'border border-[#4A0810]/25 bg-stone-50 shadow-2xs'
+                      : 'border border-[#4A0810]/20 bg-white shadow-2xs'
                 }`}
               >
                 <span
-                  className={`text-[10px] font-extrabold uppercase tracking-[0.2em] ${
-                    stat.tone === 'dark'
-                      ? 'text-amber-300'
-                      : stat.tone === 'amber'
-                        ? 'text-[#9A5D0A]'
-                        : 'text-[#5A0A14]'
+                  className={`text-[11px] font-bold uppercase tracking-wider ${
+                    stat.tone === 'dark' ? 'text-white/80' : 'text-[#4A0810]/70'
                   }`}
                 >
                   {stat.label}
                 </span>
                 <p
-                  className={`text-3xl sm:text-4xl font-serif font-bold tracking-tight ${
-                    stat.tone === 'dark' ? 'text-white' : 'text-[#5A0A14]'
+                  className={`font-['Plus_Jakarta_Sans',sans-serif] text-3xl sm:text-4xl font-extrabold tracking-tight ${
+                    stat.tone === 'dark' ? 'text-white' : 'text-[#4A0810]'
                   }`}
                 >
                   {stat.value}
                 </p>
                 <p
                   className={`text-xs leading-relaxed ${
-                    stat.tone === 'dark' ? 'text-amber-100/80' : 'text-[#5f524a]'
+                    stat.tone === 'dark' ? 'text-white/85' : 'text-[#4A0810]/80'
                   }`}
                 >
                   {stat.desc}
@@ -368,8 +367,8 @@ export default function TentangKamiPage() {
         </section>
 
         {/* SECTION 1 — TIMELINE & FOTO TOKO */}
-        <section className="font-sans">
-          <div className="grid items-stretch overflow-hidden rounded-3xl border border-neutral-200 bg-neutral-50 shadow-xs lg:grid-cols-12">
+        <section>
+          <div className="grid items-stretch overflow-hidden rounded-[16px] border border-[#4A0810]/25 bg-white shadow-xs lg:grid-cols-12">
             <div className="relative min-h-72 sm:min-h-96 lg:col-span-5 lg:min-h-0">
               <Image
                 src={aboutImage}
@@ -378,43 +377,43 @@ export default function TentangKamiPage() {
                 sizes="(max-width: 1024px) 100vw, 40vw"
                 className="object-cover"
               />
-              <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/15 to-transparent" />
-              <span className="absolute left-6 top-6 rounded-full bg-[#5A0A14] border border-amber-300/30 px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-200 shadow-sm">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+              <span className="absolute left-5 top-5 rounded-full bg-[#4A0810] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
                 {t.photoBadge}
               </span>
-              <p className="absolute inset-x-6 bottom-6 text-sm font-serif italic leading-relaxed text-amber-50 sm:text-base">
+              <p className="absolute inset-x-5 bottom-5 text-sm italic leading-relaxed text-white sm:text-base">
                 &ldquo;{t.photoQuote}&rdquo;
               </p>
             </div>
 
-            <div className="flex flex-col justify-center p-7 sm:p-10 md:p-12 lg:col-span-7">
+            <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
               <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
+                  <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
                   {t.timelineHeader}
                 </span>
-                <h2 className="text-2xl font-serif font-bold text-[#5A0A14] md:text-3xl">
+                <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-bold text-[#4A0810] md:text-3xl">
                   {t.timelineTitle}
                 </h2>
               </div>
 
-              <div className="relative mt-8 space-y-8">
+              <div className="relative mt-7 space-y-7">
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-2 left-2.25 top-2 w-0.5 bg-neutral-300"
+                  className="absolute bottom-2 left-2.25 top-2 w-0.5 bg-[#4A0810]/20"
                 />
                 {t.timeline.map((item, idx) => (
                   <div key={idx} className="relative pl-10">
-                    <span className="absolute left-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#5A0A14] bg-white shadow-2xs">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#9A5D0A]" />
+                    <span className="absolute left-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#4A0810] bg-white shadow-2xs">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#4A0810]" />
                     </span>
-                    <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#9A5D0A]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#4A0810]/75">
                       {item.year}
                     </span>
-                    <h3 className="mt-1 text-base font-serif font-bold text-[#2B211B] md:text-lg">
+                    <h3 className="mt-0.5 font-['Plus_Jakarta_Sans',sans-serif] text-base font-bold text-[#4A0810] md:text-lg">
                       {item.title}
                     </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#5f524a]">
+                    <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                       {item.desc}
                     </p>
                   </div>
@@ -425,50 +424,43 @@ export default function TentangKamiPage() {
         </section>
 
         {/* SECTION 2 — VISI & PILAR MISI */}
-        <section className="space-y-8 font-sans">
-          <div className="relative overflow-hidden rounded-3xl bg-[#5A0A14] p-8 text-amber-50 shadow-sm md:p-14 border border-[#5A0A14]">
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.06]"
-              style={{
-                backgroundImage: 'radial-gradient(#fde68a 1px, transparent 1px)',
-                backgroundSize: '22px 22px',
-              }}
-            />
-            <div className="relative z-10 mx-auto max-w-3xl space-y-4 text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-amber-300/25 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
+        <section className="space-y-6">
+          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 text-white shadow-xs md:p-12">
+            <div className="relative z-10 mx-auto max-w-3xl space-y-3.5 text-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
                 <FontAwesomeIcon icon={faBullseye} className="h-3.5 w-3.5" />
                 {t.visionBadge}
               </span>
               <FontAwesomeIcon
                 icon={faQuoteLeft}
-                className="mx-auto h-6 w-6 text-amber-300/60"
+                className="mx-auto h-5 w-5 text-white/60"
               />
-              <blockquote className="font-serif text-xl italic leading-relaxed text-amber-50 md:text-2xl">
+              <blockquote className="font-['Plus_Jakarta_Sans',sans-serif] text-lg sm:text-2xl font-semibold leading-relaxed text-white">
                 &ldquo;{t.visionText}&rdquo;
               </blockquote>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {pilarMisi.map((item: any) => (
               <div
                 key={item.num}
-                className="group relative flex flex-col justify-between space-y-4 overflow-hidden rounded-3xl border border-neutral-200 bg-neutral-50 p-6 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#5A0A14]/35 hover:shadow-md"
+                className="group relative flex flex-col justify-between space-y-4 overflow-hidden rounded-[16px] border border-[#4A0810]/20 bg-white p-6 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#4A0810]/45 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-neutral-200/80 text-[#5A0A14] transition-colors duration-300 group-hover:bg-[#5A0A14] group-hover:text-amber-200">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
                     <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                   </div>
-                  <span className="text-2xl font-bold text-neutral-300 transition-colors duration-300 group-hover:text-[#9A5D0A]/45 font-serif">
+                  <span className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold text-[#4A0810]/25 transition-colors duration-300 group-hover:text-[#4A0810]/60">
                     {item.num}
                   </span>
                 </div>
 
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-serif font-bold text-[#5A0A14]">
+                  <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-base font-bold text-[#4A0810]">
                     {item.title}
                   </h3>
-                  <p className="text-xs leading-relaxed text-[#5f524a]">
+                  <p className="text-xs leading-relaxed text-[#4A0810]/80">
                     {item.desc}
                   </p>
                 </div>
@@ -478,42 +470,42 @@ export default function TentangKamiPage() {
         </section>
 
         {/* SECTION 3 — NILAI YANG KAMI JAGA */}
-        <section className="font-sans">
-          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12 bg-neutral-50 rounded-3xl border border-neutral-200 p-7 sm:p-10 md:p-12 shadow-2xs">
+        <section>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-10 bg-white rounded-[16px] border border-[#4A0810]/20 p-6 sm:p-10 shadow-2xs">
             <div className="lg:col-span-4">
               <div className="space-y-3 lg:sticky lg:top-28">
-                <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
+                  <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
                   {t.valuesHeader}
                 </span>
-                <h2 className="text-2xl font-serif font-bold text-[#5A0A14] md:text-3xl">
+                <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-bold text-[#4A0810] md:text-3xl">
                   {t.valuesTitle}
                 </h2>
-                <p className="text-xs sm:text-sm leading-relaxed text-[#5f524a]">
+                <p className="text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                   {t.valuesDesc}
                 </p>
-                <div className="hidden h-1 w-14 rounded-full bg-[#5A0A14] lg:block" />
+                <div className="hidden h-1 w-14 rounded-full bg-[#4A0810] lg:block" />
               </div>
             </div>
 
-            <div className="divide-y divide-neutral-200 border-y border-neutral-200 lg:col-span-8">
+            <div className="space-y-4 lg:col-span-8">
               {nilaiItems.map((item: any, idx: number) => (
                 <div
                   key={item.title}
-                  className="group flex items-start gap-4 sm:gap-5 px-2 py-6 transition-colors duration-300 hover:bg-white rounded-2xl"
+                  className="group flex items-start gap-4 sm:gap-5 p-5 rounded-[12px] border border-[#4A0810]/15 bg-white transition-all duration-300 hover:border-[#4A0810]/40 hover:shadow-2xs"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-200/80 text-[#5A0A14] transition-colors duration-300 group-hover:bg-[#5A0A14] group-hover:text-amber-200">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
                     <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <h3 className="text-base font-serif font-bold text-[#2B211B] group-hover:text-[#5A0A14] transition-colors md:text-lg">
+                    <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-base font-bold text-[#4A0810] md:text-lg">
                       {item.title}
                     </h3>
-                    <p className="text-xs sm:text-sm leading-relaxed text-[#5f524a]">
+                    <p className="text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                       {item.desc}
                     </p>
                   </div>
-                  <span className="text-xl sm:text-2xl font-bold text-neutral-300 transition-colors duration-300 group-hover:text-[#9A5D0A]/50 font-serif">
+                  <span className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold text-[#4A0810]/25">
                     0{idx + 1}
                   </span>
                 </div>
@@ -523,34 +515,26 @@ export default function TentangKamiPage() {
         </section>
 
         {/* SECTION 4 — CTA */}
-        <section className="font-sans">
-          <div className="relative overflow-hidden rounded-3xl bg-[#5A0A14] p-8 sm:p-12 md:p-16 text-center shadow-sm">
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.06]"
-              style={{
-                backgroundImage: 'radial-gradient(#fde68a 1px, transparent 1px)',
-                backgroundSize: '22px 22px',
-              }}
-            />
-
+        <section>
+          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
             <div className="relative z-10 mx-auto max-w-2xl space-y-5">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-amber-300/25 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
                 <FontAwesomeIcon icon={faQuoteLeft} className="h-3 w-3" />
                 {t.ctaBadge}
               </span>
 
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold leading-tight tracking-tight text-amber-50">
+              <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl sm:text-3xl md:text-4xl font-bold leading-tight tracking-tight text-white">
                 {t.ctaTitle}
               </h2>
 
-              <p className="text-xs sm:text-sm md:text-base leading-relaxed text-amber-100/80">
+              <p className="text-xs sm:text-sm md:text-base leading-relaxed text-white/85">
                 {t.ctaDesc}
               </p>
 
               <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-200 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#5A0A14] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white shadow-sm"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
                 >
                   {t.explore}
                   <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
@@ -559,7 +543,7 @@ export default function TentangKamiPage() {
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-200/35 bg-white/10 px-7 py-3.5 text-xs font-extrabold uppercase tracking-wider text-amber-100 transition-all duration-300 hover:border-amber-200 hover:bg-white/15"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
                 >
                   <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4" />
                   <span>{t.chat}</span>

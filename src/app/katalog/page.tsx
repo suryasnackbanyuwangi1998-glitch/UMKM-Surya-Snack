@@ -1,13 +1,16 @@
 // src/app/katalog/page.tsx
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
+import { faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import ProductCard from '@/components/ProductCard';
 import { getAllProducts } from '@/lib/products';
-import KatalogSearchInput from '@/components/KatalogSearchInput';
 import { useLanguage } from '@/context/LanguageContext';
+import { useStoreContact } from '@/context/ContactProvider';
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/types';
 
@@ -106,16 +109,107 @@ function mergeCatalogLabels(settings: Record<string, any> | null | undefined) {
   };
 }
 
+function RevealOnScroll({
+  children,
+  className = '',
+  delayMs = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delayMs?: number;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.05, rootMargin: '0px 0px -16px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: visible ? `${delayMs}ms` : '0ms' }}
+      className={`transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+        visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 function KatalogContent() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.get('search');
   const category = searchParams.get('category');
   const page = searchParams.get('page');
 
   const { lang } = useLanguage();
+  const { getWaLink } = useStoreContact();
+  const [heroMounted, setHeroMounted] = useState(false);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [catalogLabels, setCatalogLabels] = useState(DEFAULT_LABELS);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState(search || '');
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => setHeroMounted(true));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    setSearchInput(search || '');
+  }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const currentSearch = search || '';
+      if (searchInput.trim() === currentSearch) return;
+
+      const params = new URLSearchParams(searchParams.toString());
+      if (searchInput.trim()) {
+        params.set('search', searchInput.trim());
+      } else {
+        params.delete('search');
+      }
+      params.delete('page');
+
+      const queryString = params.toString();
+      router.push(queryString ? `${pathname}?${queryString}` : pathname, {
+        scroll: false,
+      });
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [searchInput, search, searchParams, pathname, router]);
 
   useEffect(() => {
     let isMounted = true;
@@ -251,8 +345,8 @@ function KatalogContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white font-sans">
-        <p className="text-xs font-bold text-[#5A0A14] animate-pulse">
+      <div className="min-h-screen flex items-center justify-center bg-white font-['Inter',sans-serif]">
+        <p className="text-xs font-bold text-[#4A0810] animate-pulse">
           {lang === 'en' ? 'Loading Catalog...' : 'Memuat Katalog...'}
         </p>
       </div>
@@ -260,149 +354,241 @@ function KatalogContent() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#2B211B] font-serif selection:bg-[#5A0A14] selection:text-amber-100 antialiased pt-14 sm:pt-20 pb-24">
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 space-y-5">
-        {/* 1. HEADER EDITORIAL KATALOG */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-neutral-200 pb-4">
-          <div className="space-y-0.5">
-            <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-sans font-extrabold uppercase tracking-[0.26em] text-[#9A5D0A]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5A0A14]" />
-              {lang === 'en'
-                ? 'Surya Snack Banyuwangi'
-                : 'Koleksi Oleh-Oleh Khas Banyuwangi'}
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-serif font-bold text-[#5A0A14] tracking-tight">
-              {lang === 'en' ? 'Product Catalog.' : 'Katalog Produk.'}
-            </h1>
-          </div>
-
-          <p className="font-sans text-xs sm:text-sm text-[#5f524a] max-w-md leading-relaxed">
-            {lang === 'en'
-              ? 'Explore our authentic Banyuwangi food and beverage selection, crafted with heritage recipes.'
-              : 'Temukan pilihan camilan dan minuman khas Banyuwangi yang diolah dari resep warisan keluarga.'}
-          </p>
-        </div>
-
-        {/* 2. HORIZONTAL TOOLBAR: PENCARIAN (KIRI) + TAB KATEGORI (KANAN) */}
-        <div className="bg-neutral-50 border border-neutral-200 rounded-3xl md:rounded-full p-3.5 sm:px-5 sm:py-3 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-8 font-sans">
-          {/* Input Pencarian di Sisi Kiri */}
-          <div className="w-full md:w-80 lg:w-96 shrink-0">
-            <KatalogSearchInput />
-          </div>
-
-          {/* Tab Kategori di Sisi Kanan dengan Jarak Lega & Tanpa Scrollbar */}
-          <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-neutral-200 md:pt-0 md:border-t-0 md:justify-end">
-            {categories.map((cat) => {
-              const isCatActive =
-                activeCategory.toLowerCase() === cat.id.toLowerCase();
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/katalog?category=${encodeURIComponent(cat.id)}${search ? `&search=${encodeURIComponent(search)}` : ''}`}
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
-                    isCatActive
-                      ? 'bg-[#5A0A14] text-amber-200 shadow-xs'
-                      : 'bg-white md:bg-transparent text-[#2B211B] border border-neutral-200 md:border-transparent hover:bg-neutral-200/70 hover:text-[#5A0A14]'
-                  }`}
-                >
-                  <span>{cat.label}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                      isCatActive
-                        ? 'bg-amber-300/20 text-amber-200'
-                        : 'bg-neutral-200/80 text-[#5A0A14]'
-                    }`}
-                  >
-                    {cat.count}
-                  </span>
-                </Link>
-              );
-            })}
-
-            {isFiltered && (
-              <Link
-                href="/katalog"
-                className="px-3 py-2 text-[11px] font-bold text-[#9A5D0A] hover:text-[#5A0A14] whitespace-nowrap transition"
-              >
-                {t.reset} ✕
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {/* 3. GRID PRODUK LEGA FULL-WIDTH (4 KOLOM DESKTOP, 2 KOLOM HP) */}
-        {paginatedProducts.length === 0 ? (
-          <div className="bg-neutral-50 rounded-3xl p-12 sm:p-16 text-center border border-dashed border-neutral-300 space-y-4 font-sans">
-            <h3 className="text-xl font-serif font-bold text-[#5A0A14]">
-              {t.noResultTitle}
-            </h3>
-            <p className="text-xs sm:text-sm text-[#6b5a50] max-w-md mx-auto leading-relaxed">
-              {t.noResultDesc}
-            </p>
-            <div className="pt-2">
-              <Link
-                href="/katalog"
-                className="bg-[#5A0A14] hover:bg-[#46070F] text-amber-200 font-bold px-7 py-3 rounded-full text-xs uppercase tracking-wider inline-block shadow-sm transition"
-              >
-                {t.resetBtn}
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
-            {paginatedProducts.map((product) => (
-              <div
-                key={product.id}
-                className="transition-transform duration-300 hover:-translate-y-1"
-              >
-                <ProductCard product={product} />
+    <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased overflow-x-hidden">
+      {/* ================= 1. HEADER KATALOG ================= */}
+      <section className="bg-white">
+        <div
+          className={`max-w-[1120px] mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-4 sm:pb-6 transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+            heroMounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+          }`}
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2 min-w-0">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs max-w-full">
+                <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
+                <span className="text-xs font-semibold text-[#4A0810] truncate">
+                  {lang === 'en'
+                    ? 'Surya Snack Banyuwangi • Product Catalog'
+                    : 'Surya Snack Banyuwangi • Katalog Produk'}
+                </span>
               </div>
-            ))}
+
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[26px] sm:text-[34px] lg:text-[36px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight">
+                {lang === 'en' ? 'Product Catalog' : 'Katalog Produk Surya Snack'}
+              </h1>
+            </div>
+
+            <p className="text-[14px] sm:text-[15px] text-[#4A0810]/80 leading-[1.6] max-w-md">
+              {lang === 'en'
+                ? 'Explore our authentic Banyuwangi food and beverage selection, or reach out directly via WhatsApp.'
+                : 'Temukan pilihan makanan dan minuman khas Banyuwangi, atau tanya langsung ke admin lewat WhatsApp.'}
+            </p>
           </div>
-        )}
+        </div>
+      </section>
 
-        {/* 4. PAGINATION */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-8 font-sans">
-            {currentPage > 1 && (
-              <Link
-                href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage - 1}`}
-                className="px-4 py-2 rounded-full bg-neutral-100 border border-neutral-200 text-xs font-bold text-[#5A0A14] hover:bg-[#5A0A14] hover:text-amber-200 transition-all shadow-xs"
-              >
-                ← Prev
-              </Link>
-            )}
+      {/* ================= 2. TOOLBAR PENCARIAN, KATEGORI & GRID PRODUK ================= */}
+      <section className="bg-white">
+        <RevealOnScroll className="max-w-[1120px] mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pb-14 space-y-6">
+          {/* Toolbar Pencarian (Kiri) + Tab Kategori Makanan & Minuman (Kanan) */}
+          <div className="bg-white border border-[#4A0810]/20 rounded-[16px] p-3.5 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
+            {/* Input Pencarian */}
+            <div className="w-full md:w-80 lg:w-96 shrink-0">
+              <div className="relative w-full">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[#4A0810]/55">
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder={
+                    lang === 'en'
+                      ? 'Type food or beverage name...'
+                      : 'Ketik nama makanan atau minuman...'
+                  }
+                  className="w-full min-h-[42px] bg-white border border-[#4A0810]/25 rounded-[10px] pl-10 pr-4 py-2 text-xs sm:text-sm text-[#4A0810] placeholder:text-[#4A0810]/45 focus:outline-none focus:border-[#4A0810] transition-colors"
+                />
+              </div>
+            </div>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-              (pageNum) => {
-                const isPageActive = pageNum === currentPage;
+            {/* Tab Kategori: Semua, Makanan, Minuman */}
+            <div className="flex flex-wrap items-center gap-2 md:justify-end">
+              {categories.map((cat) => {
+                const isCatActive =
+                  activeCategory.toLowerCase() === cat.id.toLowerCase();
                 return (
                   <Link
-                    key={pageNum}
-                    href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${pageNum}`}
-                    className={`w-9 h-9 flex items-center justify-center rounded-full text-xs font-bold transition-all shadow-xs ${
-                      isPageActive
-                        ? 'bg-[#5A0A14] text-amber-200 border border-[#5A0A14] scale-105'
-                        : 'bg-neutral-50 text-[#2B211B] border border-neutral-200 hover:bg-neutral-200/70'
+                    key={cat.id}
+                    href={`/katalog?category=${encodeURIComponent(cat.id)}${search ? `&search=${encodeURIComponent(search)}` : ''}`}
+                    className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.98] ${
+                      isCatActive
+                        ? 'bg-[#4A0810] text-white shadow-2xs'
+                        : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
                     }`}
                   >
-                    {pageNum}
+                    <span>{cat.label}</span>
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                        isCatActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[#4A0810]/10 text-[#4A0810]'
+                      }`}
+                    >
+                      {cat.count}
+                    </span>
                   </Link>
                 );
-              }
-            )}
+              })}
 
-            {currentPage < totalPages && (
-              <Link
-                href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage + 1}`}
-                className="px-4 py-2 rounded-full bg-neutral-100 border border-neutral-200 text-xs font-bold text-[#5A0A14] hover:bg-[#5A0A14] hover:text-amber-200 transition-all shadow-xs"
-              >
-                Next →
-              </Link>
-            )}
+              {isFiltered && (
+                <Link
+                  href="/katalog"
+                  className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold text-[#4A0810] border border-[#4A0810]/25 bg-white hover:bg-stone-50 whitespace-nowrap transition-colors"
+                >
+                  {t.reset} ✕
+                </Link>
+              )}
+            </div>
           </div>
-        )}
+
+          {/* Grid Produk */}
+          {paginatedProducts.length === 0 ? (
+            <div className="bg-white rounded-[16px] p-10 sm:p-14 text-center border border-dashed border-[#4A0810]/30 space-y-4 shadow-2xs">
+              <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-bold text-[#4A0810]">
+                {t.noResultTitle}
+              </h3>
+              <p className="text-sm text-[#4A0810]/80 max-w-md mx-auto leading-relaxed">
+                {t.noResultDesc}
+              </p>
+              <div className="pt-2">
+                <Link
+                  href="/katalog"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-6 py-2.5 rounded-[10px] text-xs sm:text-sm transition-all duration-200 shadow-xs"
+                >
+                  <span>{t.resetBtn}</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
+              {paginatedProducts.map((product) => (
+                <div
+                  key={product.id}
+                  className="transition-transform duration-300 ease-out hover:-translate-y-1"
+                >
+                  <ProductCard product={product} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Paginasi */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-6">
+              {currentPage > 1 && (
+                <Link
+                  href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage - 1}`}
+                  className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
+                >
+                  ← {lang === 'en' ? 'Prev' : 'Sebelumnya'}
+                </Link>
+              )}
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (pageNum) => {
+                  const isPageActive = pageNum === currentPage;
+                  return (
+                    <Link
+                      key={pageNum}
+                      href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${pageNum}`}
+                      className={`min-w-[42px] min-h-[42px] px-3 flex items-center justify-center rounded-[10px] text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                        isPageActive
+                          ? 'bg-[#4A0810] text-white border border-[#4A0810] shadow-2xs'
+                          : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:bg-stone-50'
+                      }`}
+                    >
+                      {pageNum}
+                    </Link>
+                  );
+                }
+              )}
+
+              {currentPage < totalPages && (
+                <Link
+                  href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage + 1}`}
+                  className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
+                >
+                  {lang === 'en' ? 'Next' : 'Berikutnya'} →
+                </Link>
+              )}
+            </div>
+          )}
+        </RevealOnScroll>
       </section>
+
+      {/* ================= 3. BANNER CTA WHATSAPP ================= */}
+      <RevealOnScroll
+        delayMs={100}
+        className="max-w-[1120px] mx-auto px-4 sm:px-6 pt-4 pb-16 bg-white"
+      >
+        <div className="bg-white border border-[#4A0810]/25 rounded-[16px] p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xs transition-shadow duration-300 hover:shadow-sm">
+          <div className="space-y-1.5 text-center lg:text-left max-w-xl">
+            <span className="text-xs font-semibold text-[#4A0810]">
+              Surya Snack Banyuwangi
+            </span>
+            <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-[22px] sm:text-[24px] font-bold text-[#4A0810] leading-[1.3]">
+              {lang === 'en'
+                ? 'Need Help Choosing Snacks or Beverages?'
+                : 'Bingung Memilih Oleh-Oleh atau Butuh Info Produk?'}
+            </h2>
+            <p className="text-[14px] sm:text-[15px] text-[#4A0810]/80 leading-[1.6]">
+              {lang === 'en'
+                ? 'Chat directly with our admin on WhatsApp for product details and inquiries.'
+                : 'Hubungi admin Surya Snack langsung lewat WhatsApp untuk tanya detail produk, kemasan, dan ketersediaan.'}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto shrink-0">
+            <Link
+              href="/"
+              className="group inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-[10px] bg-[#4A0810] hover:bg-[#32040A] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+            >
+              <span>{lang === 'en' ? 'Back to Home' : 'Kembali ke Beranda'}</span>
+              <FontAwesomeIcon
+                icon={faArrowRight}
+                className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
+              />
+            </Link>
+
+            <a
+              href={getWaLink()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+            >
+              <FontAwesomeIcon
+                icon={faWhatsapp}
+                className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+              />
+              <span>
+                {lang === 'en' ? 'Ask via WhatsApp' : 'Tanya via WhatsApp'}
+              </span>
+            </a>
+          </div>
+        </div>
+      </RevealOnScroll>
     </div>
   );
 }
@@ -411,8 +597,8 @@ export default function KatalogPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white font-sans">
-          <p className="text-xs font-bold text-[#5A0A14] animate-pulse">
+        <div className="min-h-screen flex items-center justify-center bg-white font-['Inter',sans-serif]">
+          <p className="text-xs font-bold text-[#4A0810] animate-pulse">
             Memuat Katalog...
           </p>
         </div>

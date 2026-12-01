@@ -5,18 +5,6 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import BannerManagementSection from "@/components/BannerManagementSection";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faArrowRight,
-  faFloppyDisk,
-  faSpinner,
-  faStore,
-  faImage,
-  faSliders,
-  faStar,
-  faXmark,
-  faUpload,
-} from "@fortawesome/free-solid-svg-icons";
 import type { Product } from "@/types";
 
 interface StoreInfo {
@@ -125,6 +113,99 @@ async function compressLogoImage(file: File): Promise<File> {
 
     img.src = objectUrl;
   });
+}
+
+// Kumpulan Ikon Garis Minimalis untuk Tombol Aksi
+function IconSliders({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="4" y1="21" x2="4" y2="14" />
+      <line x1="4" y1="10" x2="4" y2="3" />
+      <line x1="12" y1="21" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12" y2="3" />
+      <line x1="20" y1="21" x2="20" y2="16" />
+      <line x1="20" y1="12" x2="20" y2="3" />
+      <line x1="1" y1="14" x2="7" y2="14" />
+      <line x1="9" y1="8" x2="15" y2="8" />
+      <line x1="17" y1="16" x2="23" y2="16" />
+    </svg>
+  );
+}
+
+function IconArrowRight({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </svg>
+  );
+}
+
+function IconSave({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </svg>
+  );
+}
+
+function IconUpload({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="17 8 12 3 7 8" />
+      <line x1="12" y1="3" x2="12" y2="15" />
+    </svg>
+  );
+}
+
+function IconSpinner({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={`${className} animate-spin`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    >
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
+  );
 }
 
 export default function AdminDashboardPage() {
@@ -283,7 +364,7 @@ export default function AdminDashboardPage() {
       }));
 
       setNotification(
-        "Logo berhasil diunggah ke Google Drive! Klik Simpan untuk menerapkan ke navbar."
+        "Logo berhasil diunggah ke Google Drive. Klik Simpan Perubahan untuk menerapkan."
       );
       setTimeout(() => setNotification(""), 4000);
     } catch (err: any) {
@@ -348,7 +429,7 @@ export default function AdminDashboardPage() {
         store_logo_url: normalizedLogo,
       }));
 
-      setNotification("Berhasil menyimpan Informasi Toko & Logo!");
+      setNotification("Informasi Toko & Logo berhasil disimpan.");
       setTimeout(() => setNotification(""), 4000);
     } catch (error: any) {
       alert("Gagal menyimpan: " + (error?.message || error));
@@ -358,113 +439,120 @@ export default function AdminDashboardPage() {
   };
 
   return (
-    <div className="p-6 md:p-10 space-y-8 bg-[#FDFBF7] min-h-full text-[#2D241E] font-serif selection:bg-[#5c0f1c] selection:text-amber-100 relative">
-      {/* Top Header */}
-      <div className="bg-white border border-amber-900/15 p-6 md:p-8 rounded-3xl shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1.5 font-sans">
-          <span className="inline-block px-3 py-1 rounded-full bg-[#5c0f1c]/10 text-[#5c0f1c] text-xs font-bold mb-1">
+    <div className="p-4 sm:p-6 md:p-10 space-y-6 md:space-y-8 bg-[#FAF8F5] min-h-full text-[#231B16] selection:bg-[#4A0810] selection:text-amber-100">
+      {/* ================= HEADER MODERN BERSIH ================= */}
+      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div className="space-y-1.5">
+          <span className="inline-block text-xs font-semibold text-[#8C5613]">
             Panel Administrator
           </span>
-          <h1 className="text-2xl md:text-3xl font-serif font-black tracking-tight text-[#3b0912]">
-            Dashboard Utama
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
+            Ringkasan Toko &amp; Katalog
           </h1>
-          <p className="text-xs text-gray-500">
-            Ringkasan katalog produk, produk unggulan aktif, informasi toko, dan pengelolaan banner promosi website utama Anda.
+          <p className="text-xs sm:text-sm text-[#6B5A4E] max-w-2xl leading-relaxed">
+            Kelola produk unggulan beranda, identitas toko pada navigasi, serta banner promosi utama Surya Snack.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-sans">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
           <Link
             href="/admin/pengaturan"
-            className="bg-white hover:bg-[#FAF7F0] text-[#3b0912] border border-[#3b0912]/25 text-xs font-bold px-4 py-3.5 rounded-xl transition flex items-center gap-2 w-fit uppercase tracking-widest cursor-pointer"
+            className="group inline-flex items-center justify-center gap-2 bg-white hover:bg-[#FAF8F5] text-[#3b0912] border border-stone-300 hover:border-[#4A0810]/50 text-xs font-semibold px-5 py-3 rounded-xl transition-all cursor-pointer"
           >
-            <FontAwesomeIcon icon={faSliders} className="w-3.5 h-3.5 text-[#5c0f1c]" />
+            <IconSliders className="w-4 h-4 text-[#8C5613] shrink-0" />
             <span>Pengaturan Halaman</span>
           </Link>
 
           <Link
             href="/admin/produk"
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 text-xs font-bold px-5 py-3.5 rounded-xl transition shadow-md flex items-center gap-2 w-fit uppercase tracking-widest cursor-pointer"
+            className="group inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 text-xs font-semibold px-5 py-3 rounded-xl transition-all shadow-sm border border-amber-300/20 cursor-pointer"
           >
             <span>Kelola Produk</span>
-            <FontAwesomeIcon icon={faArrowRight} className="w-3 h-3 text-amber-400" />
+            <IconArrowRight className="w-4 h-4 text-amber-300 transition-transform group-hover:translate-x-1 shrink-0" />
           </Link>
         </div>
       </div>
 
       {notification && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-sans font-semibold shadow-sm">
+        <div className="bg-emerald-50/95 border border-emerald-200 text-emerald-900 px-5 py-3.5 rounded-2xl text-xs font-medium">
           {notification}
         </div>
       )}
 
-      {/* STATS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 font-sans">
-        <div className="bg-white border border-amber-900/15 p-6 rounded-3xl shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+      {/* ================= METRIK RINGKAS ================= */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
+          <p className="text-xs font-semibold text-[#6B5A4E]">
             Total Produk
           </p>
-          <h3 className="text-3xl font-serif font-black text-[#3b0912] mt-2">
-            {loading ? "..." : totalProducts}
+          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
+            {loading ? "—" : totalProducts}
           </h3>
+          <p className="text-[11px] text-[#8A7B70]">Item terdaftar</p>
         </div>
-        <div className="bg-white border border-amber-900/15 p-6 rounded-3xl shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
+
+        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
+          <p className="text-xs font-semibold text-[#6B5A4E]">
             Produk Unggulan
           </p>
-          <h3 className="text-3xl font-serif font-black text-[#5c0f1c] mt-2">
-            {loading ? "..." : featuredProducts.length}
+          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
+            {loading ? "—" : featuredProducts.length}
           </h3>
+          <p className="text-[11px] text-[#8A7B70]">Tampil di beranda</p>
         </div>
-        <div className="bg-white border border-amber-900/15 p-6 rounded-3xl shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
-            Kategori Produk
+
+        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
+          <p className="text-xs font-semibold text-[#6B5A4E]">
+            Kategori
           </p>
-          <h3 className="text-3xl font-serif font-black text-[#3b0912] mt-2">
-            {loading ? "..." : totalCategories}
+          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
+            {loading ? "—" : totalCategories}
           </h3>
+          <p className="text-[11px] text-[#8A7B70]">Varian pengelompokan</p>
         </div>
-        <div className="bg-white border border-amber-900/15 p-6 rounded-3xl shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
-            Status Sistem
+
+        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
+          <p className="text-xs font-semibold text-[#6B5A4E]">
+            Status Layanan
           </p>
-          <h3 className="text-3xl font-serif font-black text-emerald-700 mt-2">
-            Normal
+          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-700">
+            Aktif
           </h3>
+          <p className="text-[11px] text-[#8A7B70]">Terhubung ke database</p>
         </div>
       </div>
 
-      {/* PRODUK UNGGULAN AKTIF (SCROLL KE SAMPING) */}
-      <div className="bg-white border border-amber-900/15 p-6 md:p-8 rounded-3xl shadow-sm space-y-5 font-sans">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-serif font-bold text-[#3b0912] flex items-center gap-2">
-              <FontAwesomeIcon icon={faStar} className="text-amber-500" />
+      {/* ================= PRODUK UNGGULAN AKTIF ================= */}
+      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200/80 pb-5">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
               Produk Unggulan ({featuredProducts.length})
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Geser ke samping untuk melihat produk unggulan yang sedang tampil di beranda.
+            <p className="text-xs text-[#6B5A4E]">
+              Geser ke samping untuk meninjau produk unggulan yang sedang tampil di halaman depan.
             </p>
           </div>
           <Link
             href="/admin/produk"
-            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-amber-100/80 hover:bg-amber-200/80 text-[#3b0912] transition w-fit shrink-0"
+            className="group inline-flex items-center gap-1.5 text-[#4A0810] hover:text-[#8C5613] text-xs font-bold transition-colors w-fit shrink-0"
           >
-            Atur di Kelola Produk →
+            <span>Atur di Kelola Produk</span>
+            <IconArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1 shrink-0" />
           </Link>
         </div>
 
         {loading ? (
-          <div className="p-6 text-center text-gray-500 text-xs flex items-center justify-center gap-2">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[#5c0f1c]" />
-            <span>Memuat produk unggulan...</span>
+          <div className="py-10 text-center text-[#6B5A4E] text-xs flex items-center justify-center gap-2">
+            <IconSpinner className="w-4 h-4 text-[#4A0810]" />
+            <span>Memuat daftar produk unggulan...</span>
           </div>
         ) : featuredProducts.length === 0 ? (
-          <div className="p-6 text-center text-gray-500 text-xs bg-[#FDFBF7] rounded-2xl border border-amber-900/10">
-            Belum ada produk unggulan aktif. Aktifkan di menu Kelola Produk.
+          <div className="py-10 px-6 text-center text-[#6B5A4E] text-xs bg-[#FAF8F5] rounded-2xl border border-stone-200/80">
+            Belum ada produk unggulan aktif. Tandai produk sebagai unggulan melalui menu Kelola Produk.
           </div>
         ) : (
-          <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory scrollbar-thin scrollbar-thumb-[#5c0f1c]/35 scrollbar-track-amber-100/50">
+          <div className="flex overflow-x-auto gap-4 pb-3 snap-x snap-mandatory">
             {featuredProducts.map((item: any) => {
               const isBusy = removingId === item.id;
               const imgSrc =
@@ -474,23 +562,23 @@ export default function AdminDashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className="min-w-64 sm:min-w-72 snap-start shrink-0 p-3.5 rounded-2xl border border-[#5c0f1c]/20 bg-[#FAF7F0] flex items-center justify-between gap-3"
+                  className="min-w-68 sm:min-w-76 snap-start shrink-0 p-4 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] hover:border-[#8C5613]/40 transition-colors flex items-center justify-between gap-3.5"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <img
                       src={imgSrc}
                       alt={item.name}
-                      className="w-11 h-11 rounded-xl object-cover shrink-0 border border-gray-200 bg-gray-100"
+                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-stone-200 bg-white"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src =
                           "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
                       }}
                     />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#3b0912] truncate">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs font-bold text-[#231B16] truncate">
                         {item.name}
                       </p>
-                      <p className="text-[11px] text-gray-500 truncate">
+                      <p className="text-[11px] font-medium text-[#6B5A4E] truncate">
                         {item.category || "Makanan"}
                         {item.price !== null && item.price !== undefined
                           ? ` • Rp ${Number(item.price).toLocaleString("id-ID")}`
@@ -504,14 +592,9 @@ export default function AdminDashboardPage() {
                     disabled={isBusy}
                     onClick={() => handleRemoveFeatured(item)}
                     title="Keluarkan dari produk unggulan"
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition shrink-0 cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition shrink-0 cursor-pointer disabled:opacity-50"
                   >
-                    {isBusy ? (
-                      <FontAwesomeIcon icon={faSpinner} className="animate-spin w-3 h-3" />
-                    ) : (
-                      <FontAwesomeIcon icon={faXmark} className="w-3 h-3" />
-                    )}
-                    <span>Lepas</span>
+                    {isBusy ? "Proses..." : "Lepas"}
                   </button>
                 </div>
               );
@@ -520,36 +603,36 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
-      {/* INFORMASI TOKO */}
-      <div className="bg-white border border-amber-900/15 p-6 md:p-8 rounded-3xl shadow-sm space-y-5 font-sans">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-serif font-bold text-[#3b0912] flex items-center gap-2">
-              <FontAwesomeIcon icon={faStore} className="text-[#5c0f1c]" />
-              Informasi Toko &amp; Logo Navbar
+      {/* ================= INFORMASI TOKO & LOGO NAVBAR ================= */}
+      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200/80 pb-5">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
+              Informasi Toko &amp; Logo Navigasi
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Kelola nama, label, dan logo toko (tersimpan di Google Drive) yang tampil di navbar website.
+            <p className="text-xs text-[#6B5A4E]">
+              Atur nama brand, sub-label, dan logo utama yang tampil pada bagian atas website.
             </p>
           </div>
           <button
+            type="button"
             onClick={handleSaveStore}
             disabled={savingStore || uploadingLogo}
-            className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center gap-2 transition cursor-pointer shadow-md disabled:opacity-50 uppercase tracking-wider"
+            className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-semibold py-2.5 px-5 rounded-xl text-xs transition-all cursor-pointer shadow-sm disabled:opacity-50 border border-amber-300/20 self-start sm:self-auto"
           >
             {savingStore ? (
-              <FontAwesomeIcon icon={faSpinner} className="animate-spin" />
+              <IconSpinner className="w-4 h-4 text-amber-300" />
             ) : (
-              <FontAwesomeIcon icon={faFloppyDisk} />
+              <IconSave className="w-4 h-4 text-amber-300" />
             )}
-            Simpan
+            <span>{savingStore ? "Menyimpan..." : "Simpan Perubahan"}</span>
           </button>
         </div>
 
-        <div className="p-5 bg-[#FDFBF7] border border-amber-900/10 rounded-2xl space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+        <div className="p-5 sm:p-6 bg-[#FAF8F5] border border-stone-200/80 rounded-2xl space-y-5">
+          <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
             <div>
-              <label className="text-[10px] uppercase font-bold text-gray-500 mb-1 block">
+              <label className="text-xs font-semibold text-[#4A3F38] mb-1.5 block">
                 Nama Toko
               </label>
               <input
@@ -558,11 +641,11 @@ export default function AdminDashboardPage() {
                 onChange={(e) =>
                   setStoreInfo({ ...storeInfo, store_name: e.target.value })
                 }
-                className="w-full bg-white border border-amber-900/20 rounded-xl px-3 py-2.5 text-xs text-[#2D241E] focus:outline-none focus:border-[#3b0912]"
+                className="w-full bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
               />
             </div>
             <div>
-              <label className="text-[10px] uppercase font-bold text-gray-500 mb-1 block">
+              <label className="text-xs font-semibold text-[#4A3F38] mb-1.5 block">
                 Label / Sub-Teks Toko
               </label>
               <input
@@ -571,12 +654,12 @@ export default function AdminDashboardPage() {
                 onChange={(e) =>
                   setStoreInfo({ ...storeInfo, store_label: e.target.value })
                 }
-                className="w-full bg-white border border-amber-900/20 rounded-xl px-3 py-2.5 text-xs text-[#2D241E] focus:outline-none focus:border-[#3b0912]"
+                className="w-full bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
               />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-amber-900/10 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="pt-4 border-t border-stone-200/80 flex flex-col sm:flex-row sm:items-center gap-4">
             <img
               src={normalizeDriveImageUrl(storeInfo.store_logo_url)}
               alt="Preview Logo Toko"
@@ -584,12 +667,12 @@ export default function AdminDashboardPage() {
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = DEFAULT_LOGO_PREVIEW;
               }}
-              className="w-14 h-14 rounded-2xl object-cover border border-amber-900/20 bg-white shrink-0 shadow-xs"
+              className="w-16 h-16 rounded-2xl object-cover border border-stone-200 bg-white shrink-0 shadow-2xs"
             />
 
             <div className="flex-1 space-y-2">
-              <label className="text-[10px] uppercase font-bold text-gray-500 block">
-                Logo Toko (Upload ke Google Drive atau Tempel Link Drive)
+              <label className="text-xs font-semibold text-[#4A3F38] block">
+                Logo Toko (Unggah ke Google Drive atau Tempel Tautan)
               </label>
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
@@ -602,18 +685,15 @@ export default function AdminDashboardPage() {
                     })
                   }
                   placeholder="/logo.jpeg atau link Google Drive"
-                  className="flex-1 bg-white border border-amber-900/20 rounded-xl px-3 py-2 text-xs text-[#2D241E] focus:outline-none focus:border-[#3b0912]"
+                  className="flex-1 bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
                 />
-                <label className="inline-flex items-center justify-center gap-2 bg-[#5c0f1c] hover:bg-[#3b0912] text-amber-200 font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer transition shrink-0">
+                <label className="inline-flex items-center justify-center gap-2 bg-white hover:bg-stone-100 text-[#3b0912] border border-stone-300 font-semibold px-4 py-2.5 rounded-xl text-xs cursor-pointer transition shrink-0">
                   {uploadingLogo ? (
-                    <FontAwesomeIcon
-                      icon={faSpinner}
-                      className="w-3.5 h-3.5 animate-spin"
-                    />
+                    <IconSpinner className="w-4 h-4 text-[#4A0810]" />
                   ) : (
-                    <FontAwesomeIcon icon={faUpload} className="w-3.5 h-3.5" />
+                    <IconUpload className="w-4 h-4 text-[#8C5613]" />
                   )}
-                  <span>{uploadingLogo ? "Mengunggah..." : "Upload ke Drive"}</span>
+                  <span>{uploadingLogo ? "Mengunggah..." : "Unggah Logo"}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -632,13 +712,15 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* SECTION BANNER PROMOSI */}
-      <div className="bg-white border border-amber-900/15 p-6 md:p-8 rounded-3xl shadow-sm space-y-6 font-sans">
-        <div className="flex items-center gap-2 mb-2">
-          <FontAwesomeIcon icon={faImage} className="text-[#5c0f1c] text-lg" />
-          <h2 className="text-lg font-serif font-bold text-[#3b0912]">
+      {/* ================= KELOLA BANNER PROMOSI ================= */}
+      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
+        <div className="border-b border-stone-200/80 pb-5 space-y-1">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
             Kelola Banner Promosi
           </h2>
+          <p className="text-xs text-[#6B5A4E]">
+            Atur gambar dan informasi promo yang muncul pada halaman utama website.
+          </p>
         </div>
         <BannerManagementSection />
       </div>

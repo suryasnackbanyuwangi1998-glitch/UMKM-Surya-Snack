@@ -5,6 +5,13 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { Plus_Jakarta_Sans } from "next/font/google";
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  weight: ["400", "500", "600", "700", "800"],
+});
 
 // Kumpulan Ikon Garis (Outline) Elegan & Berkelas
 function IconGrid({ className = "w-5 h-5" }: { className?: string }) {
@@ -134,6 +141,34 @@ function IconLogout({ className = "w-5 h-5" }: { className?: string }) {
   );
 }
 
+function IconSidebarToggle({
+  direction = "left",
+  className = "w-4.5 h-4.5",
+}: {
+  direction?: "left" | "right";
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <line x1="9" y1="3" x2="9" y2="21" />
+      {direction === "right" ? (
+        <polyline points="13 9 16 12 13 15" />
+      ) : (
+        <polyline points="15 9 12 12 15 15" />
+      )}
+    </svg>
+  );
+}
+
 export default function AdminLayout({
   children,
 }: {
@@ -183,7 +218,9 @@ export default function AdminLayout({
   ];
 
   return (
-    <div className="min-h-dvh bg-[#F8F9FA] text-slate-800 flex flex-col md:flex-row font-sans antialiased">
+    <div
+      className={`${jakarta.variable} ${jakarta.className} admin-modern min-h-dvh bg-[#F8F9FA] text-slate-800 flex flex-col md:flex-row antialiased`}
+    >
       {/* ===== 1. SIDEBAR KIRI (KHUSUS DESKTOP / TABLET >= 768px) ===== */}
       <aside
         className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 bg-linear-to-b from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-r border-amber-400/15 text-amber-50 transition-all duration-300 shadow-2xl ${
@@ -194,57 +231,62 @@ export default function AdminLayout({
         <div
           className={`px-5 pt-6 pb-5 border-b border-amber-400/15 shrink-0 ${
             isCollapsed
-              ? "flex flex-col items-center justify-center"
+              ? "flex items-center justify-center"
               : "flex items-center justify-between gap-2"
           }`}
         >
-          <div
-            className={`flex items-center gap-3 overflow-hidden ${
-              isCollapsed ? "hidden" : "flex"
-            }`}
-          >
-            <Image
-              src="/logo.jpeg"
-              alt="Surya Snack Logo"
-              width={40}
-              height={40}
-              className="w-10 h-10 object-cover rounded-xl border border-amber-400/40 shadow-sm shrink-0"
-              priority
-            />
-            <div className="min-w-0">
-              <h2 className="text-[17px] font-extrabold tracking-tight text-amber-100 font-serif leading-tight truncate">
-                Surya Snack
-              </h2>
-              <p className="text-[11px] font-bold tracking-[0.14em] uppercase text-amber-300 truncate mt-0.5">
-                Admin Panel
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            title={isCollapsed ? "Perluas Sidebar" : "Kecilkan Sidebar"}
-            className="flex w-10 h-10 rounded-xl bg-white/10 hover:bg-amber-400/20 text-amber-300 border border-amber-400/20 items-center justify-center transition cursor-pointer shrink-0"
-          >
-            <svg
-              className="w-4.5 h-4.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {isCollapsed ? (
+            /* Saat sidebar kecil: tampil foto logo, dan saat di-hover muncul ikon buka sidebar */
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(false)}
+              title="Perluas Sidebar"
+              className="group relative w-11 h-11 rounded-xl overflow-hidden border border-amber-400/40 hover:border-amber-300 shadow-md transition-all duration-200 cursor-pointer shrink-0 flex items-center justify-center bg-[#3b0912]"
             >
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <line x1="9" y1="3" x2="9" y2="21" />
-              {isCollapsed ? (
-                <polyline points="13 9 16 12 13 15" />
-              ) : (
-                <polyline points="15 9 12 12 15 15" />
-              )}
-            </svg>
-          </button>
+              <Image
+                src="/logo.jpeg"
+                alt="Perluas Sidebar Surya Snack"
+                width={44}
+                height={44}
+                className="w-full h-full object-cover transition-all duration-200 group-hover:opacity-0 group-hover:scale-90"
+                priority
+              />
+              <span className="absolute inset-0 flex items-center justify-center text-amber-300 bg-white/10 opacity-0 scale-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-100">
+                <IconSidebarToggle direction="right" className="w-5 h-5" />
+              </span>
+            </button>
+          ) : (
+            /* Saat sidebar lebar: logo + nama toko di kiri, ikon perkecil di kanan */
+            <>
+              <div className="flex items-center gap-3 overflow-hidden">
+                <Image
+                  src="/logo.jpeg"
+                  alt="Surya Snack Logo"
+                  width={40}
+                  height={40}
+                  className="w-10 h-10 object-cover rounded-xl border border-amber-400/40 shadow-sm shrink-0"
+                  priority
+                />
+                <div className="min-w-0">
+                  <h2 className="text-[17px] font-extrabold tracking-tight text-amber-100 leading-tight truncate">
+                    Surya Snack
+                  </h2>
+                  <p className="text-[11px] font-medium text-amber-300/85 truncate mt-0.5">
+                    Admin Control Panel
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsCollapsed(true)}
+                title="Kecilkan Sidebar"
+                className="flex w-10 h-10 rounded-xl bg-white/10 hover:bg-amber-400/20 text-amber-300 border border-amber-400/20 items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <IconSidebarToggle direction="left" className="w-4.5 h-4.5" />
+              </button>
+            </>
+          )}
         </div>
 
         {/* Menu Navigasi Desktop */}
@@ -267,7 +309,7 @@ export default function AdminLayout({
                     : "px-4 py-3.5 rounded-2xl"
                 } ${
                   active
-                    ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500 text-[#3b0912] font-extrabold shadow-lg shadow-amber-500/20"
+                    ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500 text-[#3b0912] font-bold shadow-lg shadow-amber-500/20"
                     : "text-amber-100/80 font-medium hover:bg-white/10 hover:text-amber-200"
                 }`}
               >
@@ -334,9 +376,9 @@ export default function AdminLayout({
         </div>
       </aside>
 
-      {/* ===== 2. AREA KONTEN UTAMA (FULL SCREEN DI HP TANPA HEADER ATAS) ===== */}
+      {/* ===== 2. AREA KONTEN UTAMA ===== */}
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 bg-[#F8F9FA] pb-24 md:pb-0 overflow-x-hidden">
+        <main className="flex-1 bg-[#FAF8F5] pb-24 md:pb-0 overflow-x-hidden">
           {children}
         </main>
       </div>
@@ -394,7 +436,7 @@ export default function AdminLayout({
                 onClick={() => setIsMoreOpen(false)}
                 className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 ${
                   active
-                    ? "bg-linear-to-b from-amber-300 to-amber-500 text-[#3b0912] font-extrabold shadow-sm"
+                    ? "bg-linear-to-b from-amber-300 to-amber-500 text-[#3b0912] font-bold shadow-sm"
                     : "text-amber-100/80 hover:text-amber-200 font-medium"
                 }`}
               >
@@ -410,7 +452,6 @@ export default function AdminLayout({
             );
           })}
 
-          {/* Tombol ke-5: Lainnya (Memunculkan Lihat Website & Keluar di bawah) */}
           <button
             type="button"
             onClick={() => setIsMoreOpen((prev) => !prev)}
