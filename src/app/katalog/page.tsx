@@ -358,7 +358,7 @@ function KatalogContent() {
       {/* ================= 1. HEADER KATALOG ================= */}
       <section className="bg-white">
         <div
-          className={`max-w-[1120px] mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-4 sm:pb-6 transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+          className={`max-w-280 mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-4 sm:pb-6 transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
             heroMounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
         >
@@ -389,9 +389,9 @@ function KatalogContent() {
 
       {/* ================= 2. TOOLBAR PENCARIAN, KATEGORI & GRID PRODUK ================= */}
       <section className="bg-white">
-        <RevealOnScroll className="max-w-[1120px] mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pb-14 space-y-6">
+        <RevealOnScroll className="max-w-280 mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pb-14 space-y-6">
           {/* Toolbar Pencarian (Kiri) + Tab Kategori Makanan & Minuman (Kanan) */}
-          <div className="bg-white border border-[#4A0810]/20 rounded-[16px] p-3.5 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
+          <div className="bg-white border border-[#4A0810]/20 rounded-2xl p-3.5 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
             {/* Input Pencarian */}
             <div className="w-full md:w-80 lg:w-96 shrink-0">
               <div className="relative w-full">
@@ -418,7 +418,7 @@ function KatalogContent() {
                       ? 'Type food or beverage name...'
                       : 'Ketik nama makanan atau minuman...'
                   }
-                  className="w-full min-h-[42px] bg-white border border-[#4A0810]/25 rounded-[10px] pl-10 pr-4 py-2 text-xs sm:text-sm text-[#4A0810] placeholder:text-[#4A0810]/45 focus:outline-none focus:border-[#4A0810] transition-colors"
+                  className="w-full min-h-10.5 bg-white border border-[#4A0810]/25 rounded-[10px] pl-10 pr-4 py-2 text-xs sm:text-sm text-[#4A0810] placeholder:text-[#4A0810]/45 focus:outline-none focus:border-[#4A0810] transition-colors"
                 />
               </div>
             </div>
@@ -432,7 +432,7 @@ function KatalogContent() {
                   <Link
                     key={cat.id}
                     href={`/katalog?category=${encodeURIComponent(cat.id)}${search ? `&search=${encodeURIComponent(search)}` : ''}`}
-                    className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.98] ${
+                    className={`inline-flex items-center justify-center gap-2 min-h-10.5 px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.98] ${
                       isCatActive
                         ? 'bg-[#4A0810] text-white shadow-2xs'
                         : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
@@ -455,7 +455,7 @@ function KatalogContent() {
               {isFiltered && (
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold text-[#4A0810] border border-[#4A0810]/25 bg-white hover:bg-stone-50 whitespace-nowrap transition-colors"
+                  className="inline-flex items-center justify-center min-h-10.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold text-[#4A0810] border border-[#4A0810]/25 bg-white hover:bg-stone-50 whitespace-nowrap transition-colors"
                 >
                   {t.reset} ✕
                 </Link>
@@ -465,7 +465,7 @@ function KatalogContent() {
 
           {/* Grid Produk */}
           {paginatedProducts.length === 0 ? (
-            <div className="bg-white rounded-[16px] p-10 sm:p-14 text-center border border-dashed border-[#4A0810]/30 space-y-4 shadow-2xs">
+            <div className="bg-white rounded-2xl p-10 sm:p-14 text-center border border-dashed border-[#4A0810]/30 space-y-4 shadow-2xs">
               <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-bold text-[#4A0810]">
                 {t.noResultTitle}
               </h3>
@@ -475,7 +475,7 @@ function KatalogContent() {
               <div className="pt-2">
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-6 py-2.5 rounded-[10px] text-xs sm:text-sm transition-all duration-200 shadow-xs"
+                  className="inline-flex items-center justify-center gap-2 min-h-10.5 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-6 py-2.5 rounded-[10px] text-xs sm:text-sm transition-all duration-200 shadow-xs"
                 >
                   <span>{t.resetBtn}</span>
                 </Link>
@@ -500,7 +500,7 @@ function KatalogContent() {
               {currentPage > 1 && (
                 <Link
                   href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage - 1}`}
-                  className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
+                  className="inline-flex items-center justify-center min-h-10.5 px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
                 >
                   ← {lang === 'en' ? 'Prev' : 'Sebelumnya'}
                 </Link>
@@ -513,7 +513,7 @@ function KatalogContent() {
                     <Link
                       key={pageNum}
                       href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${pageNum}`}
-                      className={`min-w-[42px] min-h-[42px] px-3 flex items-center justify-center rounded-[10px] text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                      className={`min-w-10.5 min-h-10.5 px-3 flex items-center justify-center rounded-[10px] text-xs sm:text-sm font-semibold transition-all duration-200 ${
                         isPageActive
                           ? 'bg-[#4A0810] text-white border border-[#4A0810] shadow-2xs'
                           : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:bg-stone-50'
@@ -528,7 +528,7 @@ function KatalogContent() {
               {currentPage < totalPages && (
                 <Link
                   href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage + 1}`}
-                  className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
+                  className="inline-flex items-center justify-center min-h-10.5 px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
                 >
                   {lang === 'en' ? 'Next' : 'Berikutnya'} →
                 </Link>
@@ -541,9 +541,9 @@ function KatalogContent() {
       {/* ================= 3. BANNER CTA WHATSAPP ================= */}
       <RevealOnScroll
         delayMs={100}
-        className="max-w-[1120px] mx-auto px-4 sm:px-6 pt-4 pb-16 bg-white"
+        className="max-w-280 mx-auto px-4 sm:px-6 pt-4 pb-16 bg-white"
       >
-        <div className="bg-white border border-[#4A0810]/25 rounded-[16px] p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xs transition-shadow duration-300 hover:shadow-sm">
+        <div className="bg-white border border-[#4A0810]/25 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xs transition-shadow duration-300 hover:shadow-sm">
           <div className="space-y-1.5 text-center lg:text-left max-w-xl">
             <span className="text-xs font-semibold text-[#4A0810]">
               Surya Snack Banyuwangi
@@ -563,7 +563,7 @@ function KatalogContent() {
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto shrink-0">
             <Link
               href="/"
-              className="group inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-[10px] bg-[#4A0810] hover:bg-[#32040A] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+              className="group inline-flex items-center justify-center gap-2 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#4A0810] hover:bg-[#32040A] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
             >
               <span>{lang === 'en' ? 'Back to Home' : 'Kembali ke Beranda'}</span>
               <FontAwesomeIcon
@@ -576,7 +576,7 @@ function KatalogContent() {
               href={getWaLink()}
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+              className="group inline-flex items-center justify-center gap-2 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
             >
               <FontAwesomeIcon
                 icon={faWhatsapp}

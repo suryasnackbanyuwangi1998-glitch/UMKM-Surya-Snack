@@ -285,7 +285,7 @@ export default function TentangKamiPage() {
 
   return (
     <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased pt-20 sm:pt-24 pb-24 overflow-x-hidden">
-      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-14 sm:space-y-20">
+      <div className="max-w-280 mx-auto px-4 sm:px-6 space-y-14 sm:space-y-20">
         {/* HERO */}
         <section className="space-y-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
@@ -327,12 +327,11 @@ export default function TentangKamiPage() {
             </div>
           </div>
 
-          {/* STATISTIK */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
             {t.stats.map((stat, idx) => (
               <div
                 key={idx}
-                className={`flex flex-col justify-between space-y-2 rounded-[16px] p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 ${
+                className={`flex flex-col justify-between space-y-2 rounded-2xl p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 ${
                   stat.tone === 'dark'
                     ? 'bg-[#4A0810] text-white shadow-xs'
                     : stat.tone === 'amber'
@@ -348,7 +347,7 @@ export default function TentangKamiPage() {
                   {stat.label}
                 </span>
                 <p
-                  className={`font-['Plus_Jakarta_Sans',sans-serif] text-3xl sm:text-4xl font-extrabold tracking-tight ${
+                  className={`font-['Plus_Jakarta_Sans',sans-serif] text-2xl sm:text-4xl font-extrabold tracking-tight ${
                     stat.tone === 'dark' ? 'text-white' : 'text-[#4A0810]'
                   }`}
                 >
@@ -368,7 +367,7 @@ export default function TentangKamiPage() {
 
         {/* SECTION 1 — TIMELINE & FOTO TOKO */}
         <section>
-          <div className="grid items-stretch overflow-hidden rounded-[16px] border border-[#4A0810]/25 bg-white shadow-xs lg:grid-cols-12">
+          <div className="grid items-stretch overflow-hidden rounded-2xl border border-[#4A0810]/25 bg-white shadow-xs lg:grid-cols-12">
             <div className="relative min-h-72 sm:min-h-96 lg:col-span-5 lg:min-h-0">
               <Image
                 src={aboutImage}
@@ -377,7 +376,7 @@ export default function TentangKamiPage() {
                 sizes="(max-width: 1024px) 100vw, 40vw"
                 className="object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
               <span className="absolute left-5 top-5 rounded-full bg-[#4A0810] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
                 {t.photoBadge}
               </span>
@@ -425,7 +424,7 @@ export default function TentangKamiPage() {
 
         {/* SECTION 2 — VISI & PILAR MISI */}
         <section className="space-y-6">
-          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 text-white shadow-xs md:p-12">
+          <div className="relative overflow-hidden rounded-2xl bg-[#4A0810] p-8 text-white shadow-xs md:p-12">
             <div className="relative z-10 mx-auto max-w-3xl space-y-3.5 text-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
                 <FontAwesomeIcon icon={faBullseye} className="h-3.5 w-3.5" />
@@ -445,10 +444,10 @@ export default function TentangKamiPage() {
             {pilarMisi.map((item: any) => (
               <div
                 key={item.num}
-                className="group relative flex flex-col justify-between space-y-4 overflow-hidden rounded-[16px] border border-[#4A0810]/20 bg-white p-6 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#4A0810]/45 hover:shadow-md"
+                className="group relative flex flex-col justify-between space-y-4 overflow-hidden rounded-2xl border border-[#4A0810]/20 bg-white p-6 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#4A0810]/45 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
                     <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                   </div>
                   <span className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold text-[#4A0810]/25 transition-colors duration-300 group-hover:text-[#4A0810]/60">
@@ -471,7 +470,7 @@ export default function TentangKamiPage() {
 
         {/* SECTION 3 — NILAI YANG KAMI JAGA */}
         <section>
-          <div className="grid gap-8 lg:grid-cols-12 lg:gap-10 bg-white rounded-[16px] border border-[#4A0810]/20 p-6 sm:p-10 shadow-2xs">
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-10 bg-white rounded-2xl border border-[#4A0810]/20 p-6 sm:p-10 shadow-2xs">
             <div className="lg:col-span-4">
               <div className="space-y-3 lg:sticky lg:top-28">
                 <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
@@ -492,9 +491,9 @@ export default function TentangKamiPage() {
               {nilaiItems.map((item: any, idx: number) => (
                 <div
                   key={item.title}
-                  className="group flex items-start gap-4 sm:gap-5 p-5 rounded-[12px] border border-[#4A0810]/15 bg-white transition-all duration-300 hover:border-[#4A0810]/40 hover:shadow-2xs"
+                  className="group flex items-start gap-4 sm:gap-5 p-5 rounded-xl border border-[#4A0810]/15 bg-white transition-all duration-300 hover:border-[#4A0810]/40 hover:shadow-2xs"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">
                     <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
@@ -516,7 +515,7 @@ export default function TentangKamiPage() {
 
         {/* SECTION 4 — CTA */}
         <section>
-          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
+          <div className="relative overflow-hidden rounded-2xl bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
             <div className="relative z-10 mx-auto max-w-2xl space-y-5">
               <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
                 <FontAwesomeIcon icon={faQuoteLeft} className="h-3 w-3" />
@@ -534,7 +533,7 @@ export default function TentangKamiPage() {
               <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
                 >
                   {t.explore}
                   <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
@@ -543,7 +542,7 @@ export default function TentangKamiPage() {
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
                 >
                   <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4" />
                   <span>{t.chat}</span>

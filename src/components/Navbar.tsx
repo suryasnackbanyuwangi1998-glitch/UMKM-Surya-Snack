@@ -185,9 +185,8 @@ export default function Navbar(): React.ReactElement {
     <header className="fixed top-3 sm:top-4 left-0 right-0 z-50 px-4 sm:px-6 pointer-events-none font-['Inter',sans-serif]">
       <div
         ref={navContainerRef}
-        className="max-w-[1120px] mx-auto relative pointer-events-auto"
+        className="max-w-280 mx-auto relative pointer-events-auto"
       >
-        {/* ================= KAPSUL NAVBAR MENGAMBANG ================= */}
         <div
           className={`flex items-center justify-between gap-2 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 transition-all duration-300 border ${
             isScrolled || isMobileMenuOpen
@@ -195,7 +194,6 @@ export default function Navbar(): React.ReactElement {
               : 'bg-white/92 backdrop-blur-md border-[#4A0810]/20 shadow-[0_10px_28px_-8px_rgba(74,8,16,0.12)]'
           }`}
         >
-          {/* Logo & Nama Brand */}
           <Link
             href="/"
             onClick={() => setIsMobileMenuOpen(false)}
@@ -219,7 +217,6 @@ export default function Navbar(): React.ReactElement {
             </div>
           </Link>
 
-          {/* Navigasi Desktop */}
           <div className="hidden md:flex items-center gap-4">
             <nav className="flex items-center gap-1.5">
               {menuItems.map((item) => {
@@ -228,7 +225,7 @@ export default function Navbar(): React.ReactElement {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                    className={`inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 ${
                       active
                         ? 'bg-[#4A0810] text-white shadow-2xs'
                         : 'text-[#4A0810] hover:bg-stone-100 hover:text-[#32040A]'
@@ -245,7 +242,6 @@ export default function Navbar(): React.ReactElement {
             </div>
           </div>
 
-          {/* Kontrol Mobile: Bahasa + Tombol Toggle Dropdown */}
           <div className="md:hidden flex items-center gap-1.5 shrink-0">
             <div className="scale-90 origin-right">
               <LanguageToggle />
@@ -282,7 +278,6 @@ export default function Navbar(): React.ReactElement {
           </div>
         </div>
 
-        {/* ================= FLOATING DROPDOWN CARD (KHUSUS HP) ================= */}
         <div
           className={`md:hidden mt-2 origin-top transition-all duration-200 ease-out ${
             isMobileMenuOpen
@@ -290,8 +285,7 @@ export default function Navbar(): React.ReactElement {
               : 'opacity-0 scale-95 -translate-y-2 pointer-events-none'
           }`}
         >
-          <div className="bg-white/98 backdrop-blur-md rounded-[16px] border border-[#4A0810]/25 shadow-[0_18px_40px_-10px_rgba(74,8,16,0.22)] p-3 space-y-2.5">
-            {/* Daftar Menu Ringkas */}
+          <div className="bg-white/98 backdrop-blur-md rounded-2xl border border-[#4A0810]/25 shadow-[0_18px_40px_-10px_rgba(74,8,16,0.22)] p-3 space-y-2.5">
             <nav className="grid grid-cols-1 gap-1.5">
               {menuItems.map((item) => {
                 const active = isActive(item.href);
@@ -300,7 +294,7 @@ export default function Navbar(): React.ReactElement {
                     key={item.href}
                     href={item.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center justify-between min-h-[44px] px-4 py-2.5 rounded-[10px] text-sm font-semibold transition-all ${
+                    className={`flex items-center justify-between min-h-11 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                       active
                         ? 'bg-[#4A0810] text-white shadow-2xs'
                         : 'text-[#4A0810] hover:bg-stone-100'
@@ -318,13 +312,12 @@ export default function Navbar(): React.ReactElement {
               })}
             </nav>
 
-            {/* Bar Kontak Cepat */}
             <div className="pt-1 grid grid-cols-2 gap-2">
               <a
                 href={getWaLink()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold min-h-[42px] py-2.5 px-3 rounded-[10px] flex items-center justify-center gap-1.5 shadow-2xs transition"
+                className="bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold min-h-10.5 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs transition"
               >
                 <FontAwesomeIcon icon={faWhatsapp} className="w-3.5 h-3.5" />
                 <span>{lang === 'en' ? 'WhatsApp' : 'WhatsApp'}</span>
@@ -333,7 +326,7 @@ export default function Navbar(): React.ReactElement {
                 href={`https://www.instagram.com/${igHandle}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-white hover:bg-[#4A0810] text-[#4A0810] hover:text-white border border-[#4A0810]/25 text-xs font-semibold min-h-[42px] py-2.5 px-3 rounded-[10px] flex items-center justify-center gap-1.5 transition"
+                className="bg-white hover:bg-[#4A0810] text-[#4A0810] hover:text-white border border-[#4A0810]/25 text-xs font-semibold min-h-10.5 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
               >
                 <FontAwesomeIcon icon={faInstagram} className="w-3.5 h-3.5" />
                 <span>Instagram</span>

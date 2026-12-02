@@ -13,7 +13,6 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
-// Kumpulan Ikon Garis (Outline) Elegan & Berkelas
 function IconGrid({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg
@@ -199,13 +198,13 @@ export default function AdminLayout({
     },
     {
       href: "/admin/produk",
-      label: "Kelola Produk",
-      mobileLabel: "Produk",
+      label: "Kelola Katalog",
+      mobileLabel: "Katalog",
       icon: IconCube,
     },
     {
       href: "/admin/kontak",
-      label: "Kontak",
+      label: "Kontak & WA",
       mobileLabel: "Kontak",
       icon: IconContact,
     },
@@ -219,44 +218,42 @@ export default function AdminLayout({
 
   return (
     <div
-      className={`${jakarta.variable} ${jakarta.className} admin-modern min-h-dvh bg-[#F8F9FA] text-slate-800 flex flex-col md:flex-row antialiased`}
+      className={`${jakarta.variable} ${jakarta.className} min-h-dvh bg-[#FAF7F2] text-[#231914] flex flex-col md:flex-row antialiased`}
     >
-      {/* ===== 1. SIDEBAR KIRI (KHUSUS DESKTOP / TABLET >= 768px) ===== */}
+      {/* ===== 1. SIDEBAR KIRI (DESKTOP / TABLET >= 768px) ===== */}
       <aside
-        className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 bg-linear-to-b from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-r border-amber-400/15 text-amber-50 transition-all duration-300 shadow-2xl ${
+        className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 bg-linear-to-b from-[#4A0810] via-[#3c060d] to-[#32040A] border-r border-[#E6D7BE]/25 text-[#FAF7F2] transition-all duration-300 ease-out shadow-[0_12px_32px_-18px_rgba(35,25,20,0.25)] ${
           isCollapsed ? "w-22" : "w-64"
         }`}
       >
         {/* Header Brand & Tombol Toggle */}
         <div
-          className={`px-5 pt-6 pb-5 border-b border-amber-400/15 shrink-0 ${
+          className={`px-5 pt-6 pb-5 border-b border-[#E6D7BE]/20 shrink-0 ${
             isCollapsed
               ? "flex items-center justify-center"
               : "flex items-center justify-between gap-2"
           }`}
         >
           {isCollapsed ? (
-            /* Saat sidebar kecil: tampil foto logo, dan saat di-hover muncul ikon buka sidebar */
             <button
               type="button"
               onClick={() => setIsCollapsed(false)}
               title="Perluas Sidebar"
-              className="group relative w-11 h-11 rounded-xl overflow-hidden border border-amber-400/40 hover:border-amber-300 shadow-md transition-all duration-200 cursor-pointer shrink-0 flex items-center justify-center bg-[#3b0912]"
+              className="group relative w-11 h-11 min-h-11 rounded-xl overflow-hidden border border-[#E6D7BE]/50 hover:border-amber-200 transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center bg-[#32040A]"
             >
               <Image
                 src="/logo.jpeg"
                 alt="Perluas Sidebar Surya Snack"
                 width={44}
                 height={44}
-                className="w-full h-full object-cover transition-all duration-200 group-hover:opacity-0 group-hover:scale-90"
+                className="w-full h-full object-cover transition-all duration-300 group-hover:opacity-0 group-hover:scale-90"
                 priority
               />
-              <span className="absolute inset-0 flex items-center justify-center text-amber-300 bg-white/10 opacity-0 scale-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-100">
+              <span className="absolute inset-0 flex items-center justify-center text-amber-200 bg-[#F3ECE0]/15 opacity-0 scale-90 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100">
                 <IconSidebarToggle direction="right" className="w-5 h-5" />
               </span>
             </button>
           ) : (
-            /* Saat sidebar lebar: logo + nama toko di kiri, ikon perkecil di kanan */
             <>
               <div className="flex items-center gap-3 overflow-hidden">
                 <Image
@@ -264,15 +261,18 @@ export default function AdminLayout({
                   alt="Surya Snack Logo"
                   width={40}
                   height={40}
-                  className="w-10 h-10 object-cover rounded-xl border border-amber-400/40 shadow-sm shrink-0"
+                  className="w-10 h-10 object-cover rounded-xl border border-[#E6D7BE]/50 shrink-0"
                   priority
                 />
                 <div className="min-w-0">
-                  <h2 className="text-[17px] font-extrabold tracking-tight text-amber-100 leading-tight truncate">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/90 truncate">
+                    Est. 1998
+                  </span>
+                  <h2 className="text-[17px] font-extrabold tracking-tight text-white leading-tight truncate">
                     Surya Snack
                   </h2>
-                  <p className="text-[11px] font-medium text-amber-300/85 truncate mt-0.5">
-                    Admin Control Panel
+                  <p className="text-[11px] font-medium text-[#FAF7F2]/75 truncate">
+                    Etalase &amp; Katalog Admin
                   </p>
                 </div>
               </div>
@@ -281,7 +281,7 @@ export default function AdminLayout({
                 type="button"
                 onClick={() => setIsCollapsed(true)}
                 title="Kecilkan Sidebar"
-                className="flex w-10 h-10 rounded-xl bg-white/10 hover:bg-amber-400/20 text-amber-300 border border-amber-400/20 items-center justify-center transition cursor-pointer shrink-0"
+                className="flex w-11 h-11 min-h-11 rounded-xl bg-white/10 hover:bg-[#F3ECE0]/20 text-amber-200 border border-[#E6D7BE]/25 items-center justify-center transition-all duration-300 cursor-pointer shrink-0"
               >
                 <IconSidebarToggle direction="left" className="w-4.5 h-4.5" />
               </button>
@@ -303,21 +303,21 @@ export default function AdminLayout({
                 key={item.href}
                 href={item.href}
                 title={isCollapsed ? item.label : ""}
-                className={`flex items-center gap-3.5 transition-all duration-200 group ${
+                className={`flex items-center gap-3.5 min-h-11 transition-all duration-300 ease-out group ${
                   isCollapsed
-                    ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
-                    : "px-4 py-3.5 rounded-2xl"
+                    ? "w-12 h-12 mx-auto justify-center rounded-xl px-0"
+                    : "px-4 py-3 rounded-xl"
                 } ${
                   active
-                    ? "bg-linear-to-r from-amber-300 via-amber-400 to-amber-500 text-[#3b0912] font-bold shadow-lg shadow-amber-500/20"
-                    : "text-amber-100/80 font-medium hover:bg-white/10 hover:text-amber-200"
+                    ? "bg-[#F3ECE0] text-[#4A0810] font-bold border border-[#E6D7BE] shadow-xs"
+                    : "text-[#FAF7F2]/85 font-medium hover:bg-white/10 hover:text-amber-200"
                 }`}
               >
                 <IconComponent
                   className={`w-5 h-5 shrink-0 transition-colors ${
                     active
-                      ? "text-[#3b0912]"
-                      : "text-amber-300/80 group-hover:text-amber-300"
+                      ? "text-[#B45309]"
+                      : "text-amber-200/80 group-hover:text-amber-200"
                   }`}
                 />
                 <span
@@ -333,35 +333,35 @@ export default function AdminLayout({
         </nav>
 
         {/* Footer Sidebar Desktop */}
-        <div className="px-3.5 py-4 border-t border-amber-400/15 bg-black/20 space-y-1.5 shrink-0">
+        <div className="px-3.5 py-4 border-t border-[#E6D7BE]/20 bg-[#32040A]/60 space-y-1.5 shrink-0">
           <Link
             href="/"
             target="_blank"
-            title={isCollapsed ? "Lihat Website" : ""}
-            className={`flex items-center gap-3.5 text-amber-100/85 hover:bg-white/10 hover:text-amber-200 font-medium transition-all duration-200 ${
+            title={isCollapsed ? "Lihat Etalase" : ""}
+            className={`flex items-center gap-3.5 min-h-11 text-[#FAF7F2]/90 hover:bg-white/10 hover:text-amber-200 font-medium transition-all duration-300 ${
               isCollapsed
-                ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
-                : "px-4 py-3 rounded-2xl"
+                ? "w-12 h-12 mx-auto justify-center rounded-xl px-0"
+                : "px-4 py-2.5 rounded-xl"
             }`}
           >
-            <IconExternalWeb className="w-5 h-5 text-amber-300 shrink-0" />
+            <IconExternalWeb className="w-5 h-5 text-amber-200 shrink-0" />
             <span
               className={`text-[14px] truncate ${
                 isCollapsed ? "hidden" : "block"
               }`}
             >
-              Lihat Website
+              Lihat Etalase
             </span>
           </Link>
 
           <button
             type="button"
             onClick={handleLogout}
-            title={isCollapsed ? "Keluar (Logout)" : ""}
-            className={`w-full flex items-center gap-3.5 text-rose-200 hover:bg-rose-500/20 hover:text-amber-100 font-semibold transition-all duration-200 cursor-pointer ${
+            title={isCollapsed ? "Keluar" : ""}
+            className={`w-full flex items-center gap-3.5 min-h-11 text-rose-200 hover:bg-rose-950/60 hover:text-white font-semibold transition-all duration-300 cursor-pointer ${
               isCollapsed
-                ? "w-12 h-12 mx-auto justify-center rounded-2xl px-0"
-                : "px-4 py-3 rounded-2xl"
+                ? "w-12 h-12 mx-auto justify-center rounded-xl px-0"
+                : "px-4 py-2.5 rounded-xl"
             }`}
           >
             <IconLogout className="w-5 h-5 text-rose-300 shrink-0" />
@@ -378,39 +378,39 @@ export default function AdminLayout({
 
       {/* ===== 2. AREA KONTEN UTAMA ===== */}
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 bg-[#FAF8F5] pb-24 md:pb-0 overflow-x-hidden">
+        <main className="flex-1 bg-[#FAF7F2] pb-24 md:pb-0 overflow-x-hidden">
           {children}
         </main>
       </div>
 
-      {/* ===== 3. POP-UP MENU TAMBAHAN & BOTTOM NAVIGATION BAR (HANDPHONE < 768px) ===== */}
+      {/* ===== 3. POP-UP MENU TAMBAHAN & BOTTOM NAVIGATION BAR (MOBILE < 768px) ===== */}
       {isMoreOpen && (
         <div
           onClick={() => setIsMoreOpen(false)}
-          className="md:hidden fixed inset-0 z-35 bg-black/30 backdrop-blur-2xs"
+          className="md:hidden fixed inset-0 z-35 bg-[#231914]/35 backdrop-blur-2xs"
         />
       )}
 
       {isMoreOpen && (
-        <div className="md:hidden fixed bottom-20 right-3 z-50 w-48 rounded-2xl bg-[#3b0912] border border-amber-400/30 p-2 shadow-2xl space-y-1">
+        <div className="md:hidden fixed bottom-22 right-3 z-50 w-52 rounded-[20px] bg-[#FFFFFF] border border-[#E6D7BE] p-2.5 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.25)] space-y-1">
           <Link
             href="/"
             target="_blank"
             onClick={() => setIsMoreOpen(false)}
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-100 hover:bg-white/10 active:scale-95 transition"
+            className="flex items-center gap-3 min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#4A0810] hover:bg-[#F3ECE0] active:scale-[0.98] transition-all duration-300"
           >
-            <IconExternalWeb className="w-4 h-4 text-amber-300 shrink-0" />
-            <span>Lihat Website</span>
+            <IconExternalWeb className="w-4 h-4 text-[#B45309] shrink-0" />
+            <span>Lihat Etalase</span>
           </Link>
 
-          <div className="h-px bg-amber-400/15 mx-2" />
+          <div className="h-px bg-[#E6D7BE] mx-2" />
 
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-200 hover:bg-rose-500/20 active:scale-95 transition cursor-pointer"
+            className="w-full flex items-center gap-3 min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-bold text-[#4A0810] hover:bg-rose-50 active:scale-[0.98] transition-all duration-300 cursor-pointer"
           >
-            <IconLogout className="w-4 h-4 text-rose-300 shrink-0" />
+            <IconLogout className="w-4 h-4 text-[#B45309] shrink-0" />
             <span>Keluar (Logout)</span>
           </button>
         </div>
@@ -419,7 +419,7 @@ export default function AdminLayout({
       {/* Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Admin Mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-linear-to-r from-[#3b0912] via-[#5c0f1c] to-[#26050b] border-t border-amber-400/20 shadow-[0_-6px_24px_rgba(0,0,0,0.25)] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#4A0810] border-t border-[#E6D7BE]/30 shadow-[0_-8px_24px_-12px_rgba(35,25,20,0.3)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 gap-1 px-2 py-1.5">
           {menuItems.map((item) => {
@@ -434,15 +434,15 @@ export default function AdminLayout({
                 key={item.href}
                 href={item.href}
                 onClick={() => setIsMoreOpen(false)}
-                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 ${
+                className={`flex flex-col items-center justify-center min-h-11 py-1.5 px-1 rounded-xl transition-all duration-300 active:scale-[0.98] ${
                   active
-                    ? "bg-linear-to-b from-amber-300 to-amber-500 text-[#3b0912] font-bold shadow-sm"
-                    : "text-amber-100/80 hover:text-amber-200 font-medium"
+                    ? "bg-[#F3ECE0] text-[#4A0810] font-bold shadow-2xs"
+                    : "text-[#FAF7F2]/85 hover:text-amber-200 font-medium"
                 }`}
               >
                 <IconComponent
                   className={`w-4.5 h-4.5 mb-0.5 shrink-0 ${
-                    active ? "text-[#3b0912]" : "text-amber-300/85"
+                    active ? "text-[#B45309]" : "text-amber-200/85"
                   }`}
                 />
                 <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
@@ -455,13 +455,17 @@ export default function AdminLayout({
           <button
             type="button"
             onClick={() => setIsMoreOpen((prev) => !prev)}
-            className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer ${
+            className={`flex flex-col items-center justify-center min-h-11 py-1.5 px-1 rounded-xl transition-all duration-300 active:scale-[0.98] cursor-pointer ${
               isMoreOpen
-                ? "bg-white/15 text-amber-200 font-bold"
-                : "text-amber-100/80 hover:text-amber-200 font-medium"
+                ? "bg-[#F3ECE0] text-[#4A0810] font-bold"
+                : "text-[#FAF7F2]/85 hover:text-amber-200 font-medium"
             }`}
           >
-            <IconDots className="w-4.5 h-4.5 mb-0.5 text-amber-300/85 shrink-0" />
+            <IconDots
+              className={`w-4.5 h-4.5 mb-0.5 shrink-0 ${
+                isMoreOpen ? "text-[#B45309]" : "text-amber-200/85"
+              }`}
+            />
             <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
               Lainnya
             </span>

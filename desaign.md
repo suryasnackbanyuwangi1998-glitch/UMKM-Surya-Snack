@@ -71,3 +71,16 @@ Kesan mewah dan mahal sangat terasa dari kontras karakter huruf serta jarak anta
 ## 6. Animasi & Transisi
 - Gunakan animasi halus (`duration-500`–`duration-700`, `ease-out`) saat muncul pertama kali dan saat masuk layar (*scroll reveal*).
 - Berikan transisi lembut pada *hover* tombol, *card*, dan gambar, serta hormati `prefers-reduced-motion`.
+
+---
+
+## 7. Sistem Desain & Prompt Halaman Admin (`.jsx`)
+Halaman admin **Surya Snack** wajib tampil elegan dan selaras dengan arah gaya *Artisan Heritage Culinary House* (bukan sekadar tabel polos), menggunakan ekstensi **`.jsx`**, serta tetap mematuhi larangan *cart*, *checkout*, metode pembayaran, ongkir, dan pelacakan pesanan.
+
+### Panduan Visual & Struktur Halaman Admin
+- **Latar & Permukaan:** Kanvas `#FAF7F2`, *sidebar*/panel pendukung `#F3ECE0`, kartu/form/daftar `#FFFFFF` dengan garis `1px solid #E6D7BE` dan sudut `rounded-[20px]`.
+- **Tipografi & Kontrol:** Judul bergaya editorial (`#4A0810`), *eyebrow*/sorotan harga `#B45309`, teks utama `#231914`, teks pendukung `#6E5E53`, *input* & tombol `rounded-xl` (`min-h-[44px]`), tombol utama `#4A0810` (*hover* `#32040A`), dan tombol WhatsApp `#15803D`.
+- **Pratinjau & Keamanan:** Sertakan *live preview* rasio `4:3` saat mengedit gambar/produk, *skeleton* (`animate-pulse`), notifikasi status simpan/hapus, serta proteksi akses admin.
+
+### Prompt Siap Pakai untuk Membuat Halaman Admin
+> Buatkan halaman admin (`.jsx`) untuk website branding **Surya Snack** (Oleh-Oleh & Kuliner Khas Banyuwangi) yang tampilannya selaras, elegan, dan berkelas seperti website branding-nya (*Artisan Heritage Culinary House*), terhubung dengan Supabase. Ikuti palet warna `#FAF7F2` (canvas), `#FFFFFF` (surface), `#F3ECE0` (tint), `#4A0810` (primary), `#B45309` (accent), `#E6D7BE` (border), `#231914` (ink), `#6E5E53` (muted), dan `#15803D` (WhatsApp), dengan sudut `rounded-[20px]` untuk kartu/panel, `rounded-xl` (`min-h-[44px]`) untuk input/tombol, dan `rounded-full` untuk badge. Sertakan kartu ringkasan, pengaturan konten beranda & kontak (`store_settings`) dengan *live preview* `4:3`, serta CRUD katalog produk (hanya kategori `makanan` dan `minuman`, detail kemasan seperti **Mika** pada Bagiak 500g, ejaan **kripik**, harga referensi, dan status produk unggulan). **Dilarang** membuat fitur *cart*, *checkout*, metode pembayaran, ongkir, maupun pelacakan pesanan.

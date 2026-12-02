@@ -22,6 +22,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import type { Product } from "@/types";
 
+type CategoryFilter = "Semua" | "Makanan" | "Minuman";
+
 function isProductBestSeller(item: any): boolean {
   return (
     Boolean(item?.is_best_seller) ||
@@ -40,6 +42,27 @@ function getBestSellerReason(item: any): string {
   );
 }
 
+function getPackagingLabel(item: any): string {
+  const pkg = item?.packaging || item?.kemasan || "";
+  const wt = item?.weight || item?.berat || "";
+  if (pkg && wt) return `${pkg} • ${wt}`;
+  return pkg || wt || "";
+}
+
+function getNormalizedCategory(item: any): string {
+  return String(item?.category ?? item?.kategori ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function matchesCategoryFilter(item: any, filter: CategoryFilter): boolean {
+  if (filter === "Semua") return true;
+  const cat = getNormalizedCategory(item);
+  if (filter === "Makanan") return cat === "makanan";
+  if (filter === "Minuman") return cat === "minuman";
+  return false;
+}
+
 export default function AdminProdukPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
@@ -47,6 +70,7 @@ export default function AdminProdukPage() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("Semua");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -58,7 +82,7 @@ export default function AdminProdukPage() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Gagal memuat produk:", error.message);
+      console.error("Gagal memuat katalog produk:", error.message);
     } else {
       setProducts(data || []);
     }
@@ -71,7 +95,7 @@ export default function AdminProdukPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery]);
+  }, [searchQuery, categoryFilter]);
 
   const handleOpenAddModal = () => {
     router.push("/admin/produk/tambah");
@@ -79,7 +103,7 @@ export default function AdminProdukPage() {
 
   const handleOpenEditModal = (item: any) => {
     if (!item || !item.id) {
-      alert("ID produk tidak valid atau tidak ditemukan!");
+      alert("ID produk tidak valid atau tidak ditemukan.");
       return;
     }
     router.push(`/admin/produk/edit/${item.id}`);
@@ -90,124 +114,315 @@ export default function AdminProdukPage() {
       alert("ID produk tidak valid.");
       return;
     }
-    if (!confirm("Apakah Anda yakin ingin menghapus produk ini?")) return;
+    if (!confirm("Apakah Anda yakin ingin menghapus produk ini dari katalog Surya Snack?")) {
+      return;
+    }
 
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (error) {
-      alert("Gagal menghapus produk: " + error.message);
+      alert("Maaf, produk belum berhasil dihapus: " + error.message);
     } else {
-      setSuccessMsg(`Produk (${id}) berhasil dihapus.`);
+      setSuccessMsg(`Produk (${id}) telah dihapus dari katalog etalase.`);
+      setTimeout(() => setSuccessMsg(""), 3500);
       fetchProducts();
     }
   };
 
-  const filteredProducts = products.filter((item: any) => {
-    const q = searchQuery.toLowerCase();
-    const reason = getBestSellerReason(item).toLowerCase();
-    return (
-      (item.name || "").toLowerCase().includes(q) ||
-      (item.id && item.id.toLowerCase().includes(q)) ||
-      (item.category && item.category.toLowerCase().includes(q)) ||
-      reason.includes(q)
+  const categoryFilteredProducts = products.filter((item: any) =>
+    matchesCategoryFilter(item, categoryFilter)
+  );
+
+  const filteredProducts = (() => {
+    const rawTrimmed = searchQuery.trim();
+    if (!rawTrimmed) {
+      return categoryFilteredProducts;
+    }
+
+    const idPrefixMatch = rawTrimmed.match(/^id\s*[:#-]?\s*(.*)$/i);
+    const targetQuery = (idPrefixMatch ? idPrefixMatch[1] : rawTrimmed)
+      .trim()
+      .toLowerCase();
+
+    if (!targetQuery) {
+      return categoryFilteredProducts;
+    }
+
+    const getItemId = (item: any) =>
+      item?.id !== undefined && item?.id !== null
+        ? String(item.id).trim().toLowerCase()
+        : "";
+
+    // 1. Cek kecocokan ID persis terlebih dahulu
+    const exactIdMatches = categoryFilteredProducts.filter(
+      (item: any) => getItemId(item) === targetQuery
     );
-  });
+    if (exactIdMatches.length > 0) {
+      return exactIdMatches;
+    }
+
+    // 2. Cek kecocokan ID yang mengandung targetQuery
+    const partialIdMatches = categoryFilteredProducts.filter((item: any) =>
+      getItemId(item).includes(targetQuery)
+    );
+    if (partialIdMatches.length > 0) {
+      return partialIdMatches;
+    }
+
+    // Jika memakai awalan "id:" tetapi tidak ada ID yang cocok, kembalikan kosong
+    if (idPrefixMatch) {
+      return [];
+    }
+
+    // 3. Jika tidak ada ID yang cocok, cari pada nama, kategori, kemasan, atau best seller reason
+    return categoryFilteredProducts.filter((item: any) => {
+      const reason = getBestSellerReason(item).toLowerCase();
+      const packaging = getPackagingLabel(item).toLowerCase();
+      const catLabel = getNormalizedCategory(item);
+      const nameLabel = String(item?.name ?? "").toLowerCase();
+
+      return (
+        nameLabel.includes(targetQuery) ||
+        catLabel.includes(targetQuery) ||
+        packaging.includes(targetQuery) ||
+        reason.includes(targetQuery)
+      );
+    });
+  })();
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const currentProducts = filteredProducts.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8 bg-[#FAF8F5] min-h-screen text-[#231B16] font-sans antialiased">
-      {/* Top Header Card */}
-      <div className="bg-white border border-stone-200/90 p-5 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-290 mx-auto space-y-6 bg-[#FAF7F2] min-h-full text-[#231914] font-['Plus_Jakarta_Sans',sans-serif] transition-all duration-500 ease-out">
+      {/* ================= KOP KATALOG EDITORIAL ================= */}
+      <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-5 sm:p-7 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <Link
             href="/admin/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3b0912] hover:text-[#8C5613] transition mb-1"
+            className="inline-flex items-center gap-1.5 min-h-11 text-xs font-semibold text-[#4A0810] hover:text-[#B45309] transition-colors"
           >
             <FontAwesomeIcon icon={faArrowLeft} className="w-3.5 h-3.5 shrink-0" />
-            <span>Kembali ke Dashboard</span>
+            <span>Kembali ke Etalase Admin</span>
           </Link>
-          <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
-            Katalog &amp; Varian
+          <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+            Katalog &amp; Kemasan • Surya Snack Banyuwangi
           </span>
-          <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912]">
-            Manajemen Produk &amp; Varian
+          <h1 className="font-['Cormorant_Garamond',serif] text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[#4A0810] leading-tight">
+            Manajemen Katalog Produk
           </h1>
-          <p className="text-xs sm:text-[13px] text-[#6B5A4E]">
-            Kelola informasi lengkap produk utama UMKM Surya Snack, status Best Seller, dan varian rasanya.
+          <p className="text-xs sm:text-[13px] text-[#6E5E53] leading-relaxed max-w-2xl">
+            Atur koleksi makanan dan minuman khas Banyuwangi, detail kemasan (seperti Mika pada Bagiak 500g dan aneka kripik), harga referensi, serta sajian unggulan.
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenAddModal}
-          className="bg-[#4A0810] hover:bg-[#36050B] text-amber-100 text-xs font-bold px-5 py-3.5 rounded-xl transition shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 w-full sm:w-fit shrink-0 cursor-pointer uppercase tracking-[0.12em]"
+          className="min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-5 py-3 rounded-xl transition-all duration-300 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex items-center justify-center gap-2 w-full sm:w-fit shrink-0 cursor-pointer"
         >
-          <FontAwesomeIcon icon={faPlus} className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span>Tambah Produk Baru</span>
+          <FontAwesomeIcon icon={faPlus} className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+          <span>Tambah Produk</span>
         </button>
       </div>
 
       {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs sm:text-sm text-emerald-900 flex items-center gap-2.5 shadow-2xs">
-          <FontAwesomeIcon icon={faCheckCircle} className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span className="font-semibold">{successMsg}</span>
+        <div className="bg-[#FFFFFF] border border-[#B45309] text-[#231914] px-4 py-3 rounded-xl shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] text-xs font-semibold flex items-center gap-2.5">
+          <FontAwesomeIcon icon={faCheckCircle} className="w-4 h-4 text-[#15803D] shrink-0" />
+          <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Tabel Daftar Produk */}
-      <div className="bg-white border border-stone-200/90 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h2 className="text-sm font-bold text-[#3b0912] flex items-center gap-2 min-w-0">
-            <FontAwesomeIcon icon={faBoxesStacked} className="w-4 h-4 text-[#8C5613] shrink-0" />
-            <span className="truncate">Daftar Produk Aktif ({filteredProducts.length} total)</span>
-          </h2>
+      {/* ================= PANEL PENCARIAN, FILTER & DAFTAR PRODUK ================= */}
+      <div className="bg-[#FFFFFF] border border-[#E6D7BE] rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[#E6D7BE] space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <h2 className="text-base sm:text-lg font-bold text-[#4A0810] flex items-center gap-2 min-w-0">
+              <FontAwesomeIcon icon={faBoxesStacked} className="w-4 h-4 text-[#B45309] shrink-0" />
+              <span className="truncate">Koleksi Katalog ({filteredProducts.length} produk)</span>
+            </h2>
 
-          <div className="relative w-full sm:w-72 shrink-0">
-            <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400 pointer-events-none">
-              <FontAwesomeIcon icon={faSearch} className="w-3.5 h-3.5" />
-            </span>
-            <input
-              type="text"
-              id="searchQuery"
-              name="search_query"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama, ID, kategori, / best seller..."
-              className="w-full bg-[#FAF8F5] border border-stone-200 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
-            />
+            <div className="relative w-full md:w-80 shrink-0">
+              <span className="inset-y-0 left-0 flex items-center pl-3.5 text-[#6E5E53] pointer-events-none absolute">
+                <FontAwesomeIcon icon={faSearch} className="w-3.5 h-3.5" />
+              </span>
+              <input
+                type="text"
+                id="searchQuery"
+                name="search_query"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari ID produk, nama, kemasan, atau kripik..."
+                className="w-full min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-[#231914] focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
+              />
+            </div>
+          </div>
+
+          {/* Tab Kategori (Semua, Makanan, Minuman) */}
+          <div className="flex flex-wrap gap-2">
+            {(["Semua", "Makanan", "Minuman"] as CategoryFilter[]).map((cat) => {
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`min-h-11 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-300 cursor-pointer border ${
+                    active
+                      ? "bg-[#4A0810] text-white border-[#4A0810]"
+                      : "bg-[#F3ECE0] text-[#4A0810] border-[#E6D7BE] hover:bg-[#E6D7BE]/60"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-[#6B5A4E] space-y-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin w-6 h-6 text-[#8C5613] mx-auto" />
-            <p className="text-xs sm:text-sm">Memuat data produk dari Supabase...</p>
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="h-32 rounded-[20px] bg-[#F3ECE0] border border-[#E6D7BE]"
+              />
+            ))}
           </div>
         ) : currentProducts.length === 0 ? (
-          <div className="p-12 text-center text-[#6B5A4E] space-y-2">
-            <p className="text-sm font-bold text-[#231B16]">
-              Tidak ada produk yang cocok dengan pencarian.
+          <div className="p-10 text-center text-[#6E5E53] space-y-2">
+            <p className="text-sm font-bold text-[#4A0810]">
+              Belum ada produk yang sesuai dengan ID, filter, atau pencarian.
+            </p>
+            <p className="text-xs text-[#6E5E53]">
+              Periksa kembali ID yang diketik atau ganti tab kategori.
             </p>
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Tampilan Kartu Responsif untuk HP & Tablet Kecil (< 768px) */}
+            <div className="md:hidden divide-y divide-[#E6D7BE]">
+              {currentProducts.map((item: any) => {
+                const displayImg =
+                  item.image_url ||
+                  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                const variantCount = Array.isArray(item.variants) ? item.variants.length : 0;
+                const bestSeller = isProductBestSeller(item);
+                const bestSellerReason = getBestSellerReason(item);
+                const packagingLabel = getPackagingLabel(item);
+                const rawCat = getNormalizedCategory(item);
+                const categoryLabel =
+                  rawCat === "minuman"
+                    ? "Minuman"
+                    : rawCat === "makanan"
+                    ? "Makanan"
+                    : item.category || item.kategori || "Tanpa Kategori";
+
+                return (
+                  <div key={item.id} className="p-4 bg-[#FAF7F2]/60 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-20 aspect-4/3 rounded-xl overflow-hidden bg-[#F3ECE0] border border-[#E6D7BE] shrink-0">
+                        <img
+                          src={displayImg}
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src =
+                              "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                          }}
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-bold text-[#4A0810]">
+                            {categoryLabel}
+                          </span>
+                          {packagingLabel && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E6D7BE] text-[10px] font-medium text-[#6E5E53] truncate max-w-36">
+                              {packagingLabel}
+                            </span>
+                          )}
+                          {item.is_popular && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#B45309]/40 text-[10px] font-semibold text-[#4A0810]">
+                              <FontAwesomeIcon icon={faStar} className="w-2.5 h-2.5 text-[#B45309]" />
+                              <span>Unggulan</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="text-sm font-bold text-[#4A0810] truncate">
+                          {item.name}
+                        </h3>
+
+                        <p className="text-[11px] font-semibold text-[#6E5E53] truncate">
+                          ID: {item.id}
+                        </p>
+
+                        <p className="text-xs font-bold text-[#B45309]">
+                          {item.price !== null && item.price !== undefined
+                            ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
+                            : "Cek Varian"}
+                        </p>
+
+                        <p className="text-[11px] text-[#6E5E53]">
+                          {variantCount} Varian • Stok {item.stock ?? 0} pcs
+                        </p>
+                      </div>
+                    </div>
+
+                    {bestSeller && (
+                      <div className="bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl p-2.5 space-y-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309]">
+                          <FontAwesomeIcon icon={faAward} className="w-3 h-3" />
+                          <span>Best Seller</span>
+                        </span>
+                        {bestSellerReason && (
+                          <p className="text-xs text-[#6E5E53] line-clamp-2">
+                            {bestSellerReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(item)}
+                        className="flex-1 min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        <FontAwesomeIcon icon={faPenToSquare} className="w-3.5 h-3.5 text-[#B45309]" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        className="flex-1 min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tampilan Tabel untuk Layar Menengah & Lebar (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-stone-200/80 text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] bg-[#FAF8F5]/80">
-                    <th className="p-4">Nama Produk</th>
+                  <tr className="border-b border-[#E6D7BE] text-[11px] font-bold uppercase tracking-[0.14em] text-[#6E5E53] bg-[#F3ECE0]/70">
+                    <th className="p-4">Produk &amp; Kemasan</th>
                     <th className="p-4">Kategori</th>
-                    <th className="p-4">Harga Dasar</th>
-                    <th className="p-4">Stok Utama</th>
-                    <th className="p-4">Varian</th>
+                    <th className="p-4">Harga Referensi</th>
+                    <th className="p-4">Varian &amp; Stok</th>
                     <th className="p-4">Best Seller</th>
                     <th className="p-4 text-center">Unggulan</th>
                     <th className="p-4 text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100 text-xs sm:text-sm">
+                <tbody className="divide-y divide-[#E6D7BE]/70 text-xs sm:text-sm">
                   {currentProducts.map((item: any) => {
                     const displayImg =
                       item.image_url ||
@@ -215,86 +430,90 @@ export default function AdminProdukPage() {
                     const variantCount = Array.isArray(item.variants) ? item.variants.length : 0;
                     const bestSeller = isProductBestSeller(item);
                     const bestSellerReason = getBestSellerReason(item);
+                    const packagingLabel = getPackagingLabel(item);
+                    const rawCat = getNormalizedCategory(item);
+                    const categoryLabel =
+                      rawCat === "minuman"
+                        ? "Minuman"
+                        : rawCat === "makanan"
+                        ? "Makanan"
+                        : item.category || item.kategori || "Tanpa Kategori";
 
                     return (
-                      <tr key={item.id} className="hover:bg-[#FAF8F5]/60 transition">
+                      <tr key={item.id} className="hover:bg-[#FAF7F2] transition-colors">
                         <td className="p-4">
-                          <div className="flex items-center gap-3 min-w-50">
-                            <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-stone-200">
+                          <div className="flex items-center gap-3.5 min-w-56">
+                            <div className="w-16 aspect-4/3 rounded-xl overflow-hidden bg-[#F3ECE0] shrink-0 border border-[#E6D7BE]">
                               <img
                                 src={displayImg}
                                 alt={item.name}
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-105"
                                 onError={(e) => {
                                   (e.target as HTMLImageElement).src =
                                     "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
                                 }}
                               />
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-[#3b0912] text-sm truncate">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="font-bold text-[#4A0810] text-sm truncate">
                                 {item.name}
                               </div>
-                              <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                                <span className="text-[11px] font-semibold bg-amber-50/90 text-[#3b0912] px-2 py-0.5 rounded-md border border-amber-200/80 shrink-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {packagingLabel && (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-semibold text-[#4A0810]">
+                                    {packagingLabel}
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-semibold text-[#6E5E53] truncate">
                                   ID: {item.id}
-                                </span>
-                                <span className="text-xs text-[#6B5A4E] truncate">
-                                  {item.weight || "-"}
                                 </span>
                               </div>
                             </div>
                           </div>
                         </td>
                         <td className="p-4 whitespace-nowrap">
-                          <span
-                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                              item.category === "Minuman"
-                                ? "bg-sky-50 text-sky-800 border border-sky-200/70"
-                                : "bg-amber-50 text-[#3b0912] border border-amber-200/70"
-                            }`}
-                          >
-                            {item.category || "Makanan"}
+                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE]">
+                            {categoryLabel}
                           </span>
                         </td>
-                        <td className="p-4 font-bold text-[#3b0912] whitespace-nowrap">
+                        <td className="p-4 font-bold text-[#B45309] whitespace-nowrap">
                           {item.price !== null && item.price !== undefined
                             ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
                             : "Cek Varian"}
                         </td>
-                        <td className="p-4 font-semibold text-[#231B16] whitespace-nowrap">
-                          {item.stock ?? 0} pcs
-                        </td>
-                        <td className="p-4 whitespace-nowrap">
-                          <span className="bg-[#FAF8F5] text-[#231B16] border border-stone-200/80 px-2.5 py-1 rounded-lg text-xs font-semibold">
+                        <td className="p-4 whitespace-nowrap space-y-1">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#231914] border border-[#E6D7BE] text-xs font-semibold">
                             {variantCount} Varian
                           </span>
+                          <p className="text-[11px] text-[#6E5E53]">
+                            Stok: {item.stock ?? 0} pcs
+                          </p>
                         </td>
                         <td className="p-4 min-w-44 max-w-60">
                           {bestSeller ? (
                             <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-100/80 text-[#8C5613] border border-amber-300/80 rounded-full font-bold text-[11px] whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#F3ECE0] text-[#B45309] border border-[#E6D7BE] rounded-full font-bold text-[11px] whitespace-nowrap">
                                 <FontAwesomeIcon icon={faAward} className="w-3 h-3 shrink-0" />
                                 <span>Best Seller</span>
                               </span>
                               {bestSellerReason && (
-                                <p className="text-xs text-[#6B5A4E] line-clamp-2 leading-snug">
+                                <p className="text-xs text-[#6E5E53] line-clamp-2 leading-snug">
                                   {bestSellerReason}
                                 </p>
                               )}
                             </div>
                           ) : (
-                            <span className="text-stone-300">-</span>
+                            <span className="text-[#6E5E53]/50">-</span>
                           )}
                         </td>
                         <td className="p-4 text-center whitespace-nowrap">
                           {item.is_popular ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-full font-semibold text-xs">
-                              <FontAwesomeIcon icon={faStar} className="w-3 h-3 text-emerald-600" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-full font-semibold text-xs">
+                              <FontAwesomeIcon icon={faStar} className="w-3 h-3 text-[#B45309]" />
                               <span>Ya</span>
                             </span>
                           ) : (
-                            <span className="text-stone-300">-</span>
+                            <span className="text-[#6E5E53]/50">-</span>
                           )}
                         </td>
                         <td className="p-4 text-center whitespace-nowrap">
@@ -302,15 +521,15 @@ export default function AdminProdukPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenEditModal(item)}
-                              className="px-3 py-1.5 bg-amber-50/80 hover:bg-amber-100 text-[#8C5613] border border-amber-200 rounded-xl transition text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                              className="min-h-11 px-3.5 py-2 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                             >
-                              <FontAwesomeIcon icon={faPenToSquare} className="w-3.5 h-3.5" />
+                              <FontAwesomeIcon icon={faPenToSquare} className="w-3.5 h-3.5 text-[#B45309]" />
                               <span>Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDelete(item.id)}
-                              className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                              className="min-h-11 px-3.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                             >
                               <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
                               <span>Hapus</span>
@@ -325,11 +544,10 @@ export default function AdminProdukPage() {
             </div>
 
             {totalPages > 1 && (
-              <div className="p-4 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#FAF8F5]/60">
-                <span className="text-xs text-[#6B5A4E]">
-                  Menampilkan halaman{" "}
-                  <strong className="text-[#3b0912]">{currentPage}</strong> dari{" "}
-                  <strong className="text-[#3b0912]">{totalPages}</strong>
+              <div className="p-4 border-t border-[#E6D7BE] flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#FAF7F2]">
+                <span className="text-xs text-[#6E5E53]">
+                  Halaman <strong className="text-[#4A0810]">{currentPage}</strong> dari{" "}
+                  <strong className="text-[#4A0810]">{totalPages}</strong>
                 </span>
 
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -337,7 +555,7 @@ export default function AdminProdukPage() {
                     type="button"
                     onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                     disabled={currentPage === 1}
-                    className="px-3 py-1.5 bg-white border border-stone-200 rounded-lg text-xs font-semibold text-[#231B16] disabled:opacity-40 hover:bg-stone-50 transition cursor-pointer inline-flex items-center gap-1"
+                    className="min-h-11 px-3 py-1.5 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl text-xs font-semibold text-[#231914] disabled:opacity-40 hover:bg-[#F3ECE0] transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
                     <FontAwesomeIcon icon={faChevronLeft} className="w-3 h-3" />
                     <span>Prev</span>
@@ -348,10 +566,10 @@ export default function AdminProdukPage() {
                       type="button"
                       key={pageNumber}
                       onClick={() => setCurrentPage(pageNumber)}
-                      className={`w-8 h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      className={`min-w-11 min-h-11 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                         currentPage === pageNumber
-                          ? "bg-[#4A0810] text-amber-100 shadow-2xs"
-                          : "bg-white border border-stone-200 text-[#231B16] hover:bg-stone-50"
+                          ? "bg-[#4A0810] text-white"
+                          : "bg-[#FFFFFF] border border-[#E6D7BE] text-[#231914] hover:bg-[#F3ECE0]"
                       }`}
                     >
                       {pageNumber}
@@ -362,7 +580,7 @@ export default function AdminProdukPage() {
                     type="button"
                     onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                     disabled={currentPage === totalPages}
-                    className="px-3 py-1.5 bg-white border border-stone-200 rounded-lg text-xs font-semibold text-[#231B16] disabled:opacity-40 hover:bg-stone-50 transition cursor-pointer inline-flex items-center gap-1"
+                    className="min-h-11 px-3 py-1.5 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl text-xs font-semibold text-[#231914] disabled:opacity-40 hover:bg-[#F3ECE0] transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
                     <span>Next</span>
                     <FontAwesomeIcon icon={faChevronRight} className="w-3 h-3" />

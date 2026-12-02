@@ -1,11 +1,16 @@
 // src/app/admin/banner/tambah/page.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft, faImage, faSpinner, faCheckCircle } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowLeft,
+  faImage,
+  faSpinner,
+  faCheckCircle,
+} from "@fortawesome/free-solid-svg-icons";
 
 export default function TambahBannerPage() {
   const router = useRouter();
@@ -15,19 +20,33 @@ export default function TambahBannerPage() {
   const [bannerNumber, setBannerNumber] = useState("1");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      const objectUrl = URL.createObjectURL(file);
+      previewUrlRef.current = objectUrl;
       setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
+      setImagePreview(objectUrl);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!imageFile) {
-      alert("Silakan pilih gambar banner terlebih dahulu!");
+      alert("Silakan pilih gambar banner terlebih dahulu sebelum menyimpan.");
       return;
     }
 
@@ -43,103 +62,162 @@ export default function TambahBannerPage() {
       });
 
       const result = await res.json();
-      if (!result.success) throw new Error(result.message || "Gagal menyimpan banner.");
+      if (!result.success) {
+        throw new Error(result.message || "Maaf, banner belum berhasil disimpan.");
+      }
 
-      setSuccessMsg("Banner berhasil disimpan ke Google Drive & aktif di website!");
+      setSuccessMsg(
+        "Banner pilihan telah tersimpan ke Google Drive dan siap tampil di etalase Surya Snack."
+      );
       setTimeout(() => {
         router.push("/admin/dashboard");
       }, 1500);
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      alert("Maaf, terjadi kendala saat menyimpan banner: " + message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-10 max-w-4xl mx-auto space-y-6 sm:space-y-8 bg-[#FAF8F5] min-h-full text-[#231B16] font-sans antialiased selection:bg-[#4A0810] selection:text-amber-100">
-      <div className="bg-white border border-stone-200/90 p-5 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-290 mx-auto space-y-5 bg-[#FAF7F2] min-h-full text-[#231914] font-['Plus_Jakarta_Sans',sans-serif] transition-all duration-500 ease-out">
+      {/* ================= KOP HALAMAN BANNER ================= */}
+      <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
-            Banner Promosi
+          <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+            Sorotan Etalase • Surya Snack
           </span>
-          <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912]">
-            Tambah Banner Baru (Google Drive)
+          <h1 className="font-['Cormorant_Garamond',serif] text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#4A0810] leading-tight">
+            Tambah Banner &amp; Kabar Spesial
           </h1>
-          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
-            Unggah gambar poster promosi yang akan langsung disimpan ke Google Drive.
+          <p className="text-xs sm:text-[13px] text-[#6E5E53] leading-relaxed">
+            Sajikan visual hangat untuk menyambut tamu di beranda rumah oleh-oleh khas Banyuwangi.
           </p>
         </div>
+
         <Link
           href="/admin/dashboard"
-          className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-[#FAF8F5] text-[#3b0912] border border-stone-300 hover:border-[#4A0810]/50 text-xs font-semibold px-4 py-2.5 rounded-xl transition shrink-0 w-full sm:w-auto"
+          className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/60 text-[#4A0810] border border-[#E6D7BE] text-xs font-semibold px-4 py-2 rounded-xl transition-colors duration-300 shrink-0 w-full sm:w-auto"
         >
           <FontAwesomeIcon icon={faArrowLeft} className="w-3.5 h-3.5 shrink-0" />
-          <span>Kembali</span>
+          <span>Kembali ke Etalase</span>
         </Link>
       </div>
 
       {successMsg && (
-        <div className="p-4 bg-emerald-50/95 border border-emerald-200 rounded-2xl text-xs text-emerald-900 flex items-center gap-2.5">
-          <FontAwesomeIcon icon={faCheckCircle} className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span className="font-semibold">{successMsg}</span>
+        <div className="bg-[#FFFFFF] border border-[#B45309] text-[#231914] px-4 py-3 rounded-xl shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] text-xs font-semibold flex items-center gap-2.5">
+          <FontAwesomeIcon
+            icon={faCheckCircle}
+            className="w-4 h-4 text-[#15803D] shrink-0"
+          />
+          <span>{successMsg}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="min-w-0 lg:col-span-2 space-y-6">
-          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-stone-200/90 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-4">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912]">
-              Pilih Gambar Banner
-            </label>
-            <div className="flex flex-col sm:flex-row items-center gap-4">
-              <label className="w-full min-w-0 flex-1 cursor-pointer bg-[#FAF8F5] border-2 border-dashed border-stone-300 hover:border-[#4A0810] rounded-xl p-6 sm:p-8 text-center transition flex flex-col items-center justify-center gap-2">
-                <FontAwesomeIcon icon={faImage} className="w-6 h-6 text-[#8C5613]" />
-                <span className="block text-xs font-semibold text-[#231B16]">
-                  Pilih file gambar dari komputer
+      {/* ================= FORM & PANEL TINDAKAN ================= */}
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+      >
+        <div className="min-w-0 lg:col-span-8 space-y-5">
+          <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-4">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+                Visual Sajian
+              </span>
+              <h2 className="text-base sm:text-lg font-bold text-[#4A0810]">
+                Foto Banner Etalase
+              </h2>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+              <label className="w-full min-w-0 flex-1 min-h-11 cursor-pointer bg-[#FAF7F2] border border-dashed border-[#E6D7BE] hover:border-[#4A0810] rounded-xl p-6 text-center transition-all duration-300 flex flex-col items-center justify-center gap-2">
+                <FontAwesomeIcon
+                  icon={faImage}
+                  className="w-5 h-5 text-[#B45309]"
+                />
+                <span className="block text-xs font-semibold text-[#231914]">
+                  {imageFile
+                    ? imageFile.name
+                    : "Pilih berkas foto banner dari perangkat"}
                 </span>
-                <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
+                <span className="block text-[11px] text-[#6E5E53]">
+                  Disarankan foto terang dan jelas agar serasi dengan nuansa etalase
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="hidden"
+                />
               </label>
+
               {imagePreview && (
-                <div className="relative w-full sm:w-40 h-32 rounded-xl overflow-hidden border border-stone-200 shrink-0 shadow-xs bg-white">
-                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                <div className="w-full sm:w-44 aspect-4/3 rounded-xl overflow-hidden border border-[#E6D7BE] bg-[#F3ECE0] shrink-0">
+                  <img
+                    src={imagePreview}
+                    alt="Pratinjau Banner"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               )}
             </div>
           </div>
 
-          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-stone-200/90 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)]">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912] mb-2">
-              Nomor Urut Banner
+          <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-2">
+            <label
+              htmlFor="banner-number"
+              className="block text-xs font-semibold text-[#231914]"
+            >
+              Nomor Urut Tampil di Beranda
             </label>
             <input
+              id="banner-number"
               type="number"
+              min={1}
               value={bannerNumber}
               onChange={(e) => setBannerNumber(e.target.value)}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#231914] focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
+            <p className="text-[11px] text-[#6E5E53]">
+              Urutan angka lebih kecil akan tampil lebih awal pada sorotan beranda.
+            </p>
           </div>
         </div>
 
-        <div className="min-w-0 space-y-6">
-          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-stone-200/90 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-3.5 lg:sticky lg:top-6">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912] border-b border-stone-100 pb-3">
-              Tindakan
-            </h3>
+        <div className="min-w-0 lg:col-span-4 space-y-5">
+          <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-3 lg:sticky lg:top-6">
+            <div className="border-b border-[#E6D7BE] pb-3">
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+                Penyimpanan
+              </span>
+              <h3 className="text-base font-bold text-[#4A0810]">
+                Terbitkan Banner
+              </h3>
+            </div>
+
             <button
               type="submit"
               disabled={submitting}
-              className="w-full bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-[11px] uppercase tracking-[0.14em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
+              className="w-full min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
-                <FontAwesomeIcon icon={faSpinner} className="w-4 h-4 animate-spin text-amber-300" />
+                <>
+                  <FontAwesomeIcon
+                    icon={faSpinner}
+                    className="w-4 h-4 animate-spin text-amber-200"
+                  />
+                  <span>Menyimpan...</span>
+                </>
               ) : (
                 <span>Simpan ke Drive</span>
               )}
             </button>
+
             <Link
               href="/admin/dashboard"
-              className="block w-full text-center bg-stone-100 hover:bg-stone-200/80 text-[#231B16] font-bold py-3.5 rounded-xl text-[11px] uppercase tracking-[0.14em] transition"
+              className="w-full min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/60 text-[#4A0810] border border-[#E6D7BE] font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors duration-300 flex items-center justify-center"
             >
               Batal
             </Link>

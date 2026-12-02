@@ -13,10 +13,13 @@ interface StoreInfo {
   store_logo_url: string;
 }
 
+type AdminProduct = Product & Record<string, any>;
+type ActiveTab = "overview" | "identity" | "banners";
+
 const DEFAULT_LOGO_PREVIEW = "/logo.jpeg";
 const UPLOAD_TIMEOUT_MS = 12000;
 
-function normalizeDriveImageUrl(url?: string): string {
+function normalizeDriveImageUrl(url?: string | null): string {
   const trimmed = (url || "").trim();
   if (!trimmed) return DEFAULT_LOGO_PREVIEW;
   if (trimmed.startsWith("blob:")) return trimmed;
@@ -35,7 +38,7 @@ function normalizeDriveImageUrl(url?: string): string {
   return trimmed;
 }
 
-function extractUploadedUrl(result: any): string {
+function extractUploadedUrl(result: Record<string, any> | null | undefined): string {
   const raw =
     result?.url ||
     result?.publicUrl ||
@@ -115,32 +118,7 @@ async function compressLogoImage(file: File): Promise<File> {
   });
 }
 
-// Kumpulan Ikon Garis Minimalis untuk Tombol Aksi
-function IconSliders({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <line x1="4" y1="21" x2="4" y2="14" />
-      <line x1="4" y1="10" x2="4" y2="3" />
-      <line x1="12" y1="21" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12" y2="3" />
-      <line x1="20" y1="21" x2="20" y2="16" />
-      <line x1="20" y1="12" x2="20" y2="3" />
-      <line x1="1" y1="14" x2="7" y2="14" />
-      <line x1="9" y1="8" x2="15" y2="8" />
-      <line x1="17" y1="16" x2="23" y2="16" />
-    </svg>
-  );
-}
-
-function IconArrowRight({ className = "w-4 h-4" }: { className?: string }) {
+function IconArrowRight({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
     <svg
       className={className}
@@ -157,7 +135,7 @@ function IconArrowRight({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-function IconSave({ className = "w-4 h-4" }: { className?: string }) {
+function IconSave({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
     <svg
       className={className}
@@ -175,7 +153,7 @@ function IconSave({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-function IconUpload({ className = "w-4 h-4" }: { className?: string }) {
+function IconUpload({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
     <svg
       className={className}
@@ -193,7 +171,7 @@ function IconUpload({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-function IconSpinner({ className = "w-4 h-4" }: { className?: string }) {
+function IconSpinner({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
     <svg
       className={`${className} animate-spin`}
@@ -209,7 +187,8 @@ function IconSpinner({ className = "w-4 h-4" }: { className?: string }) {
 }
 
 export default function AdminDashboardPage() {
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [featuredProducts, setFeaturedProducts] = useState<AdminProduct[]>([]);
   const [totalProducts, setTotalProducts] = useState<number>(0);
   const [totalCategories, setTotalCategories] = useState<number>(0);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -222,7 +201,7 @@ export default function AdminDashboardPage() {
 
   const [storeInfo, setStoreInfo] = useState<StoreInfo>({
     store_name: "Surya Snack",
-    store_label: "Oleh - Oleh Khas Banyuwangi",
+    store_label: "Oleh-Oleh Khas Banyuwangi",
     store_logo_url: DEFAULT_LOGO_PREVIEW,
   });
 
@@ -245,18 +224,19 @@ export default function AdminDashboardPage() {
           .order("created_at", { ascending: false });
 
         if (productData) {
-          setTotalProducts(productData.length);
+          const typedProducts = productData as AdminProduct[];
+          setTotalProducts(typedProducts.length);
           const uniqueCategories = new Set(
-            productData
-              .map((item: any) => item.category || item.kategori)
+            typedProducts
+              .map((item) => item.category || item.kategori)
               .filter(Boolean)
           );
           setTotalCategories(uniqueCategories.size);
 
-          const onlyFeatured = (productData as any[]).filter((item) =>
+          const onlyFeatured = typedProducts.filter((item) =>
             Boolean(item.is_popular)
           );
-          setFeaturedProducts(onlyFeatured as Product[]);
+          setFeaturedProducts(onlyFeatured);
         }
 
         const { data: storeData } = await supabase
@@ -268,14 +248,14 @@ export default function AdminDashboardPage() {
         if (storeData) {
           setStoreInfo({
             store_name: storeData.store_name || "Surya Snack",
-            store_label: storeData.store_label || "Oleh - Oleh Khas Banyuwangi",
+            store_label: storeData.store_label || "Oleh-Oleh Khas Banyuwangi",
             store_logo_url: normalizeDriveImageUrl(
               storeData.store_logo_url || storeData.logo_url || DEFAULT_LOGO_PREVIEW
             ),
           });
         }
       } catch (err) {
-        console.error("Gagal memuat data dashboard:", err);
+        console.error("Gagal memuat data etalase:", err);
       } finally {
         setLoading(false);
       }
@@ -284,9 +264,9 @@ export default function AdminDashboardPage() {
     fetchDashboardData();
   }, []);
 
-  const handleRemoveFeatured = async (product: any) => {
+  const handleRemoveFeatured = async (product: AdminProduct) => {
     if (!product?.id) return;
-    setRemovingId(product.id);
+    setRemovingId(String(product.id));
 
     try {
       const { error } = await supabase
@@ -297,15 +277,16 @@ export default function AdminDashboardPage() {
       if (error) throw error;
 
       setFeaturedProducts((prev) =>
-        prev.filter((item: any) => item.id !== product.id)
+        prev.filter((item) => item.id !== product.id)
       );
 
       setNotification(
-        `"${product.name}" dikeluarkan dari daftar Produk Unggulan.`
+        `"${product.name}" telah dilepas dari kurasi unggulan beranda.`
       );
       setTimeout(() => setNotification(""), 3500);
-    } catch (err: any) {
-      alert("Gagal memperbarui produk unggulan: " + (err?.message || err));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      alert("Maaf, pembaruan kurasi unggulan belum berhasil: " + msg);
     } finally {
       setRemovingId(null);
     }
@@ -344,7 +325,7 @@ export default function AdminDashboardPage() {
         signal: controller.signal,
       });
 
-      const result = await res.json().catch(() => ({}));
+      const result = (await res.json().catch(() => ({}))) as Record<string, any>;
       const uploadedUrl = extractUploadedUrl(result);
 
       if (!res.ok || !uploadedUrl) {
@@ -364,10 +345,10 @@ export default function AdminDashboardPage() {
       }));
 
       setNotification(
-        "Logo berhasil diunggah ke Google Drive. Klik Simpan Perubahan untuk menerapkan."
+        "Logo pilihan sudah terunggah. Silakan klik Simpan Perubahan agar tampil di etalase."
       );
       setTimeout(() => setNotification(""), 4000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (blobPreviewRef.current) {
         URL.revokeObjectURL(blobPreviewRef.current);
         blobPreviewRef.current = null;
@@ -377,11 +358,12 @@ export default function AdminDashboardPage() {
         store_logo_url: previousUrl,
       }));
 
+      const errObj = err as { name?: string; message?: string };
       const message =
-        err?.name === "AbortError"
-          ? "Upload terlalu lama (timeout). Coba kompres foto atau tempel link Google Drive langsung."
-          : err?.message || err;
-      alert("Gagal mengunggah logo: " + message);
+        errObj?.name === "AbortError"
+          ? "Unggahan melebihi batas waktu. Coba kompres gambar atau tempel tautan Google Drive secara langsung."
+          : errObj?.message || String(err);
+      alert("Maaf, logo gagal diunggah: " + message);
     } finally {
       clearTimeout(timeoutId);
       setUploadingLogo(false);
@@ -390,7 +372,7 @@ export default function AdminDashboardPage() {
 
   const handleSaveStore = async () => {
     if (storeInfo.store_logo_url.startsWith("blob:")) {
-      alert("Tunggu proses upload logo ke Google Drive selesai terlebih dahulu.");
+      alert("Mohon tunggu hingga proses unggah logo selesai terlebih dahulu.");
       return;
     }
 
@@ -415,7 +397,7 @@ export default function AdminDashboardPage() {
         error = retry.error;
         if (!error) {
           alert(
-            "Nama & label tersimpan, tapi kolom 'store_logo_url' belum ada di tabel store_settings. Tambahkan kolom store_logo_url (text) di Supabase agar logo tersimpan."
+            "Nama dan label brand sudah tersimpan, namun kolom 'store_logo_url' belum tersedia pada tabel store_settings."
           );
         }
       }
@@ -429,301 +411,355 @@ export default function AdminDashboardPage() {
         store_logo_url: normalizedLogo,
       }));
 
-      setNotification("Informasi Toko & Logo berhasil disimpan.");
+      setNotification("Identitas dan logo Surya Snack telah diperbarui.");
       setTimeout(() => setNotification(""), 4000);
-    } catch (error: any) {
-      alert("Gagal menyimpan: " + (error?.message || error));
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      alert("Maaf, perubahan belum dapat disimpan: " + msg);
     } finally {
       setSavingStore(false);
     }
   };
 
-  return (
-    <div className="p-4 sm:p-6 md:p-10 space-y-6 md:space-y-8 bg-[#FAF8F5] min-h-full text-[#231B16] selection:bg-[#4A0810] selection:text-amber-100">
-      {/* ================= HEADER MODERN BERSIH ================= */}
-      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div className="space-y-1.5">
-          <span className="inline-block text-xs font-semibold text-[#8C5613]">
-            Panel Administrator
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
-            Ringkasan Toko &amp; Katalog
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6B5A4E] max-w-2xl leading-relaxed">
-            Kelola produk unggulan beranda, identitas toko pada navigasi, serta banner promosi utama Surya Snack.
-          </p>
-        </div>
+  const tabs: { id: ActiveTab; label: string; badge?: string }[] = [
+    {
+      id: "overview",
+      label: "Ringkasan & Unggulan",
+      badge: loading ? undefined : String(featuredProducts.length),
+    },
+    { id: "identity", label: "Identitas & Logo" },
+    { id: "banners", label: "Banner Promosi" },
+  ];
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-          <Link
-            href="/admin/pengaturan"
-            className="group inline-flex items-center justify-center gap-2 bg-white hover:bg-[#FAF8F5] text-[#3b0912] border border-stone-300 hover:border-[#4A0810]/50 text-xs font-semibold px-5 py-3 rounded-xl transition-all cursor-pointer"
-          >
-            <IconSliders className="w-4 h-4 text-[#8C5613] shrink-0" />
-            <span>Pengaturan Halaman</span>
-          </Link>
+  return (
+    <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-290 mx-auto space-y-5 bg-[#FAF7F2] min-h-full text-[#231914] font-['Plus_Jakarta_Sans',sans-serif] transition-all duration-500 ease-out">
+      {/* ================= KOP BUKU KATALOG / HEADER ================= */}
+      <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-['Cormorant_Garamond',serif] text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#4A0810] leading-tight">
+              Etalase Surya Snack
+            </h1>
+            <p className="text-xs sm:text-[13px] text-[#6E5E53] mt-1 leading-relaxed">
+              Merawat cerita rasa khas Banyuwangi—mengatur kurasi makanan &amp; minuman (termasuk kemasan Mika Bagiak 500g dan aneka kripik), identitas toko, serta sorotan promosi.
+            </p>
+          </div>
 
           <Link
             href="/admin/produk"
-            className="group inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 text-xs font-semibold px-5 py-3 rounded-xl transition-all shadow-sm border border-amber-300/20 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors duration-300 shrink-0 w-full sm:w-auto"
           >
-            <span>Kelola Produk</span>
-            <IconArrowRight className="w-4 h-4 text-amber-300 transition-transform group-hover:translate-x-1 shrink-0" />
+            <span>Buka Katalog</span>
+            <IconArrowRight />
           </Link>
+        </div>
+
+        {/* Baris Metrik Ringkas */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Koleksi Rasa</span>
+            <span className="text-base font-extrabold text-[#4A0810] shrink-0">
+              {loading ? "—" : totalProducts}
+            </span>
+          </div>
+          <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Pilihan Utama</span>
+            <span className="text-base font-extrabold text-[#4A0810] shrink-0">
+              {loading ? "—" : featuredProducts.length}
+            </span>
+          </div>
+          <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Ragam Sajian</span>
+            <span className="text-base font-extrabold text-[#4A0810] shrink-0">
+              {loading ? "—" : totalCategories}
+            </span>
+          </div>
+          <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Etalase</span>
+            <span className="text-xs font-extrabold text-[#15803D] shrink-0">Siap Disapa</span>
+          </div>
+        </div>
+
+        {/* Navigasi Tab Halaman */}
+        <div
+          role="tablist"
+          aria-label="Halaman Buku Etalase"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#E6D7BE]"
+        >
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-300 cursor-pointer border ${
+                  isActive
+                    ? "bg-[#4A0810] text-white border-[#4A0810]"
+                    : "bg-[#F3ECE0] text-[#4A0810] border-[#E6D7BE] hover:bg-[#E6D7BE]/60"
+                }`}
+              >
+                <span className="truncate">{tab.label}</span>
+                {tab.badge !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      isActive
+                        ? "bg-[#B45309] text-white"
+                        : "bg-[#FFFFFF] text-[#4A0810] border border-[#E6D7BE]"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {notification && (
-        <div className="bg-emerald-50/95 border border-emerald-200 text-emerald-900 px-5 py-3.5 rounded-2xl text-xs font-medium">
-          {notification}
+        <div className="bg-[#FFFFFF] border border-[#B45309] text-[#231914] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#15803D] shrink-0" />
+          <span>{notification}</span>
         </div>
       )}
 
-      {/* ================= METRIK RINGKAS ================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
-          <p className="text-xs font-semibold text-[#6B5A4E]">
-            Total Produk
-          </p>
-          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
-            {loading ? "—" : totalProducts}
-          </h3>
-          <p className="text-[11px] text-[#8A7B70]">Item terdaftar</p>
-        </div>
-
-        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
-          <p className="text-xs font-semibold text-[#6B5A4E]">
-            Produk Unggulan
-          </p>
-          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
-            {loading ? "—" : featuredProducts.length}
-          </h3>
-          <p className="text-[11px] text-[#8A7B70]">Tampil di beranda</p>
-        </div>
-
-        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
-          <p className="text-xs font-semibold text-[#6B5A4E]">
-            Kategori
-          </p>
-          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3b0912]">
-            {loading ? "—" : totalCategories}
-          </h3>
-          <p className="text-[11px] text-[#8A7B70]">Varian pengelompokan</p>
-        </div>
-
-        <div className="bg-white border border-stone-200/90 p-5 sm:p-6 rounded-2xl shadow-[0_6px_20px_-14px_rgba(35,27,22,0.05)] space-y-1.5">
-          <p className="text-xs font-semibold text-[#6B5A4E]">
-            Status Layanan
-          </p>
-          <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-700">
-            Aktif
-          </h3>
-          <p className="text-[11px] text-[#8A7B70]">Terhubung ke database</p>
-        </div>
-      </div>
-
-      {/* ================= PRODUK UNGGULAN AKTIF ================= */}
-      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200/80 pb-5">
-          <div className="space-y-1">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
-              Produk Unggulan ({featuredProducts.length})
-            </h2>
-            <p className="text-xs text-[#6B5A4E]">
-              Geser ke samping untuk meninjau produk unggulan yang sedang tampil di halaman depan.
-            </p>
+      {/* ================= TAB 1: RINGKASAN & UNGGULAN ================= */}
+      {activeTab === "overview" && (
+        <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6D7BE] pb-3">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+                Kurasi Favorit
+              </span>
+              <h2 className="text-lg font-bold text-[#4A0810]">
+                Sajian Unggulan di Beranda ({featuredProducts.length})
+              </h2>
+            </div>
+            <Link
+              href="/admin/produk"
+              className="text-xs font-semibold text-[#4A0810] hover:text-[#B45309] inline-flex items-center gap-1"
+            >
+              <span>Lihat Katalog</span>
+              <IconArrowRight />
+            </Link>
           </div>
-          <Link
-            href="/admin/produk"
-            className="group inline-flex items-center gap-1.5 text-[#4A0810] hover:text-[#8C5613] text-xs font-bold transition-colors w-fit shrink-0"
-          >
-            <span>Atur di Kelola Produk</span>
-            <IconArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1 shrink-0" />
-          </Link>
-        </div>
 
-        {loading ? (
-          <div className="py-10 text-center text-[#6B5A4E] text-xs flex items-center justify-center gap-2">
-            <IconSpinner className="w-4 h-4 text-[#4A0810]" />
-            <span>Memuat daftar produk unggulan...</span>
-          </div>
-        ) : featuredProducts.length === 0 ? (
-          <div className="py-10 px-6 text-center text-[#6B5A4E] text-xs bg-[#FAF8F5] rounded-2xl border border-stone-200/80">
-            Belum ada produk unggulan aktif. Tandai produk sebagai unggulan melalui menu Kelola Produk.
-          </div>
-        ) : (
-          <div className="flex overflow-x-auto gap-4 pb-3 snap-x snap-mandatory">
-            {featuredProducts.map((item: any) => {
-              const isBusy = removingId === item.id;
-              const imgSrc =
-                item.image_url ||
-                "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="h-20 rounded-xl bg-[#F3ECE0]" />
+              ))}
+            </div>
+          ) : featuredProducts.length === 0 ? (
+            <div className="text-center py-8 px-4 rounded-xl bg-[#F3ECE0] border border-[#E6D7BE] space-y-2">
+              <p className="text-xs text-[#6E5E53]">
+                Belum ada sajian unggulan yang disematkan pada beranda saat ini.
+              </p>
+              <Link
+                href="/admin/produk"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#4A0810] hover:text-[#B45309]"
+              >
+                <span>Pilih Sajian di Katalog</span>
+                <IconArrowRight />
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {featuredProducts.map((item) => {
+                const isBusy = removingId === String(item.id);
+                const imgSrc =
+                  item.image_url ||
+                  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                const packagingText =
+                  item.packaging || item.kemasan || item.weight || item.berat || "";
 
-              return (
-                <div
-                  key={item.id}
-                  className="min-w-68 sm:min-w-76 snap-start shrink-0 p-4 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] hover:border-[#8C5613]/40 transition-colors flex items-center justify-between gap-3.5"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <img
-                      src={imgSrc}
-                      alt={item.name}
-                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-stone-200 bg-white"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
-                      }}
-                    />
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs font-bold text-[#231B16] truncate">
-                        {item.name}
-                      </p>
-                      <p className="text-[11px] font-medium text-[#6B5A4E] truncate">
-                        {item.category || "Makanan"}
-                        {item.price !== null && item.price !== undefined
-                          ? ` • Rp ${Number(item.price).toLocaleString("id-ID")}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleRemoveFeatured(item)}
-                    title="Keluarkan dari produk unggulan"
-                    className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition shrink-0 cursor-pointer disabled:opacity-50"
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl border border-[#E6D7BE] bg-[#FAF7F2] flex items-center justify-between gap-2.5 min-w-0"
                   >
-                    {isBusy ? "Proses..." : "Lepas"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <img
+                        src={imgSrc}
+                        alt={item.name}
+                        className="w-14 h-11 sm:w-16 sm:h-12 rounded-lg object-cover border border-[#E6D7BE] bg-[#FFFFFF] shrink-0"
+                        onError={(e) => {
+                          e.currentTarget.src =
+                            "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                        }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-bold text-[#4A0810] capitalize">
+                            {item.category || "makanan"}
+                          </span>
+                          {packagingText && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E6D7BE] text-[10px] text-[#6E5E53] truncate max-w-24">
+                              {packagingText}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-[#4A0810] truncate mt-0.5">
+                          {item.name}
+                        </p>
+                        {item.price !== null && item.price !== undefined && (
+                          <p className="text-[11px] font-bold text-[#B45309] truncate">
+                            Rp {Number(item.price).toLocaleString("id-ID")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-      {/* ================= INFORMASI TOKO & LOGO NAVBAR ================= */}
-      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200/80 pb-5">
-          <div className="space-y-1">
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
-              Informasi Toko &amp; Logo Navigasi
-            </h2>
-            <p className="text-xs text-[#6B5A4E]">
-              Atur nama brand, sub-label, dan logo utama yang tampil pada bagian atas website.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSaveStore}
-            disabled={savingStore || uploadingLogo}
-            className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-semibold py-2.5 px-5 rounded-xl text-xs transition-all cursor-pointer shadow-sm disabled:opacity-50 border border-amber-300/20 self-start sm:self-auto"
-          >
-            {savingStore ? (
-              <IconSpinner className="w-4 h-4 text-amber-300" />
-            ) : (
-              <IconSave className="w-4 h-4 text-amber-300" />
-            )}
-            <span>{savingStore ? "Menyimpan..." : "Simpan Perubahan"}</span>
-          </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleRemoveFeatured(item)}
+                      className="min-h-11 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FFFFFF] hover:bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {isBusy ? "..." : "Lepas"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+      )}
 
-        <div className="p-5 sm:p-6 bg-[#FAF8F5] border border-stone-200/80 rounded-2xl space-y-5">
-          <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
+      {/* ================= TAB 2: IDENTITAS & LOGO ================= */}
+      {activeTab === "identity" && (
+        <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6D7BE] pb-3">
             <div>
-              <label className="text-xs font-semibold text-[#4A3F38] mb-1.5 block">
-                Nama Toko
-              </label>
-              <input
-                type="text"
-                value={storeInfo.store_name}
-                onChange={(e) =>
-                  setStoreInfo({ ...storeInfo, store_name: e.target.value })
-                }
-                className="w-full bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
-              />
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+                Jejak &amp; Ciri Khas
+              </span>
+              <h2 className="text-lg font-bold text-[#4A0810]">
+                Identitas &amp; Logo Surya Snack
+              </h2>
             </div>
-            <div>
-              <label className="text-xs font-semibold text-[#4A3F38] mb-1.5 block">
-                Label / Sub-Teks Toko
-              </label>
-              <input
-                type="text"
-                value={storeInfo.store_label}
-                onChange={(e) =>
-                  setStoreInfo({ ...storeInfo, store_label: e.target.value })
-                }
-                className="w-full bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={handleSaveStore}
+              disabled={savingStore || uploadingLogo}
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+            >
+              {savingStore ? <IconSpinner /> : <IconSave />}
+              <span>{savingStore ? "Menyimpan..." : "Simpan Perubahan"}</span>
+            </button>
           </div>
 
-          <div className="pt-4 border-t border-stone-200/80 flex flex-col sm:flex-row sm:items-center gap-4">
-            <img
-              src={normalizeDriveImageUrl(storeInfo.store_logo_url)}
-              alt="Preview Logo Toko"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = DEFAULT_LOGO_PREVIEW;
-              }}
-              className="w-16 h-16 rounded-2xl object-cover border border-stone-200 bg-white shrink-0 shadow-2xs"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div className="md:col-span-5 p-3 rounded-xl bg-[#F3ECE0] border border-[#E6D7BE] space-y-2">
+              <div className="aspect-4/3 w-full rounded-xl overflow-hidden bg-[#FFFFFF] border border-[#E6D7BE]">
+                <img
+                  src={normalizeDriveImageUrl(storeInfo.store_logo_url)}
+                  alt="Pratinjau Logo Surya Snack"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.src = DEFAULT_LOGO_PREVIEW;
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="px-0.5">
+                <p className="text-xs font-bold text-[#4A0810] truncate">
+                  {storeInfo.store_name || "Surya Snack"}
+                </p>
+                <p className="text-[11px] text-[#6E5E53] truncate">
+                  {storeInfo.store_label}
+                </p>
+              </div>
+            </div>
 
-            <div className="flex-1 space-y-2">
-              <label className="text-xs font-semibold text-[#4A3F38] block">
-                Logo Toko (Unggah ke Google Drive atau Tempel Tautan)
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="md:col-span-7 space-y-3 min-w-0">
+              <div>
+                <label className="text-xs font-semibold text-[#231914] mb-1 block">
+                  Nama Rumah Oleh-Oleh
+                </label>
                 <input
                   type="text"
-                  value={storeInfo.store_logo_url}
+                  value={storeInfo.store_name}
                   onChange={(e) =>
-                    setStoreInfo({
-                      ...storeInfo,
-                      store_logo_url: e.target.value,
-                    })
+                    setStoreInfo({ ...storeInfo, store_name: e.target.value })
                   }
-                  placeholder="/logo.jpeg atau link Google Drive"
-                  className="flex-1 bg-white border border-stone-300/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#231B16] focus:outline-none focus:border-[#4A0810] transition-colors"
+                  className="w-full min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs text-[#231914] focus:outline-none focus:border-[#4A0810]"
                 />
-                <label className="inline-flex items-center justify-center gap-2 bg-white hover:bg-stone-100 text-[#3b0912] border border-stone-300 font-semibold px-4 py-2.5 rounded-xl text-xs cursor-pointer transition shrink-0">
-                  {uploadingLogo ? (
-                    <IconSpinner className="w-4 h-4 text-[#4A0810]" />
-                  ) : (
-                    <IconUpload className="w-4 h-4 text-[#8C5613]" />
-                  )}
-                  <span>{uploadingLogo ? "Mengunggah..." : "Unggah Logo"}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={uploadingLogo}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleUploadLogo(file);
-                      e.target.value = "";
-                    }}
-                  />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-[#231914] mb-1 block">
+                  Slogan / Keterangan Khas Daerah
                 </label>
+                <input
+                  type="text"
+                  value={storeInfo.store_label}
+                  onChange={(e) =>
+                    setStoreInfo({ ...storeInfo, store_label: e.target.value })
+                  }
+                  className="w-full min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs text-[#231914] focus:outline-none focus:border-[#4A0810]"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-[#231914] mb-1 block">
+                  Tautan Foto / Logo (Google Drive atau Berkas Lokal)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={storeInfo.store_logo_url}
+                    onChange={(e) =>
+                      setStoreInfo({
+                        ...storeInfo,
+                        store_logo_url: e.target.value,
+                      })
+                    }
+                    placeholder="/logo.jpeg atau tautan Google Drive"
+                    className="flex-1 min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs text-[#231914] focus:outline-none focus:border-[#4A0810]"
+                  />
+                  <label className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] font-semibold px-3.5 py-2 rounded-xl text-xs cursor-pointer transition-colors shrink-0">
+                    {uploadingLogo ? <IconSpinner /> : <IconUpload />}
+                    <span>{uploadingLogo ? "Mengunggah..." : "Unggah Logo"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingLogo}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadLogo(file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* ================= KELOLA BANNER PROMOSI ================= */}
-      <div className="bg-white border border-stone-200/90 p-6 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6">
-        <div className="border-b border-stone-200/80 pb-5 space-y-1">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#3b0912]">
-            Kelola Banner Promosi
-          </h2>
-          <p className="text-xs text-[#6B5A4E]">
-            Atur gambar dan informasi promo yang muncul pada halaman utama website.
-          </p>
+      {/* ================= TAB 3: BANNER PROMOSI ================= */}
+      {activeTab === "banners" && (
+        <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-4 sm:p-6 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-4">
+          <div className="border-b border-[#E6D7BE] pb-3">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
+              Sorotan Etalase
+            </span>
+            <h2 className="text-lg font-bold text-[#4A0810]">
+              Banner &amp; Kabar Spesial
+            </h2>
+            <p className="text-xs text-[#6E5E53]">
+              Sajikan foto dan informasi hangat yang menyambut tamu di beranda Surya Snack.
+            </p>
+          </div>
+          <BannerManagementSection />
         </div>
-        <BannerManagementSection />
-      </div>
+      )}
     </div>
   );
 }

@@ -767,12 +767,12 @@ export default function ProductDetailClient({
 
   return (
     <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased overflow-x-hidden">
-      <div className="mx-auto w-full max-w-[1120px] px-4 sm:px-6 pb-20 pt-20 sm:pt-24">
+      <div className="mx-auto w-full max-w-280 px-4 sm:px-6 pb-20 pt-20 sm:pt-24">
         {/* ===== TOMBOL KEMBALI & LABEL ===== */}
         <div className="flex items-center justify-between gap-4 mb-6">
           <Link
             href="/katalog"
-            className="group inline-flex items-center gap-2 min-h-[42px] rounded-[10px] border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
+            className="group inline-flex items-center gap-2 min-h-10.5 rounded-xl border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
           >
             <FontAwesomeIcon
               icon={faArrowLeft}
@@ -790,13 +790,13 @@ export default function ProductDetailClient({
         </div>
 
         {/* ===== KONTEN UTAMA ===== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start bg-white rounded-[16px] border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start bg-white rounded-2xl border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs">
           {/* GALERI FOTO */}
           <div className="lg:col-span-6 space-y-4 min-w-0">
             <button
               type="button"
               onClick={() => setZoomOpen(true)}
-              className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-[16px] border border-[#4A0810]/20 bg-stone-50"
+              className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[#4A0810]/20 bg-stone-50"
             >
               <Image
                 src={activeDisplayImage}
@@ -837,7 +837,7 @@ export default function ProductDetailClient({
                         setSelectedImage(idx);
                         setHoveredImageUrl(null);
                       }}
-                      className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-[10px] border-2 bg-white transition-all cursor-pointer ${
+                      className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all cursor-pointer ${
                         isSelected
                           ? 'border-[#4A0810] ring-2 ring-[#4A0810]/20'
                           : 'border-[#4A0810]/20 opacity-70 hover:opacity-100'
@@ -878,14 +878,14 @@ export default function ProductDetailClient({
                 )}
               </div>
 
-              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[24px] sm:text-[32px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight break-words">
+              <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[24px] sm:text-[32px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight wrap-break-word">
                 {activeVariant
                   ? `${activeProductName} (${activeVariantDisplayName})`
                   : activeProductName}
               </h1>
 
               {isBestSeller && activeBestSellerReason && (
-                <div className="bg-white border border-[#4A0810]/25 rounded-[12px] p-3.5 sm:p-4 space-y-1">
+                <div className="bg-white border border-[#4A0810]/25 rounded-xl p-3.5 sm:p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A0810]">
                     <FontAwesomeIcon
                       icon={faAward}
@@ -899,7 +899,7 @@ export default function ProductDetailClient({
                 </div>
               )}
 
-              <div className="text-xl sm:text-2xl font-extrabold text-[#4A0810] bg-white px-4 py-3 rounded-[12px] border border-[#4A0810]/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xl sm:text-2xl font-extrabold text-[#4A0810] bg-white px-4 py-3 rounded-xl border border-[#4A0810]/20 flex flex-wrap items-center justify-between gap-2">
                 <span>{formatRupiah(currentPrice)}</span>
                 {hasVariants && (
                   <span className="text-xs font-semibold text-[#4A0810] bg-stone-50 px-3 py-1 rounded-full border border-[#4A0810]/20">
@@ -911,7 +911,6 @@ export default function ProductDetailClient({
               </div>
             </div>
 
-            {/* PILIHAN MENU PRODUK UTAMA & VARIAN */}
             {hasVariants && (
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between gap-2">
@@ -937,7 +936,7 @@ export default function ProductDetailClient({
                       setSelectedImage(0);
                       setHoveredImageUrl(null);
                     }}
-                    className={`relative min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
+                    className={`relative min-h-10.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
                       selectedVariantIndex === -1
                         ? 'border-[#4A0810] bg-[#4A0810] text-white shadow-2xs'
                         : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
@@ -979,7 +978,7 @@ export default function ProductDetailClient({
                             setSelectedVariantIndex(idx);
                             setHoveredImageUrl(null);
                           }}
-                          className={`relative min-h-[42px] px-3.5 py-2 rounded-[10px] text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
+                          className={`relative min-h-10.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 border ${
                             isSelected
                               ? 'border-[#4A0810] bg-[#4A0810] text-white shadow-2xs'
                               : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
@@ -1011,7 +1010,6 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {/* SPESIFIKASI SINGKAT */}
             <div className="grid grid-cols-2 gap-3 py-2 text-xs sm:text-sm font-medium text-[#4A0810]">
               {product.weight && (
                 <div className="flex items-center gap-2">
@@ -1055,14 +1053,13 @@ export default function ProductDetailClient({
               </div>
             </div>
 
-            {/* TOMBOL TANYA WHATSAPP & KATALOG */}
             <div className="space-y-3 pt-1">
               {hasSecondWa ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => handleAskWhatsApp(waNumbers.wa1)}
-                    className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
+                    className="group flex w-full min-h-10.5 items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
                   >
                     <FontAwesomeIcon
                       icon={faWhatsapp}
@@ -1074,7 +1071,7 @@ export default function ProductDetailClient({
                   <button
                     type="button"
                     onClick={() => handleAskWhatsApp(waNumbers.wa2)}
-                    className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
+                    className="group flex w-full min-h-10.5 items-center justify-center gap-2 rounded-xl py-2.5 px-4 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
                   >
                     <FontAwesomeIcon
                       icon={faWhatsapp}
@@ -1087,7 +1084,7 @@ export default function ProductDetailClient({
                 <button
                   type="button"
                   onClick={() => handleAskWhatsApp(waNumbers.wa1)}
-                  className="group flex w-full min-h-[42px] items-center justify-center gap-2.5 rounded-[10px] py-2.5 px-5 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
+                  className="group flex w-full min-h-10.5 items-center justify-center gap-2.5 rounded-xl py-2.5 px-5 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] shadow-2xs transition-all cursor-pointer"
                 >
                   <FontAwesomeIcon
                     icon={faWhatsapp}
@@ -1099,7 +1096,7 @@ export default function ProductDetailClient({
 
               <Link
                 href="/katalog"
-                className="group flex w-full min-h-[42px] items-center justify-center gap-2 rounded-[10px] py-2.5 px-5 text-xs sm:text-sm font-semibold text-[#4A0810] bg-white hover:bg-[#4A0810] hover:text-white border border-[#4A0810] active:scale-[0.99] transition-all cursor-pointer"
+                className="group flex w-full min-h-10.5 items-center justify-center gap-2 rounded-xl py-2.5 px-5 text-xs sm:text-sm font-semibold text-[#4A0810] bg-white hover:bg-[#4A0810] hover:text-white border border-[#4A0810] active:scale-[0.99] transition-all cursor-pointer"
               >
                 <span>{t.catalogBtn}</span>
                 <FontAwesomeIcon
@@ -1109,7 +1106,7 @@ export default function ProductDetailClient({
               </Link>
             </div>
 
-            <div className="bg-white p-3.5 rounded-[12px] border border-[#4A0810]/20 space-y-2 text-xs text-[#4A0810]/85">
+            <div className="bg-white p-3.5 rounded-xl border border-[#4A0810]/20 space-y-2 text-xs text-[#4A0810]/85">
               <div className="flex items-center gap-2 font-semibold text-[#4A0810]">
                 <FontAwesomeIcon
                   icon={faShieldHeart}
@@ -1122,13 +1119,13 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* ===== SECTION 3 TAB: DESKRIPSI & KEUNGGULAN | KOMPOSISI & KEMASAN | INFO PEMESANAN ===== */}
-        <div className="mt-8 bg-white rounded-[16px] border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs space-y-6">
+        {/* ===== SECTION 3 TAB ===== */}
+        <div className="mt-8 bg-white rounded-2xl border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs space-y-6">
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('deskripsi')}
-              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`min-h-10.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'deskripsi'
                   ? 'bg-[#4A0810] text-white shadow-2xs'
                   : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
@@ -1139,7 +1136,7 @@ export default function ProductDetailClient({
             <button
               type="button"
               onClick={() => setActiveTab('komposisi')}
-              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`min-h-10.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'komposisi'
                   ? 'bg-[#4A0810] text-white shadow-2xs'
                   : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
@@ -1150,7 +1147,7 @@ export default function ProductDetailClient({
             <button
               type="button"
               onClick={() => setActiveTab('pemesanan')}
-              className={`min-h-[42px] px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`min-h-10.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'pemesanan'
                   ? 'bg-[#4A0810] text-white shadow-2xs'
                   : 'bg-white text-[#4A0810] border border-[#4A0810]/25 hover:border-[#4A0810] hover:bg-stone-50'
@@ -1160,7 +1157,7 @@ export default function ProductDetailClient({
             </button>
           </div>
 
-          <div className="min-h-[160px]">
+          <div className="min-h-40">
             {activeTab === 'deskripsi' && (
               <div className="space-y-6">
                 <div>
@@ -1220,7 +1217,7 @@ export default function ProductDetailClient({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-3">
+                  <div className="bg-white p-5 rounded-xl border border-[#4A0810]/20 space-y-3">
                     <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg font-bold text-[#4A0810]">
                       {t.compSub}
                     </h4>
@@ -1241,7 +1238,7 @@ export default function ProductDetailClient({
                     </div>
                   </div>
 
-                  <div className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-3">
+                  <div className="bg-white p-5 rounded-xl border border-[#4A0810]/20 space-y-3">
                     <h4 className="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg font-bold text-[#4A0810]">
                       {t.pkgSub}
                     </h4>
@@ -1273,7 +1270,7 @@ export default function ProductDetailClient({
                   {orderInfoItems.map(([title, desc], idx) => (
                     <div
                       key={idx}
-                      className="bg-white p-5 rounded-[12px] border border-[#4A0810]/20 space-y-1.5"
+                      className="bg-white p-5 rounded-xl border border-[#4A0810]/20 space-y-1.5"
                     >
                       <h4 className="font-bold text-sm text-[#4A0810]">
                         {title}
@@ -1320,7 +1317,7 @@ export default function ProductDetailClient({
                   <Link
                     key={item.id}
                     href={`/katalog/${item.slug || item.id}`}
-                    className="group bg-white rounded-[16px] border border-[#4A0810]/20 overflow-hidden shadow-2xs hover:shadow-[0_14px_28px_-12px_rgba(74,8,16,0.2)] hover:border-[#4A0810]/45 transition-all duration-300 flex flex-col justify-between min-w-0"
+                    className="group bg-white rounded-2xl border border-[#4A0810]/20 overflow-hidden shadow-2xs hover:shadow-[0_14px_28px_-12px_rgba(74,8,16,0.2)] hover:border-[#4A0810]/45 transition-all duration-300 flex flex-col justify-between min-w-0"
                   >
                     <div className="relative aspect-square w-full overflow-hidden bg-stone-100">
                       <Image

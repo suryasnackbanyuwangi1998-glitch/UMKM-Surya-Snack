@@ -18,30 +18,30 @@ export default function Footer(): React.ReactElement {
 
   const t = {
     id: {
-      desc: "Menghadirkan kelezatan jajanan tradisional Banyuwangi dengan kualitas terbaik sejak bertahun-tahun.",
+      desc: "Menghadirkan camilan dan minuman khas Banyuwangi dari resep leluhur tanah Blambangan dengan kualitas artisan yang terjaga sejak 1998.",
       navTitle: "Navigasi",
       infoTitle: "Informasi",
-      followTitle: "Ikuti Kami",
-      home: "Home",
-      products: "Produk",
+      followTitle: "Hubungi & Ikuti Kami",
+      home: "Beranda",
+      products: "Katalog",
       about: "Tentang Kami",
       contact: "Kontak",
       terms: "Syarat & Ketentuan",
       privacy: "Kebijakan Privasi",
-      rights: "© 2026 Surya Snack. Authentic Indonesian Heritage.",
+      rights: "© 2026 Surya Snack Banyuwangi. Cita Rasa Legendaris Sejak 1998.",
     },
     en: {
-      desc: "Bringing you the delicious taste of Banyuwangi traditional snacks with the highest quality for years.",
+      desc: "Bringing authentic Banyuwangi snacks and beverages rooted in Blambangan heritage recipes with preserved artisan quality since 1998.",
       navTitle: "Navigation",
       infoTitle: "Information",
-      followTitle: "Follow Us",
+      followTitle: "Connect & Follow Us",
       home: "Home",
-      products: "Products",
+      products: "Catalog",
       about: "About Us",
       contact: "Contact",
       terms: "Terms & Conditions",
       privacy: "Privacy Policy",
-      rights: "© 2026 Surya Snack. Authentic Indonesian Heritage.",
+      rights: "© 2026 Surya Snack Banyuwangi. Timeless Taste Since 1998.",
     },
   }[lang];
 
@@ -63,7 +63,7 @@ export default function Footer(): React.ReactElement {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
 
           {/* Kolom 1: Brand & Deskripsi */}
-          <div className="md:col-span-5 space-y-3">
+          <div className="md:col-span-5 space-y-2.5">
             <h3 className="text-base font-serif font-bold text-amber-300 tracking-wide">
               Surya Snack
             </h3>

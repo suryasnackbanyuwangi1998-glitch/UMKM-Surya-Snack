@@ -297,7 +297,7 @@ export default function KontakPage(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased pt-20 sm:pt-24 pb-24 overflow-x-hidden">
-      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 space-y-12 sm:space-y-16">
+      <div className="max-w-280 mx-auto px-4 sm:px-6 space-y-12 sm:space-y-16">
         {/* ===== HERO ===== */}
         <section className="space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -322,7 +322,6 @@ export default function KontakPage(): React.ReactElement {
             </p>
           </div>
 
-          {/* KARTU KONTAK CEPAT */}
           <div
             className={`grid grid-cols-1 gap-3.5 sm:gap-5 ${
               quickContacts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
@@ -338,10 +337,10 @@ export default function KontakPage(): React.ReactElement {
                     ? 'noopener noreferrer'
                     : undefined
                 }
-                className="group flex items-center gap-3.5 rounded-[16px] border border-[#4A0810]/20 bg-white p-4 sm:p-5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-md min-w-0"
+                className="group flex items-center gap-3.5 rounded-2xl border border-[#4A0810]/20 bg-white p-4 sm:p-5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-md min-w-0"
               >
                 <span
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] ${item.iconBg}`}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.iconBg}`}
                 >
                   <FontAwesomeIcon icon={item.icon} className="h-4 w-4" />
                 </span>
@@ -361,9 +360,8 @@ export default function KontakPage(): React.ReactElement {
         {/* ===== GRID UTAMA: LOKASI + KONTAK ===== */}
         <section>
           <div className="grid items-start gap-8 lg:grid-cols-12">
-            {/* KOLOM KIRI: LOKASI & MAPS */}
             <div className="space-y-6 lg:col-span-7 min-w-0">
-              <div className="flex flex-col space-y-6 rounded-[16px] border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
+              <div className="flex flex-col space-y-6 rounded-2xl border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
                 <div className="space-y-4">
                   <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
                     <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
@@ -371,7 +369,7 @@ export default function KontakPage(): React.ReactElement {
                   </span>
 
                   <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-stone-100 text-[#4A0810]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-[#4A0810]">
                       <FontAwesomeIcon
                         icon={faMapMarkerAlt}
                         className="h-5 w-5"
@@ -392,7 +390,7 @@ export default function KontakPage(): React.ReactElement {
                       href={googleMapsDirectionsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#4A0810] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-2xs transition-all duration-200 hover:bg-[#32040A]"
+                      className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl bg-[#4A0810] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-2xs transition-all duration-200 hover:bg-[#32040A]"
                     >
                       <FontAwesomeIcon
                         icon={faDirections}
@@ -404,7 +402,7 @@ export default function KontakPage(): React.ReactElement {
                       href={googleMapsViewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:border-[#4A0810] hover:bg-stone-50"
+                      className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl border border-[#4A0810]/25 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4A0810] shadow-2xs transition-all duration-200 hover:border-[#4A0810] hover:bg-stone-50"
                     >
                       <FontAwesomeIcon
                         icon={faMapMarkerAlt}
@@ -415,7 +413,7 @@ export default function KontakPage(): React.ReactElement {
                     <button
                       type="button"
                       onClick={handleCopyAddress}
-                      className={`inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] border px-4 py-2 text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 cursor-pointer ${
                         copied
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                           : 'border-[#4A0810]/25 bg-white text-[#4A0810] hover:border-[#4A0810] hover:bg-stone-50'
@@ -430,7 +428,7 @@ export default function KontakPage(): React.ReactElement {
                   </div>
                 </div>
 
-                <div className="group relative h-80 sm:h-96 w-full overflow-hidden rounded-[12px] border border-[#4A0810]/20 bg-stone-100">
+                <div className="group relative h-80 sm:h-96 w-full overflow-hidden rounded-xl border border-[#4A0810]/20 bg-stone-100">
                   <iframe
                     title="Pusat Oleh-Oleh Khas Banyuwangi Surya Snack"
                     src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1778.0674498492522!2d114.35055334475906!3d-8.22083597406677!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd1454c95cde09f%3A0x39d4a19b8f537844!2sOleh-oleh%20khas%20Banyuwangi%20Surya%20Snack!5e0!3m2!1sen!2sid!4v1795052457538!5m2!1sen!2sid"
@@ -447,7 +445,7 @@ export default function KontakPage(): React.ReactElement {
                     href={googleMapsViewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute bottom-3 right-3 flex items-center gap-2 min-h-[38px] rounded-[10px] bg-white border border-[#4A0810]/25 px-3.5 py-2 text-xs font-semibold text-[#4A0810] shadow-md transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
+                    className="absolute bottom-3 right-3 flex items-center gap-2 min-h-9.5 rounded-xl bg-white border border-[#4A0810]/25 px-3.5 py-2 text-xs font-semibold text-[#4A0810] shadow-md transition-all duration-200 hover:bg-[#4A0810] hover:text-white"
                   >
                     <FontAwesomeIcon
                       icon={faDirections}
@@ -458,9 +456,8 @@ export default function KontakPage(): React.ReactElement {
                 </div>
               </div>
 
-              {/* Keunggulan Lokasi Strategis */}
-              <div className="flex items-start gap-4 rounded-[16px] border border-[#4A0810]/20 bg-white p-5 sm:p-6 shadow-2xs">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#4A0810] text-white">
+              <div className="flex items-start gap-4 rounded-2xl border border-[#4A0810]/20 bg-white p-5 sm:p-6 shadow-2xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4A0810] text-white">
                   <FontAwesomeIcon
                     icon={faCircleQuestion}
                     className="h-4 w-4"
@@ -477,9 +474,8 @@ export default function KontakPage(): React.ReactElement {
               </div>
             </div>
 
-            {/* KOLOM KANAN: KONTAK & JAM OPERASIONAL */}
             <div className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 min-w-0">
-              <div className="space-y-4 rounded-[16px] border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
+              <div className="space-y-4 rounded-2xl border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
                 <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
                   <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
                   {t.quickServiceTag}
@@ -489,14 +485,13 @@ export default function KontakPage(): React.ReactElement {
                   {t.contactDirectTitle}
                 </h3>
 
-                {/* WhatsApp 1 */}
                 <a
                   href={`https://wa.me/${waNumber}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
+                  className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
                     <FontAwesomeIcon icon={faWhatsapp} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -513,15 +508,14 @@ export default function KontakPage(): React.ReactElement {
                   />
                 </a>
 
-                {/* WhatsApp 2 */}
                 {contactData.whatsapp2 && (
                   <a
                     href={`https://wa.me/${secondaryWa}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
+                    className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#15803D] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
                       <FontAwesomeIcon icon={faWhatsapp} className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -539,14 +533,13 @@ export default function KontakPage(): React.ReactElement {
                   </a>
                 )}
 
-                {/* Instagram */}
                 <a
                   href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
+                  className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
                     <FontAwesomeIcon icon={faInstagram} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -563,14 +556,13 @@ export default function KontakPage(): React.ReactElement {
                   />
                 </a>
 
-                {/* TikTok */}
                 <a
                   href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 rounded-[12px] border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
+                  className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                 >
-                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#4A0810] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4A0810] text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
                     <FontAwesomeIcon icon={faTiktok} className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -588,10 +580,9 @@ export default function KontakPage(): React.ReactElement {
                 </a>
               </div>
 
-              {/* JAM OPERASIONAL */}
-              <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-6 sm:p-8 text-white shadow-xs">
+              <div className="relative overflow-hidden rounded-2xl bg-[#4A0810] p-6 sm:p-8 text-white shadow-xs">
                 <div className="relative flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-white">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                     <FontAwesomeIcon icon={faClock} className="h-5 w-5" />
                   </div>
                   <div>
@@ -622,7 +613,7 @@ export default function KontakPage(): React.ReactElement {
                     </span>
                   </div>
 
-                  <div className="mt-4 rounded-[10px] bg-white/15 p-3 text-center text-xs text-white/90">
+                  <div className="mt-4 rounded-xl bg-white/15 p-3 text-center text-xs text-white/90">
                     <FontAwesomeIcon
                       icon={faShieldHalved}
                       className="mr-1.5 h-3.5 w-3.5 inline"
@@ -656,7 +647,7 @@ export default function KontakPage(): React.ReactElement {
               return (
                 <div
                   key={idx}
-                  className={`overflow-hidden rounded-[16px] border transition-all duration-300 ${
+                  className={`overflow-hidden rounded-2xl border transition-all duration-300 ${
                     isOpen
                       ? 'border-[#4A0810]/40 bg-white shadow-xs'
                       : 'border-[#4A0810]/20 bg-white hover:border-[#4A0810]/40'
@@ -665,7 +656,7 @@ export default function KontakPage(): React.ReactElement {
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full min-h-[52px] items-center justify-between gap-4 px-5 py-4 text-left md:px-6 cursor-pointer"
+                    className="flex w-full min-h-13 items-center justify-between gap-4 px-5 py-4 text-left md:px-6 cursor-pointer"
                   >
                     <span className="font-['Plus_Jakarta_Sans',sans-serif] text-sm font-bold text-[#4A0810] md:text-base">
                       {faq.q}
@@ -696,7 +687,7 @@ export default function KontakPage(): React.ReactElement {
 
         {/* ===== CTA AKHIR ===== */}
         <section>
-          <div className="relative overflow-hidden rounded-[16px] bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
+          <div className="relative overflow-hidden rounded-2xl bg-[#4A0810] p-8 sm:p-12 text-center shadow-xs">
             <div className="relative z-10 mx-auto max-w-2xl space-y-4">
               <div className="flex justify-center gap-3">
                 <FontAwesomeIcon
@@ -719,7 +710,7 @@ export default function KontakPage(): React.ReactElement {
               <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
                 <Link
                   href="/katalog"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl bg-white px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#4A0810] transition-all duration-200 hover:bg-stone-100 shadow-2xs"
                 >
                   <span>{t.exploreBtn}</span>
                   <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
@@ -728,7 +719,7 @@ export default function KontakPage(): React.ReactElement {
                   href={`https://wa.me/${waNumber}?text=${encodeURIComponent(t.waDefaultMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-[10px] bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
+                  className="inline-flex items-center justify-center gap-2 min-h-10.5 rounded-xl bg-[#15803D] hover:bg-[#166534] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-2xs"
                 >
                   <FontAwesomeIcon icon={faWhatsapp} className="h-4 w-4" />
                   <span>{t.chatAdminBtn}</span>
