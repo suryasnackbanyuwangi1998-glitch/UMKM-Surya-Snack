@@ -1,9 +1,8 @@
 // src/app/page.tsx
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
@@ -23,15 +22,14 @@ import type { Product } from "@/types";
 type StoreSettingsRecord = Record<string, any>;
 type CategoryFilter = "semua" | "makanan" | "minuman";
 
-const DEFAULT_HERO_IMAGE =
-  "https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=1000";
+const STORE_SETTINGS_CACHE_KEY = "surya_snack_store_settings_v1";
 
-const DEFAULT_HERITAGE_IMAGE =
-  "https://images.unsplash.com/photo-1556910103-1c02745aae4d?q=80&w=600";
+const DEFAULT_HERO_IMAGE = "/images/hero-branding.jpg";
+const DEFAULT_HERITAGE_IMAGE = "/images/heritage-branding.jpg";
 
 const DEFAULTS = {
   id: {
-    storeLabel: "Oleh-Oleh Khas Banyuwangi • Est. 1998",
+    storeLabel: "Oleh - Oleh Khas Banyuwangi",
     heroTitle: "Cita Rasa Legendaris Khas Banyuwangi",
     heroDesc:
       "Mengangkat kelezatan resep pusaka leluhur tanah Blambangan, disajikan khusus dalam balutan kualitas artisan yang renyah dan penuh kenangan.",
@@ -44,19 +42,46 @@ const DEFAULTS = {
       "Berawal dari dapur rumahan di Banyuwangi, Surya Snack tumbuh dengan memegang teguh prinsip keaslian resep leluhur.",
   },
   en: {
-    storeLabel: "Authentic Banyuwangi Delicacies • Est. 1998",
-    heroTitle: "Timeless Taste of Banyuwangi",
+    storeLabel: "Banyuwangi Souvenirs",
+    heroTitle: "The Legendary Flavors of Banyuwangi",
     heroDesc:
-      "Bringing heritage recipes from Blambangan to life with artisan quality that is crispy and full of nostalgia.",
+      "Bringing out the deliciousness of the heirloom recipes of the land of Blambangan, specially presented with crispy, memorable artisan quality.",
     quoteText:
-      "Recipes may be passed down, yet sincerity of taste is the secret that has never changed since 1998.",
+      "Recipes may be passed down, but the authenticity of flavor is the secret that has never changed since 1998.",
     quoteAuthor: "— SURYA SNACK",
-    heritageTitle: "Honoring Tradition, Crafting Flavor",
-    heritageSubtitle: "✦ Heritage & Dedication ✦",
+    heritageTitle: "Preserving Traditions, Sculpting Flavors",
+    heritageSubtitle: "✦ History & Dedication ✦",
     heritageDesc:
-      "Starting from a home kitchen in Banyuwangi, Surya Snack grew by holding firmly to the authenticity of ancestral recipes.",
+      "Starting from a home kitchen in Banyuwangi, Surya Snack has grown by adhering to the principle of preserving the authenticity of traditional recipes.",
   },
 };
+
+function cleanText(val: unknown, fallback: string): string {
+  if (typeof val !== "string") return fallback;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+function readCachedStoreSettings(): StoreSettingsRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORE_SETTINGS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedStoreSettings(data: StoreSettingsRecord | null) {
+  if (typeof window === "undefined" || !data) return;
+  try {
+    window.localStorage.setItem(STORE_SETTINGS_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Abaikan jika storage penuh atau diblokir browser
+  }
+}
 
 function normalizeImageUrl(
   url?: string | null,
@@ -99,96 +124,6 @@ function normalizeProductCategory(rawCategory: unknown): "makanan" | "minuman" {
     return "minuman";
   }
   return "makanan";
-}
-
-interface TypewriterTextProps {
-  text: string;
-  active?: boolean;
-  speedMs?: number;
-  startDelayMs?: number;
-  showCursor?: boolean;
-  className?: string;
-  onComplete?: () => void;
-}
-
-function TypewriterText({
-  text,
-  active = true,
-  speedMs = 45,
-  startDelayMs = 0,
-  showCursor = false,
-  className = "",
-  onComplete,
-}: TypewriterTextProps) {
-  const [displayed, setDisplayed] = useState("");
-  const [done, setDone] = useState(false);
-  const completedRef = useRef(false);
-
-  useEffect(() => {
-    completedRef.current = false;
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (!active) {
-      setDisplayed("");
-      setDone(false);
-      return;
-    }
-
-    if (prefersReducedMotion || !text) {
-      setDisplayed(text);
-      setDone(true);
-      completedRef.current = true;
-      onComplete?.();
-      return;
-    }
-
-    setDisplayed("");
-    setDone(false);
-
-    let index = 0;
-    let intervalId: number | null = null;
-
-    const delayId = window.setTimeout(() => {
-      intervalId = window.setInterval(() => {
-        index += 1;
-        setDisplayed(text.slice(0, index));
-
-        if (index >= text.length) {
-          if (intervalId !== null) {
-            window.clearInterval(intervalId);
-          }
-          setDone(true);
-          if (!completedRef.current) {
-            completedRef.current = true;
-            onComplete?.();
-          }
-        }
-      }, speedMs);
-    }, startDelayMs);
-
-    return () => {
-      window.clearTimeout(delayId);
-      if (intervalId !== null) {
-        window.clearInterval(intervalId);
-      }
-    };
-  }, [text, active, speedMs, startDelayMs, onComplete]);
-
-  return (
-    <span className={className}>
-      {displayed}
-      {showCursor && active && !done && (
-        <span
-          aria-hidden="true"
-          className="inline-block w-0.5 h-[0.9em] ml-0.5 align-middle bg-[#4A0810] animate-pulse motion-reduce:animate-none"
-        />
-      )}
-    </span>
-  );
 }
 
 interface RevealOnScrollProps {
@@ -248,153 +183,127 @@ function RevealOnScroll({
   );
 }
 
+function buildContentFromSettings(
+  currentLang: "id" | "en",
+  dbData: StoreSettingsRecord | null
+) {
+  const rawHeroImg =
+    dbData &&
+    (dbData.hero_image_url ||
+      dbData.hero_bg_url ||
+      dbData.banner_image_url ||
+      dbData.image_url);
+  const resolvedHeroBgUrl = normalizeImageUrl(rawHeroImg, DEFAULT_HERO_IMAGE);
+
+  const rawHeritageImg =
+    dbData && (dbData.heritage_image_url || dbData.about_image_url);
+  const resolvedHeritageUrl = normalizeImageUrl(
+    rawHeritageImg,
+    DEFAULT_HERITAGE_IMAGE
+  );
+
+  if (currentLang === "en") {
+    const en = DEFAULTS.en;
+    return {
+      storeLabel: cleanText(
+        dbData?.store_label_en ?? dbData?.store_label,
+        en.storeLabel
+      ),
+      hero: {
+        title: cleanText(
+          dbData?.hero_title_en ?? dbData?.hero_title,
+          en.heroTitle
+        ),
+        desc: cleanText(
+          dbData?.hero_desc_en ?? dbData?.hero_desc,
+          en.heroDesc
+        ),
+        bgUrl: resolvedHeroBgUrl,
+      },
+      quote: {
+        text: cleanText(
+          dbData?.quote_text_en ?? dbData?.quote_text,
+          en.quoteText
+        ),
+        author: cleanText(
+          dbData?.quote_author_en ?? dbData?.quote_author,
+          en.quoteAuthor
+        ),
+      },
+      heritage: {
+        title: cleanText(
+          dbData?.heritage_title_en ?? dbData?.heritage_title,
+          en.heritageTitle
+        ),
+        subtitle: cleanText(
+          dbData?.heritage_subtitle_en ?? dbData?.heritage_subtitle,
+          en.heritageSubtitle
+        ),
+        desc: cleanText(
+          dbData?.heritage_desc_en ?? dbData?.heritage_desc,
+          en.heritageDesc
+        ),
+        image_url: resolvedHeritageUrl,
+      },
+    };
+  }
+
+  const id = DEFAULTS.id;
+  return {
+    storeLabel: cleanText(dbData?.store_label, id.storeLabel),
+    hero: {
+      title: cleanText(dbData?.hero_title, id.heroTitle),
+      desc: cleanText(dbData?.hero_desc, id.heroDesc),
+      bgUrl: resolvedHeroBgUrl,
+    },
+    quote: {
+      text: cleanText(dbData?.quote_text, id.quoteText),
+      author: cleanText(dbData?.quote_author, id.quoteAuthor),
+    },
+    heritage: {
+      title: cleanText(dbData?.heritage_title, id.heritageTitle),
+      subtitle: cleanText(dbData?.heritage_subtitle, id.heritageSubtitle),
+      desc: cleanText(dbData?.heritage_desc, id.heritageDesc),
+      image_url: resolvedHeritageUrl,
+    },
+  };
+}
+
 export default function HomePage() {
   const { getWaLink } = useStoreContact();
   const { lang, t } = useLanguage();
-  const [imageSettled, setImageSettled] = useState(false);
-  const [showCtaButtons, setShowCtaButtons] = useState(false);
-  const [labelDone, setLabelDone] = useState(false);
-  const [titleDone, setTitleDone] = useState(false);
+
+  const initialContent = useMemo(
+    () => buildContentFromSettings(lang, null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("semua");
   const [storeSettings, setStoreSettings] = useState<StoreSettingsRecord | null>(
     null
   );
-  const [isLoadingSettings, setIsLoadingSettings] = useState(true);
 
-  const [storeLabel, setStoreLabel] = useState<string>(DEFAULTS.id.storeLabel);
-  const [heroData, setHeroData] = useState({
-    title: DEFAULTS.id.heroTitle,
-    desc: DEFAULTS.id.heroDesc,
-    bgUrl: DEFAULT_HERO_IMAGE,
-  });
-  const [quoteData, setQuoteData] = useState({
-    text: DEFAULTS.id.quoteText,
-    author: DEFAULTS.id.quoteAuthor,
-  });
-  const [heritage, setHeritage] = useState({
-    title: DEFAULTS.id.heritageTitle,
-    subtitle: DEFAULTS.id.heritageSubtitle,
-    desc: DEFAULTS.id.heritageDesc,
-    image_url: DEFAULT_HERITAGE_IMAGE,
-  });
+  const [storeLabel, setStoreLabel] = useState<string>(initialContent.storeLabel);
+  const [heroData, setHeroData] = useState(initialContent.hero);
+  const [quoteData, setQuoteData] = useState(initialContent.quote);
+  const [heritage, setHeritage] = useState(initialContent.heritage);
 
   useEffect(() => {
-    setLabelDone(false);
-    setTitleDone(false);
-  }, [lang, storeLabel, heroData.title, heroData.desc]);
-
-  const handleLabelComplete = useCallback(() => {
-    setLabelDone(true);
-  }, []);
-
-  const handleTitleComplete = useCallback(() => {
-    setTitleDone(true);
-  }, []);
-
-  useEffect(() => {
-    if (isLoadingSettings) return;
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReducedMotion) {
-      setImageSettled(true);
-      setShowCtaButtons(true);
-      return;
+    const cached = readCachedStoreSettings();
+    if (cached) {
+      setStoreSettings(cached);
     }
-
-    setImageSettled(false);
-    const raf = window.requestAnimationFrame(() => {
-      setImageSettled(true);
-    });
-
-    const ctaTimer = window.setTimeout(() => {
-      setShowCtaButtons(true);
-    }, 360);
-
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.clearTimeout(ctaTimer);
-    };
-  }, [heroData.bgUrl, isLoadingSettings]);
-
-  const syncContentByLanguage = useCallback(
-    (currentLang: "id" | "en", dbData: StoreSettingsRecord | null) => {
-      const rawHeroImg =
-        dbData &&
-        (dbData.hero_image_url ||
-          dbData.hero_bg_url ||
-          dbData.banner_image_url ||
-          dbData.image_url);
-      const resolvedHeroBgUrl = normalizeImageUrl(rawHeroImg, DEFAULT_HERO_IMAGE);
-
-      const rawHeritageImg =
-        dbData && (dbData.heritage_image_url || dbData.about_image_url);
-      const resolvedHeritageUrl = normalizeImageUrl(
-        rawHeritageImg,
-        DEFAULT_HERITAGE_IMAGE
-      );
-
-      if (currentLang === "en") {
-        const en = DEFAULTS.en;
-        setStoreLabel(
-          (dbData && (dbData.store_label_en || dbData.store_label)) || en.storeLabel
-        );
-        setHeroData({
-          title:
-            (dbData && (dbData.hero_title_en || dbData.hero_title)) || en.heroTitle,
-          desc: (dbData && (dbData.hero_desc_en || dbData.hero_desc)) || en.heroDesc,
-          bgUrl: resolvedHeroBgUrl,
-        });
-        setQuoteData({
-          text:
-            (dbData && (dbData.quote_text_en || dbData.quote_text)) || en.quoteText,
-          author:
-            (dbData && (dbData.quote_author_en || dbData.quote_author)) ||
-            en.quoteAuthor,
-        });
-        setHeritage({
-          title:
-            (dbData && (dbData.heritage_title_en || dbData.heritage_title)) ||
-            en.heritageTitle,
-          subtitle:
-            (dbData && (dbData.heritage_subtitle_en || dbData.heritage_subtitle)) ||
-            en.heritageSubtitle,
-          desc:
-            (dbData && (dbData.heritage_desc_en || dbData.heritage_desc)) ||
-            en.heritageDesc,
-          image_url: resolvedHeritageUrl,
-        });
-        return;
-      }
-
-      const id = DEFAULTS.id;
-      setStoreLabel((dbData && dbData.store_label) || id.storeLabel);
-      setHeroData({
-        title: (dbData && dbData.hero_title) || id.heroTitle,
-        desc: (dbData && dbData.hero_desc) || id.heroDesc,
-        bgUrl: resolvedHeroBgUrl,
-      });
-      setQuoteData({
-        text: (dbData && dbData.quote_text) || id.quoteText,
-        author: (dbData && dbData.quote_author) || id.quoteAuthor,
-      });
-      setHeritage({
-        title: (dbData && dbData.heritage_title) || id.heritageTitle,
-        subtitle: (dbData && dbData.heritage_subtitle) || id.heritageSubtitle,
-        desc: (dbData && dbData.heritage_desc) || id.heritageDesc,
-        image_url: resolvedHeritageUrl,
-      });
-    },
-    []
-  );
+  }, []);
 
   useEffect(() => {
-    syncContentByLanguage(lang, storeSettings);
-  }, [lang, storeSettings, syncContentByLanguage]);
+    const next = buildContentFromSettings(lang, storeSettings);
+    setStoreLabel(next.storeLabel);
+    setHeroData(next.hero);
+    setQuoteData(next.quote);
+    setHeritage(next.heritage);
+  }, [lang, storeSettings]);
 
   useEffect(() => {
     let isMounted = true;
@@ -410,14 +319,12 @@ export default function HomePage() {
         if (!isMounted) return;
 
         if (!error && data) {
-          setStoreSettings(data as StoreSettingsRecord);
+          const typed = data as StoreSettingsRecord;
+          writeCachedStoreSettings(typed);
+          setStoreSettings(typed);
         }
       } catch (err) {
         console.error("Gagal memuat pengaturan toko di beranda:", err);
-      } finally {
-        if (isMounted) {
-          setIsLoadingSettings(false);
-        }
       }
     }
 
@@ -435,7 +342,9 @@ export default function HomePage() {
         },
         (payload) => {
           if (payload.new && isMounted) {
-            setStoreSettings(payload.new as StoreSettingsRecord);
+            const typed = payload.new as StoreSettingsRecord;
+            writeCachedStoreSettings(typed);
+            setStoreSettings(typed);
           }
         }
       )
@@ -482,13 +391,7 @@ export default function HomePage() {
   const heritageParts = heritage.title.split(/[,–]/);
 
   const ctaButtonsElement = (
-    <div
-      className={`flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1 transition-all duration-500 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
-        showCtaButtons
-          ? "opacity-100 translate-y-0"
-          : "opacity-0 translate-y-3 pointer-events-none"
-      }`}
-    >
+    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
       <Link
         href="/katalog"
         className="group inline-flex items-center justify-center gap-2.5 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#4A0810] hover:bg-[#32040A] active:scale-[0.99] text-white text-sm font-semibold transition-all duration-200 shadow-xs hover:shadow-sm cursor-pointer"
@@ -530,66 +433,39 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs max-w-full">
                 <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
                 <span className="text-xs font-semibold text-[#4A0810] wrap-break-word">
-                  <TypewriterText
-                    text={storeLabel}
-                    active={true}
-                    speedMs={45}
-                    showCursor={!labelDone}
-                    onComplete={handleLabelComplete}
-                  />
+                  {storeLabel}
                 </span>
               </div>
 
               <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[26px] sm:text-[34px] lg:text-[36px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight wrap-break-word">
-                <TypewriterText
-                  text={heroData.title}
-                  active={labelDone}
-                  speedMs={55}
-                  startDelayMs={120}
-                  showCursor={labelDone && !titleDone}
-                  onComplete={handleTitleComplete}
-                />
+                {heroData.title}
               </h1>
 
               <p className="text-[14px] sm:text-[15px] text-[#4A0810]/85 leading-[1.6] max-w-xl wrap-break-word">
-                <TypewriterText
-                  text={heroData.desc}
-                  active={titleDone}
-                  speedMs={28}
-                  startDelayMs={140}
-                  showCursor={titleDone}
-                />
+                {heroData.desc}
               </p>
 
               <div className="hidden lg:block">{ctaButtonsElement}</div>
             </div>
 
             <div className="order-2 lg:order-0 lg:col-span-6 min-w-0">
-              <div className="group relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-stone-100 border border-[#4A0810]/20 shadow-sm transition-shadow duration-300 hover:shadow-md">
-                {isLoadingSettings ? (
-                  <div className="w-full h-full animate-pulse bg-stone-200" />
-                ) : (
-                  <Image
-                    src={heroData.bgUrl || DEFAULT_HERO_IMAGE}
-                    alt="Produk Unggulan Surya Snack Banyuwangi"
-                    fill
-                    priority
-                    loading="eager"
-                    unoptimized
-                    onError={() => {
-                      if (heroData.bgUrl !== DEFAULT_HERO_IMAGE) {
-                        setHeroData((prev) => ({
-                          ...prev,
-                          bgUrl: DEFAULT_HERO_IMAGE,
-                        }));
-                      }
-                    }}
-                    className={`object-cover transition-transform duration-500 ease-out motion-reduce:transition-none motion-reduce:scale-100 ${
-                      imageSettled ? "scale-100" : "scale-105"
-                    } group-hover:scale-[1.02]`}
-                  />
-                )}
-                <div className="absolute bottom-3 left-3 right-3 sm:right-auto max-w-[calc(100%-24px)] bg-white/95 backdrop-blur-xs border border-[#4A0810]/25 rounded-full px-3.5 py-1.5 inline-flex items-center gap-2 shadow-2xs transition-transform duration-300 group-hover:-translate-y-0.5">
+              <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-stone-100 border border-[#4A0810]/20 shadow-sm">
+                <img
+                  src={heroData.bgUrl || DEFAULT_HERO_IMAGE}
+                  alt="Produk Unggulan Surya Snack Banyuwangi"
+                  decoding="sync"
+                  fetchPriority="high"
+                  onError={() => {
+                    if (heroData.bgUrl !== DEFAULT_HERO_IMAGE) {
+                      setHeroData((prev) => ({
+                        ...prev,
+                        bgUrl: DEFAULT_HERO_IMAGE,
+                      }));
+                    }
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-3 left-3 right-3 sm:right-auto max-w-[calc(100%-24px)] bg-white/95 border border-[#4A0810]/25 rounded-full px-3.5 py-1.5 inline-flex items-center gap-2 shadow-2xs">
                   <FontAwesomeIcon
                     icon={faBagShopping}
                     className="w-3.5 h-3.5 text-[#4A0810] shrink-0"
@@ -707,7 +583,7 @@ export default function HomePage() {
               <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-[22px] sm:text-[24px] font-bold text-white leading-[1.3]">
                 {hasHeritageSplit && heritageParts.length > 1 ? (
                   <>
-                    {heritageParts[0]},{" "}
+                    {heritageParts[0].trim()},{" "}
                     <span className="block text-white/95 mt-1">
                       {heritageParts[1].trim()}
                     </span>
@@ -735,28 +611,21 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-4 relative min-h-64 sm:min-h-80 bg-stone-100 overflow-hidden group">
-            {isLoadingSettings ? (
-              <div className="w-full h-full animate-pulse bg-stone-200" />
-            ) : (
-              <Image
-                src={heritage.image_url || DEFAULT_HERITAGE_IMAGE}
-                alt="Proses Pembuatan Tradisional Surya Snack"
-                fill
-                priority
-                loading="eager"
-                unoptimized
-                onError={() => {
-                  if (heritage.image_url !== DEFAULT_HERITAGE_IMAGE) {
-                    setHeritage((prev) => ({
-                      ...prev,
-                      image_url: DEFAULT_HERITAGE_IMAGE,
-                    }));
-                  }
-                }}
-                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-              />
-            )}
+          <div className="lg:col-span-4 relative min-h-64 sm:min-h-80 bg-stone-100 overflow-hidden">
+            <img
+              src={heritage.image_url || DEFAULT_HERITAGE_IMAGE}
+              alt="Proses Pembuatan Tradisional Surya Snack"
+              decoding="sync"
+              onError={() => {
+                if (heritage.image_url !== DEFAULT_HERITAGE_IMAGE) {
+                  setHeritage((prev) => ({
+                    ...prev,
+                    image_url: DEFAULT_HERITAGE_IMAGE,
+                  }));
+                }
+              }}
+              className="w-full h-full object-cover"
+            />
           </div>
 
           <div className="lg:col-span-3 p-6 sm:p-8 bg-white text-[#4A0810] flex flex-col justify-center space-y-4 border-t lg:border-t-0 lg:border-l border-[#4A0810]/20">
