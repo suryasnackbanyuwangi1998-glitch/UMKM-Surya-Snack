@@ -10,7 +10,6 @@ import {
   faPlus,
   faTrashCan,
   faBoxesStacked,
-  faSpinner,
   faCheckCircle,
   faArrowLeft,
   faPenToSquare,
@@ -23,6 +22,107 @@ import {
 import type { Product } from "@/types";
 
 type CategoryFilter = "Semua" | "Makanan" | "Minuman";
+
+const FALLBACK_PRODUCT_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+      <rect width="400" height="300" fill="#F3ECE0"/>
+      <text x="200" y="145" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#4A0810">SURYA SNACK</text>
+      <text x="200" y="170" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#8C5613">Gambar Belum Tersedia</text>
+    </svg>`
+  );
+
+function extractDriveFileId(url: string): string | null {
+  const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) return fileMatch[1];
+
+  const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3Match?.[1]) return lh3Match[1];
+
+  const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (
+    (url.includes("drive.google.com") || url.includes("googleusercontent.com")) &&
+    idParamMatch?.[1]
+  ) {
+    return idParamMatch[1];
+  }
+
+  return null;
+}
+
+function getRawProductImage(item: any): string {
+  if (!item || typeof item !== "object") return "";
+  const firstVariantImg =
+    Array.isArray(item.variants) && item.variants.length > 0
+      ? item.variants[0]?.image_url || item.variants[0]?.image || ""
+      : "";
+
+  const raw =
+    item.image_url ||
+    item.image ||
+    item.img_url ||
+    item.thumbnail ||
+    firstVariantImg ||
+    "";
+
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function buildProductImageCandidates(item: any): string[] {
+  const raw = getRawProductImage(item);
+  const candidates: string[] = [];
+
+  if (raw) {
+    const driveId = extractDriveFileId(raw);
+    if (driveId) {
+      candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
+      candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`);
+      candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
+    } else if (
+      raw.startsWith("http://") ||
+      raw.startsWith("https://") ||
+      raw.startsWith("/") ||
+      raw.startsWith("data:")
+    ) {
+      candidates.push(raw);
+    }
+  }
+
+  candidates.push(FALLBACK_PRODUCT_IMG);
+  return Array.from(new Set(candidates));
+}
+
+function ProductThumb({
+  item,
+  className = "",
+}: {
+  item: any;
+  className?: string;
+}) {
+  const candidates = React.useMemo(() => buildProductImageCandidates(item), [item]);
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    setIdx(0);
+  }, [candidates]);
+
+  const src = candidates[idx] || FALLBACK_PRODUCT_IMG;
+
+  return (
+    <img
+      src={src}
+      alt={item?.name || "Produk"}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (idx + 1 < candidates.length) {
+          setIdx((prev) => prev + 1);
+        }
+      }}
+      className={className}
+    />
+  );
+}
 
 function isProductBestSeller(item: any): boolean {
   return (
@@ -97,6 +197,25 @@ export default function AdminProdukPage() {
     setCurrentPage(1);
   }, [searchQuery, categoryFilter]);
 
+  // Cegah perubahan nilai numerik saat halaman di-scroll di input angka manapun
+  useEffect(() => {
+    const handleWheelOnNumberInput = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement &&
+        target.type === "number" &&
+        document.activeElement === target
+      ) {
+        target.blur();
+      }
+    };
+
+    window.addEventListener("wheel", handleWheelOnNumberInput, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", handleWheelOnNumberInput);
+    };
+  }, []);
+
   const handleOpenAddModal = () => {
     router.push("/admin/produk/tambah");
   };
@@ -114,7 +233,11 @@ export default function AdminProdukPage() {
       alert("ID produk tidak valid.");
       return;
     }
-    if (!confirm("Apakah Anda yakin ingin menghapus produk ini dari katalog Surya Snack?")) {
+    if (
+      !confirm(
+        "Apakah Anda yakin ingin menghapus produk ini dari katalog Surya Snack?"
+      )
+    ) {
       return;
     }
 
@@ -152,7 +275,6 @@ export default function AdminProdukPage() {
         ? String(item.id).trim().toLowerCase()
         : "";
 
-    // 1. Cek kecocokan ID persis terlebih dahulu
     const exactIdMatches = categoryFilteredProducts.filter(
       (item: any) => getItemId(item) === targetQuery
     );
@@ -160,7 +282,6 @@ export default function AdminProdukPage() {
       return exactIdMatches;
     }
 
-    // 2. Cek kecocokan ID yang mengandung targetQuery
     const partialIdMatches = categoryFilteredProducts.filter((item: any) =>
       getItemId(item).includes(targetQuery)
     );
@@ -168,12 +289,10 @@ export default function AdminProdukPage() {
       return partialIdMatches;
     }
 
-    // Jika memakai awalan "id:" tetapi tidak ada ID yang cocok, kembalikan kosong
     if (idPrefixMatch) {
       return [];
     }
 
-    // 3. Jika tidak ada ID yang cocok, cari pada nama, kategori, kemasan, atau best seller reason
     return categoryFilteredProducts.filter((item: any) => {
       const reason = getBestSellerReason(item).toLowerCase();
       const packaging = getPackagingLabel(item).toLowerCase();
@@ -191,7 +310,10 @@ export default function AdminProdukPage() {
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const currentProducts = filteredProducts.slice(startIndex, startIndex + itemsPerPage);
+  const currentProducts = filteredProducts.slice(
+    startIndex,
+    startIndex + itemsPerPage
+  );
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-290 mx-auto space-y-6 bg-[#FAF7F2] min-h-full text-[#231914] font-['Plus_Jakarta_Sans',sans-serif] transition-all duration-500 ease-out">
@@ -202,7 +324,10 @@ export default function AdminProdukPage() {
             href="/admin/dashboard"
             className="inline-flex items-center gap-1.5 min-h-11 text-xs font-semibold text-[#4A0810] hover:text-[#B45309] transition-colors"
           >
-            <FontAwesomeIcon icon={faArrowLeft} className="w-3.5 h-3.5 shrink-0" />
+            <FontAwesomeIcon
+              icon={faArrowLeft}
+              className="w-3.5 h-3.5 shrink-0"
+            />
             <span>Kembali ke Etalase Admin</span>
           </Link>
           <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-[#B45309]">
@@ -212,7 +337,9 @@ export default function AdminProdukPage() {
             Manajemen Katalog Produk
           </h1>
           <p className="text-xs sm:text-[13px] text-[#6E5E53] leading-relaxed max-w-2xl">
-            Atur koleksi makanan dan minuman khas Banyuwangi, detail kemasan (seperti Mika pada Bagiak 500g dan aneka kripik), harga referensi, serta sajian unggulan.
+            Atur koleksi makanan dan minuman khas Banyuwangi, detail kemasan
+            (seperti Mika pada Bagiak 500g dan aneka kripik), harga referensi,
+            serta sajian unggulan.
           </p>
         </div>
 
@@ -221,14 +348,20 @@ export default function AdminProdukPage() {
           onClick={handleOpenAddModal}
           className="min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-5 py-3 rounded-xl transition-all duration-300 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex items-center justify-center gap-2 w-full sm:w-fit shrink-0 cursor-pointer"
         >
-          <FontAwesomeIcon icon={faPlus} className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+          <FontAwesomeIcon
+            icon={faPlus}
+            className="w-3.5 h-3.5 text-amber-200 shrink-0"
+          />
           <span>Tambah Produk</span>
         </button>
       </div>
 
       {successMsg && (
         <div className="bg-[#FFFFFF] border border-[#B45309] text-[#231914] px-4 py-3 rounded-xl shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] text-xs font-semibold flex items-center gap-2.5">
-          <FontAwesomeIcon icon={faCheckCircle} className="w-4 h-4 text-[#15803D] shrink-0" />
+          <FontAwesomeIcon
+            icon={faCheckCircle}
+            className="w-4 h-4 text-[#15803D] shrink-0"
+          />
           <span>{successMsg}</span>
         </div>
       )}
@@ -238,8 +371,13 @@ export default function AdminProdukPage() {
         <div className="p-5 sm:p-6 border-b border-[#E6D7BE] space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <h2 className="text-base sm:text-lg font-bold text-[#4A0810] flex items-center gap-2 min-w-0">
-              <FontAwesomeIcon icon={faBoxesStacked} className="w-4 h-4 text-[#B45309] shrink-0" />
-              <span className="truncate">Koleksi Katalog ({filteredProducts.length} produk)</span>
+              <FontAwesomeIcon
+                icon={faBoxesStacked}
+                className="w-4 h-4 text-[#B45309] shrink-0"
+              />
+              <span className="truncate">
+                Koleksi Katalog ({filteredProducts.length} produk)
+              </span>
             </h2>
 
             <div className="relative w-full md:w-80 shrink-0">
@@ -258,7 +396,6 @@ export default function AdminProdukPage() {
             </div>
           </div>
 
-          {/* Tab Kategori (Semua, Makanan, Minuman) */}
           <div className="flex flex-wrap gap-2">
             {(["Semua", "Makanan", "Minuman"] as CategoryFilter[]).map((cat) => {
               const active = categoryFilter === cat;
@@ -303,10 +440,9 @@ export default function AdminProdukPage() {
             {/* Tampilan Kartu Responsif untuk HP & Tablet Kecil (< 768px) */}
             <div className="md:hidden divide-y divide-[#E6D7BE]">
               {currentProducts.map((item: any) => {
-                const displayImg =
-                  item.image_url ||
-                  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
-                const variantCount = Array.isArray(item.variants) ? item.variants.length : 0;
+                const variantCount = Array.isArray(item.variants)
+                  ? item.variants.length
+                  : 0;
                 const bestSeller = isProductBestSeller(item);
                 const bestSellerReason = getBestSellerReason(item);
                 const packagingLabel = getPackagingLabel(item);
@@ -322,14 +458,9 @@ export default function AdminProdukPage() {
                   <div key={item.id} className="p-4 bg-[#FAF7F2]/60 space-y-3">
                     <div className="flex items-start gap-3">
                       <div className="w-20 aspect-4/3 rounded-xl overflow-hidden bg-[#F3ECE0] border border-[#E6D7BE] shrink-0">
-                        <img
-                          src={displayImg}
-                          alt={item.name}
+                        <ProductThumb
+                          item={item}
                           className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
-                          }}
                         />
                       </div>
 
@@ -345,7 +476,10 @@ export default function AdminProdukPage() {
                           )}
                           {item.is_popular && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#B45309]/40 text-[10px] font-semibold text-[#4A0810]">
-                              <FontAwesomeIcon icon={faStar} className="w-2.5 h-2.5 text-[#B45309]" />
+                              <FontAwesomeIcon
+                                icon={faStar}
+                                className="w-2.5 h-2.5 text-[#B45309]"
+                              />
                               <span>Unggulan</span>
                             </span>
                           )}
@@ -391,7 +525,10 @@ export default function AdminProdukPage() {
                         onClick={() => handleOpenEditModal(item)}
                         className="flex-1 min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
                       >
-                        <FontAwesomeIcon icon={faPenToSquare} className="w-3.5 h-3.5 text-[#B45309]" />
+                        <FontAwesomeIcon
+                          icon={faPenToSquare}
+                          className="w-3.5 h-3.5 text-[#B45309]"
+                        />
                         <span>Edit</span>
                       </button>
                       <button
@@ -399,7 +536,10 @@ export default function AdminProdukPage() {
                         onClick={() => handleDelete(item.id)}
                         className="flex-1 min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
                       >
-                        <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+                        <FontAwesomeIcon
+                          icon={faTrashCan}
+                          className="w-3.5 h-3.5"
+                        />
                         <span>Hapus</span>
                       </button>
                     </div>
@@ -424,10 +564,9 @@ export default function AdminProdukPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E6D7BE]/70 text-xs sm:text-sm">
                   {currentProducts.map((item: any) => {
-                    const displayImg =
-                      item.image_url ||
-                      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
-                    const variantCount = Array.isArray(item.variants) ? item.variants.length : 0;
+                    const variantCount = Array.isArray(item.variants)
+                      ? item.variants.length
+                      : 0;
                     const bestSeller = isProductBestSeller(item);
                     const bestSellerReason = getBestSellerReason(item);
                     const packagingLabel = getPackagingLabel(item);
@@ -440,18 +579,16 @@ export default function AdminProdukPage() {
                         : item.category || item.kategori || "Tanpa Kategori";
 
                     return (
-                      <tr key={item.id} className="hover:bg-[#FAF7F2] transition-colors">
+                      <tr
+                        key={item.id}
+                        className="hover:bg-[#FAF7F2] transition-colors"
+                      >
                         <td className="p-4">
                           <div className="flex items-center gap-3.5 min-w-56">
                             <div className="w-16 aspect-4/3 rounded-xl overflow-hidden bg-[#F3ECE0] shrink-0 border border-[#E6D7BE]">
-                              <img
-                                src={displayImg}
-                                alt={item.name}
+                              <ProductThumb
+                                item={item}
                                 className="w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-105"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).src =
-                                    "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
-                                }}
                               />
                             </div>
                             <div className="min-w-0 flex-1 space-y-1">
@@ -493,7 +630,10 @@ export default function AdminProdukPage() {
                           {bestSeller ? (
                             <div className="space-y-1">
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#F3ECE0] text-[#B45309] border border-[#E6D7BE] rounded-full font-bold text-[11px] whitespace-nowrap">
-                                <FontAwesomeIcon icon={faAward} className="w-3 h-3 shrink-0" />
+                                <FontAwesomeIcon
+                                  icon={faAward}
+                                  className="w-3 h-3 shrink-0"
+                                />
                                 <span>Best Seller</span>
                               </span>
                               {bestSellerReason && (
@@ -509,7 +649,10 @@ export default function AdminProdukPage() {
                         <td className="p-4 text-center whitespace-nowrap">
                           {item.is_popular ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-full font-semibold text-xs">
-                              <FontAwesomeIcon icon={faStar} className="w-3 h-3 text-[#B45309]" />
+                              <FontAwesomeIcon
+                                icon={faStar}
+                                className="w-3 h-3 text-[#B45309]"
+                              />
                               <span>Ya</span>
                             </span>
                           ) : (
@@ -523,7 +666,10 @@ export default function AdminProdukPage() {
                               onClick={() => handleOpenEditModal(item)}
                               className="min-h-11 px-3.5 py-2 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                             >
-                              <FontAwesomeIcon icon={faPenToSquare} className="w-3.5 h-3.5 text-[#B45309]" />
+                              <FontAwesomeIcon
+                                icon={faPenToSquare}
+                                className="w-3.5 h-3.5 text-[#B45309]"
+                              />
                               <span>Edit</span>
                             </button>
                             <button
@@ -531,7 +677,10 @@ export default function AdminProdukPage() {
                               onClick={() => handleDelete(item.id)}
                               className="min-h-11 px-3.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                             >
-                              <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+                              <FontAwesomeIcon
+                                icon={faTrashCan}
+                                className="w-3.5 h-3.5"
+                              />
                               <span>Hapus</span>
                             </button>
                           </div>
@@ -546,14 +695,17 @@ export default function AdminProdukPage() {
             {totalPages > 1 && (
               <div className="p-4 border-t border-[#E6D7BE] flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#FAF7F2]">
                 <span className="text-xs text-[#6E5E53]">
-                  Halaman <strong className="text-[#4A0810]">{currentPage}</strong> dari{" "}
+                  Halaman{" "}
+                  <strong className="text-[#4A0810]">{currentPage}</strong> dari{" "}
                   <strong className="text-[#4A0810]">{totalPages}</strong>
                 </span>
 
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    onClick={() =>
+                      setCurrentPage((prev) => Math.max(prev - 1, 1))
+                    }
                     disabled={currentPage === 1}
                     className="min-h-11 px-3 py-1.5 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl text-xs font-semibold text-[#231914] disabled:opacity-40 hover:bg-[#F3ECE0] transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
@@ -561,29 +713,36 @@ export default function AdminProdukPage() {
                     <span>Prev</span>
                   </button>
 
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
-                    <button
-                      type="button"
-                      key={pageNumber}
-                      onClick={() => setCurrentPage(pageNumber)}
-                      className={`min-w-11 min-h-11 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                        currentPage === pageNumber
-                          ? "bg-[#4A0810] text-white"
-                          : "bg-[#FFFFFF] border border-[#E6D7BE] text-[#231914] hover:bg-[#F3ECE0]"
-                      }`}
-                    >
-                      {pageNumber}
-                    </button>
-                  ))}
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                    (pageNumber) => (
+                      <button
+                        type="button"
+                        key={pageNumber}
+                        onClick={() => setCurrentPage(pageNumber)}
+                        className={`min-w-11 min-h-11 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                          currentPage === pageNumber
+                            ? "bg-[#4A0810] text-white"
+                            : "bg-[#FFFFFF] border border-[#E6D7BE] text-[#231914] hover:bg-[#F3ECE0]"
+                        }`}
+                      >
+                        {pageNumber}
+                      </button>
+                    )
+                  )}
 
                   <button
                     type="button"
-                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    onClick={() =>
+                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                    }
                     disabled={currentPage === totalPages}
                     className="min-h-11 px-3 py-1.5 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl text-xs font-semibold text-[#231914] disabled:opacity-40 hover:bg-[#F3ECE0] transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
                     <span>Next</span>
-                    <FontAwesomeIcon icon={faChevronRight} className="w-3 h-3" />
+                    <FontAwesomeIcon
+                      icon={faChevronRight}
+                      className="w-3 h-3"
+                    />
                   </button>
                 </div>
               </div>

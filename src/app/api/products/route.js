@@ -97,7 +97,8 @@ function formatProductForClient(row) {
   const isBestSeller =
     Boolean(row.is_best_seller) ||
     Boolean(row.isBestSeller) ||
-    (typeof row.badge === "string" && row.badge.trim().toLowerCase() === "best seller");
+    (typeof row.badge === "string" &&
+      row.badge.trim().toLowerCase() === "best seller");
 
   const isFeatured = Boolean(row.is_popular) || Boolean(row.isFeatured);
   const bestSellerReason =
@@ -114,6 +115,27 @@ function formatProductForClient(row) {
     keyFeatures: parseKeyFeatures(row.key_features || row.keyFeatures),
     variants: Array.isArray(row.variants) ? row.variants : [],
   };
+}
+
+function buildVariantRows(productId, variants) {
+  return variants.map((v) => ({
+    product_id: productId,
+    name: v.name || v.label || "",
+    price: v.price ? parseFloat(v.price) : 0,
+    stock: v.stock ? parseInt(v.stock, 10) : 0,
+    weight: v.weight || null,
+    origin: v.origin || null,
+    image_url: v.image_url || null,
+    description: v.description || null,
+    ingredients: v.ingredients || null,
+    key_features: v.key_features || null,
+    packaging_standard: v.packaging_standard || null,
+    is_popular: Boolean(v.is_popular),
+    is_best_seller: Boolean(v.is_best_seller ?? v.isBestSeller),
+    best_seller_reason:
+      (v.best_seller_reason ?? v.bestSellerReason ?? "").toString().trim() ||
+      null,
+  }));
 }
 
 export async function GET() {
@@ -152,11 +174,17 @@ export async function POST(request) {
 
     const rawPrice = formData.get("price");
     const price =
-      rawPrice !== null && rawPrice !== "" ? parseFloat(rawPrice.toString()) : null;
+      rawPrice !== null && rawPrice !== ""
+        ? parseFloat(rawPrice.toString())
+        : null;
 
     const category = (formData.get("category") || "Makanan").toString().trim();
-    const weight = formData.get("weight") ? formData.get("weight").toString() : null;
-    const origin = formData.get("origin") ? formData.get("origin").toString() : null;
+    const weight = formData.get("weight")
+      ? formData.get("weight").toString()
+      : null;
+    const origin = formData.get("origin")
+      ? formData.get("origin").toString()
+      : null;
     const stock = formData.get("stock")
       ? parseInt(formData.get("stock").toString(), 10)
       : 0;
@@ -179,7 +207,8 @@ export async function POST(request) {
     const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
 
     const is_popular =
-      formData.get("is_popular") === "true" || formData.get("isFeatured") === "true";
+      formData.get("is_popular") === "true" ||
+      formData.get("isFeatured") === "true";
     const is_active = formData.get("isActive") === "false" ? false : true;
 
     const image_url =
@@ -226,20 +255,7 @@ export async function POST(request) {
 
     // 2. Simpan varian ke tabel "variant_products" jika ada
     if (variants.length > 0) {
-      const variantsToInsert = variants.map((v) => ({
-        product_id: productId,
-        name: v.name || v.label || "",
-        price: v.price ? parseFloat(v.price) : 0,
-        stock: v.stock ? parseInt(v.stock, 10) : 0,
-        weight: v.weight || null,
-        origin: v.origin || null,
-        image_url: v.image_url || null,
-        description: v.description || null,
-        ingredients: v.ingredients || null,
-        key_features: v.key_features || null,
-        packaging_standard: v.packaging_standard || null,
-        is_popular: Boolean(v.is_popular),
-      }));
+      const variantsToInsert = buildVariantRows(productId, variants);
 
       const { error: variantError } = await supabase
         .from("variant_products")
@@ -281,11 +297,17 @@ export async function PUT(request) {
 
     const rawPrice = formData.get("price");
     const price =
-      rawPrice !== null && rawPrice !== "" ? parseFloat(rawPrice.toString()) : null;
+      rawPrice !== null && rawPrice !== ""
+        ? parseFloat(rawPrice.toString())
+        : null;
 
     const category = (formData.get("category") || "Makanan").toString().trim();
-    const weight = formData.get("weight") ? formData.get("weight").toString() : null;
-    const origin = formData.get("origin") ? formData.get("origin").toString() : null;
+    const weight = formData.get("weight")
+      ? formData.get("weight").toString()
+      : null;
+    const origin = formData.get("origin")
+      ? formData.get("origin").toString()
+      : null;
     const stock = formData.get("stock")
       ? parseInt(formData.get("stock").toString(), 10)
       : 0;
@@ -308,7 +330,8 @@ export async function PUT(request) {
     const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
 
     const is_popular =
-      formData.get("is_popular") === "true" || formData.get("isFeatured") === "true";
+      formData.get("is_popular") === "true" ||
+      formData.get("isFeatured") === "true";
     const is_active = formData.get("isActive") === "false" ? false : true;
 
     const image_url =
@@ -375,20 +398,7 @@ export async function PUT(request) {
 
     // 3. Masukkan kembali varian dengan product_id yang terbaru (newId)
     if (variants.length > 0) {
-      const variantsToInsert = variants.map((v) => ({
-        product_id: newId,
-        name: v.name || v.label || "",
-        price: v.price ? parseFloat(v.price) : 0,
-        stock: v.stock ? parseInt(v.stock, 10) : 0,
-        weight: v.weight || null,
-        origin: v.origin || null,
-        image_url: v.image_url || null,
-        description: v.description || null,
-        ingredients: v.ingredients || null,
-        key_features: v.key_features || null,
-        packaging_standard: v.packaging_standard || null,
-        is_popular: Boolean(v.is_popular),
-      }));
+      const variantsToInsert = buildVariantRows(newId, variants);
 
       const { error: variantError } = await supabase
         .from("variant_products")
@@ -406,6 +416,87 @@ export async function PUT(request) {
     console.error("API Error (PUT):", error?.message || error);
     return NextResponse.json(
       { success: false, message: error?.message || "Gagal memperbarui produk." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const rawId = searchParams.get("id");
+    const targetId = rawId ? decodeURIComponent(rawId).trim() : "";
+
+    if (!targetId) {
+      return NextResponse.json(
+        { success: false, message: "ID produk wajib disertakan untuk menghapus." },
+        { status: 400 }
+      );
+    }
+
+    // Pastikan hanya 1 produk yang cocok dengan targetId
+    const { data: matchedProducts, error: checkError } = await supabase
+      .from("products")
+      .select("id")
+      .eq("id", targetId);
+
+    if (checkError) throw checkError;
+
+    if (!Array.isArray(matchedProducts) || matchedProducts.length === 0) {
+      return NextResponse.json(
+        { success: false, message: `Produk dengan ID "${targetId}" tidak ditemukan.` },
+        { status: 404 }
+      );
+    }
+
+    if (matchedProducts.length > 1) {
+      return NextResponse.json(
+        { success: false, message: "Penghapusan dibatalkan: ID produk tidak unik." },
+        { status: 409 }
+      );
+    }
+
+    // Hapus varian khusus produk ini terlebih dahulu
+    const { error: variantDeleteError } = await supabase
+      .from("variant_products")
+      .delete()
+      .eq("product_id", targetId);
+
+    if (variantDeleteError) throw variantDeleteError;
+
+    // Hapus tepat 1 produk utama yang dituju
+    const { data: deletedProducts, error: productDeleteError } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", targetId)
+      .select("id");
+
+    if (productDeleteError) throw productDeleteError;
+
+    const deletedIds = Array.isArray(deletedProducts)
+      ? deletedProducts.map((row) => row.id)
+      : [];
+
+    if (deletedIds.length !== 1) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Produk tidak terhapus. Periksa kebijakan RLS/delete di Supabase.",
+        },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      deletedIds,
+      message: `Produk "${targetId}" berhasil dihapus.`,
+    });
+  } catch (error) {
+    console.error("API Error (DELETE):", error?.message || error);
+    return NextResponse.json(
+      { success: false, message: error?.message || "Gagal menghapus produk." },
       { status: 500 }
     );
   }

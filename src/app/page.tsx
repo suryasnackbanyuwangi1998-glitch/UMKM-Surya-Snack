@@ -22,10 +22,36 @@ import type { Product } from "@/types";
 type StoreSettingsRecord = Record<string, any>;
 type CategoryFilter = "semua" | "makanan" | "minuman";
 
-const STORE_SETTINGS_CACHE_KEY = "surya_snack_store_settings_v1";
+const STORE_SETTINGS_CACHE_KEY = "surya_snack_store_settings_v2";
 
-const DEFAULT_HERO_IMAGE = "/images/hero-branding.jpg";
-const DEFAULT_HERITAGE_IMAGE = "/images/heritage-branding.jpg";
+// Fallback data-URI SVG agar tidak pernah menghasilkan 404 atau broken image saat file lokal tidak ada
+const FALLBACK_HERO_DATA_URI =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FAF7F2"/>
+          <stop offset="100%" stop-color="#F3ECE1"/>
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="900" fill="url(#bg)"/>
+      <circle cx="600" cy="410" r="140" fill="#4A0810" fill-opacity="0.08"/>
+      <text x="600" y="420" text-anchor="middle" font-family="sans-serif" font-size="34" font-weight="700" fill="#4A0810">SURYA SNACK BANYUWANGI</text>
+      <text x="600" y="468" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#8C5613">Pusat Oleh-Oleh Khas Banyuwangi</text>
+    </svg>`
+  );
+
+const FALLBACK_HERITAGE_DATA_URI =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
+      <rect width="900" height="900" fill="#FAF7F2"/>
+      <circle cx="450" cy="420" r="120" fill="#4A0810" fill-opacity="0.08"/>
+      <text x="450" y="430" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="#4A0810">SURYA SNACK</text>
+      <text x="450" y="472" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#8C5613">Resep Tradisional Sejak 1998</text>
+    </svg>`
+  );
 
 const DEFAULTS = {
   id: {
@@ -65,6 +91,8 @@ function cleanText(val: unknown, fallback: string): string {
 function readCachedStoreSettings(): StoreSettingsRecord | null {
   if (typeof window === "undefined") return null;
   try {
+    // Hapus cache v1 lama yang menyimpan path 404
+    window.localStorage.removeItem("surya_snack_store_settings_v1");
     const raw = window.localStorage.getItem(STORE_SETTINGS_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
@@ -83,37 +111,61 @@ function writeCachedStoreSettings(data: StoreSettingsRecord | null) {
   }
 }
 
-function normalizeImageUrl(
-  url?: string | null,
-  fallback: string = DEFAULT_HERITAGE_IMAGE
-): string {
-  if (!url || typeof url !== "string") {
-    return fallback;
-  }
-  const trimmed = url.trim();
-  if (!trimmed) {
-    return fallback;
-  }
+function extractDriveFileId(url: string): string | null {
+  const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) return fileMatch[1];
 
-  const driveFileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (driveFileMatch && driveFileMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
-  }
+  const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3Match?.[1]) return lh3Match[1];
 
-  const driveOpenMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (trimmed.includes("drive.google.com") && driveOpenMatch && driveOpenMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveOpenMatch[1]}`;
-  }
-
+  const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("/")
+    (url.includes("drive.google.com") || url.includes("googleusercontent.com")) &&
+    idParamMatch?.[1]
   ) {
-    return trimmed;
+    return idParamMatch[1];
   }
 
-  return fallback;
+  return null;
+}
+
+function buildImageCandidates(
+  rawUrl: unknown,
+  fallbackUri: string
+): string[] {
+  const candidates: string[] = [];
+
+  if (typeof rawUrl === "string") {
+    const trimmed = rawUrl.trim();
+    if (trimmed) {
+      const driveId = extractDriveFileId(trimmed);
+      if (driveId) {
+        // Urutan URL Google Drive yang paling stabil ditampilkan di <img>
+        candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
+        candidates.push(
+          `https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`
+        );
+        candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
+      } else if (
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://") ||
+        trimmed.startsWith("data:")
+      ) {
+        candidates.push(trimmed);
+      } else if (trimmed.startsWith("/")) {
+        // Hindari path lama yang sudah diketahui 404
+        if (
+          !trimmed.endsWith("/hero-branding.jpg") &&
+          !trimmed.endsWith("/heritage-branding.jpg")
+        ) {
+          candidates.push(trimmed);
+        }
+      }
+    }
+  }
+
+  candidates.push(fallbackUri);
+  return Array.from(new Set(candidates));
 }
 
 function normalizeProductCategory(rawCategory: unknown): "makanan" | "minuman" {
@@ -190,16 +242,25 @@ function buildContentFromSettings(
   const rawHeroImg =
     dbData &&
     (dbData.hero_image_url ||
+      dbData.hero_image ||
       dbData.hero_bg_url ||
       dbData.banner_image_url ||
+      dbData.banner_url ||
       dbData.image_url);
-  const resolvedHeroBgUrl = normalizeImageUrl(rawHeroImg, DEFAULT_HERO_IMAGE);
+  const heroCandidates = buildImageCandidates(
+    rawHeroImg,
+    FALLBACK_HERO_DATA_URI
+  );
 
   const rawHeritageImg =
-    dbData && (dbData.heritage_image_url || dbData.about_image_url);
-  const resolvedHeritageUrl = normalizeImageUrl(
+    dbData &&
+    (dbData.heritage_image_url ||
+      dbData.heritage_image ||
+      dbData.about_image_url ||
+      dbData.about_image);
+  const heritageCandidates = buildImageCandidates(
     rawHeritageImg,
-    DEFAULT_HERITAGE_IMAGE
+    FALLBACK_HERITAGE_DATA_URI
   );
 
   if (currentLang === "en") {
@@ -218,7 +279,7 @@ function buildContentFromSettings(
           dbData?.hero_desc_en ?? dbData?.hero_desc,
           en.heroDesc
         ),
-        bgUrl: resolvedHeroBgUrl,
+        candidates: heroCandidates,
       },
       quote: {
         text: cleanText(
@@ -243,7 +304,7 @@ function buildContentFromSettings(
           dbData?.heritage_desc_en ?? dbData?.heritage_desc,
           en.heritageDesc
         ),
-        image_url: resolvedHeritageUrl,
+        candidates: heritageCandidates,
       },
     };
   }
@@ -254,7 +315,7 @@ function buildContentFromSettings(
     hero: {
       title: cleanText(dbData?.hero_title, id.heroTitle),
       desc: cleanText(dbData?.hero_desc, id.heroDesc),
-      bgUrl: resolvedHeroBgUrl,
+      candidates: heroCandidates,
     },
     quote: {
       text: cleanText(dbData?.quote_text, id.quoteText),
@@ -264,7 +325,7 @@ function buildContentFromSettings(
       title: cleanText(dbData?.heritage_title, id.heritageTitle),
       subtitle: cleanText(dbData?.heritage_subtitle, id.heritageSubtitle),
       desc: cleanText(dbData?.heritage_desc, id.heritageDesc),
-      image_url: resolvedHeritageUrl,
+      candidates: heritageCandidates,
     },
   };
 }
@@ -287,8 +348,10 @@ export default function HomePage() {
 
   const [storeLabel, setStoreLabel] = useState<string>(initialContent.storeLabel);
   const [heroData, setHeroData] = useState(initialContent.hero);
+  const [heroImgIdx, setHeroImgIdx] = useState(0);
   const [quoteData, setQuoteData] = useState(initialContent.quote);
   const [heritage, setHeritage] = useState(initialContent.heritage);
+  const [heritageImgIdx, setHeritageImgIdx] = useState(0);
 
   useEffect(() => {
     const cached = readCachedStoreSettings();
@@ -301,8 +364,10 @@ export default function HomePage() {
     const next = buildContentFromSettings(lang, storeSettings);
     setStoreLabel(next.storeLabel);
     setHeroData(next.hero);
+    setHeroImgIdx(0);
     setQuoteData(next.quote);
     setHeritage(next.heritage);
+    setHeritageImgIdx(0);
   }, [lang, storeSettings]);
 
   useEffect(() => {
@@ -390,6 +455,11 @@ export default function HomePage() {
     heritage.title.includes("Tradition");
   const heritageParts = heritage.title.split(/[,–]/);
 
+  const activeHeroSrc =
+    heroData.candidates[heroImgIdx] || FALLBACK_HERO_DATA_URI;
+  const activeHeritageSrc =
+    heritage.candidates[heritageImgIdx] || FALLBACK_HERITAGE_DATA_URI;
+
   const ctaButtonsElement = (
     <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
       <Link
@@ -451,16 +521,14 @@ export default function HomePage() {
             <div className="order-2 lg:order-0 lg:col-span-6 min-w-0">
               <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-stone-100 border border-[#4A0810]/20 shadow-sm">
                 <img
-                  src={heroData.bgUrl || DEFAULT_HERO_IMAGE}
+                  src={activeHeroSrc}
                   alt="Produk Unggulan Surya Snack Banyuwangi"
                   decoding="sync"
                   fetchPriority="high"
+                  referrerPolicy="no-referrer"
                   onError={() => {
-                    if (heroData.bgUrl !== DEFAULT_HERO_IMAGE) {
-                      setHeroData((prev) => ({
-                        ...prev,
-                        bgUrl: DEFAULT_HERO_IMAGE,
-                      }));
+                    if (heroImgIdx + 1 < heroData.candidates.length) {
+                      setHeroImgIdx((prev) => prev + 1);
                     }
                   }}
                   className="w-full h-full object-cover"
@@ -613,15 +681,13 @@ export default function HomePage() {
 
           <div className="lg:col-span-4 relative min-h-64 sm:min-h-80 bg-stone-100 overflow-hidden">
             <img
-              src={heritage.image_url || DEFAULT_HERITAGE_IMAGE}
+              src={activeHeritageSrc}
               alt="Proses Pembuatan Tradisional Surya Snack"
               decoding="sync"
+              referrerPolicy="no-referrer"
               onError={() => {
-                if (heritage.image_url !== DEFAULT_HERITAGE_IMAGE) {
-                  setHeritage((prev) => ({
-                    ...prev,
-                    image_url: DEFAULT_HERITAGE_IMAGE,
-                  }));
+                if (heritageImgIdx + 1 < heritage.candidates.length) {
+                  setHeritageImgIdx((prev) => prev + 1);
                 }
               }}
               className="w-full h-full object-cover"

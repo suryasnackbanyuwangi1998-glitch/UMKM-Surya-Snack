@@ -17,9 +17,11 @@ import {
   faFloppyDisk,
   faBoxesStacked,
   faAward,
+  faStar,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface ProductVariant {
+  id?: string | number;
   name: string;
   price: string;
   stock: string;
@@ -32,9 +34,26 @@ interface ProductVariant {
   key_features?: string;
   packaging_standard?: string;
   is_popular?: boolean;
+  is_best_seller?: boolean;
+  best_seller_reason?: string;
 }
 
 const REQUEST_TIMEOUT_MS = 12000;
+
+function sanitizeDigits(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+function parseExactInteger(value: string | number | null | undefined): number {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? Math.trunc(value) : 0;
+  }
+  if (typeof value === "string") {
+    const cleaned = sanitizeDigits(value);
+    return cleaned ? parseInt(cleaned, 10) : 0;
+  }
+  return 0;
+}
 
 async function compressImageBeforeUpload(file: File): Promise<File> {
   if (
@@ -118,7 +137,9 @@ async function fetchWithTimeout(
     });
   } catch (err: any) {
     if (err?.name === "AbortError") {
-      throw new Error("Proses terlalu lama (timeout). Periksa koneksi lalu coba lagi.");
+      throw new Error(
+        "Proses terlalu lama (timeout). Periksa koneksi lalu coba lagi."
+      );
     }
     throw err;
   } finally {
@@ -129,10 +150,12 @@ async function fetchWithTimeout(
 export default function EditProdukPage() {
   const router = useRouter();
   const params = useParams();
-  const id = decodeURIComponent((params?.id as string) || "");
+  const rawParamId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
 
   const [loadingData, setLoadingData] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingProduct, setDeletingProduct] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -184,11 +207,19 @@ export default function EditProdukPage() {
       router.push("/admin/produk");
     } else if (data) {
       setName(data.name || "");
-      setPrice(data.price !== null && data.price !== undefined ? String(data.price) : "");
+      setPrice(
+        data.price !== null && data.price !== undefined
+          ? String(Math.round(Number(data.price)))
+          : ""
+      );
       setCategory(data.category?.trim() === "Minuman" ? "Minuman" : "Makanan");
       setWeight(data.weight || "250 gram");
       setOrigin(data.origin || "Banyuwangi");
-      setStock(data.stock !== null && data.stock !== undefined ? String(data.stock) : "50");
+      setStock(
+        data.stock !== null && data.stock !== undefined
+          ? String(Math.round(Number(data.stock)))
+          : "50"
+      );
 
       const currentBadge = data.badge || "";
       setBadge(currentBadge || "Best Seller");
@@ -218,7 +249,7 @@ export default function EditProdukPage() {
       }
       setKeyFeatures(formattedFeatures || "");
 
-      setIsPopular(data.is_popular || false);
+      setIsPopular(Boolean(data.is_popular));
       const activeImg = data.image_url || null;
       setImagePreview(activeImg);
       setExistingImageUrl(activeImg);
@@ -226,9 +257,16 @@ export default function EditProdukPage() {
       if (Array.isArray(data.variants)) {
         setVariants(
           data.variants.map((v: any) => ({
+            id: v.id,
             name: v.name || "",
-            price: v.price ? String(v.price) : "",
-            stock: v.stock !== null && v.stock !== undefined ? String(v.stock) : "0",
+            price:
+              v.price !== null && v.price !== undefined
+                ? String(Math.round(Number(v.price)))
+                : "",
+            stock:
+              v.stock !== null && v.stock !== undefined
+                ? String(Math.round(Number(v.stock)))
+                : "0",
             weight: v.weight || "250 gram",
             origin: v.origin || "Banyuwangi",
             image_url: v.image_url || "",
@@ -237,7 +275,17 @@ export default function EditProdukPage() {
             ingredients: v.ingredients || "",
             key_features: v.key_features || "",
             packaging_standard: v.packaging_standard || "",
-            is_popular: v.is_popular || false,
+            is_popular: Boolean(v.is_popular),
+            is_best_seller: Boolean(
+              v.is_best_seller ??
+                v.isBestSeller ??
+                String(v.badge || "").trim().toLowerCase() === "best seller"
+            ),
+            best_seller_reason:
+              v.best_seller_reason ||
+              v.bestSellerReason ||
+              v.best_seller_note ||
+              "",
           }))
         );
       }
@@ -258,6 +306,97 @@ export default function EditProdukPage() {
     setBadge(nextBadge);
     if (nextBadge === "Best Seller") {
       setIsBestSeller(true);
+    }
+  };
+
+  // Menghapus HANYA satu produk yang sedang dipilih berdasarkan id
+  const handleDeleteSelectedProduct = async () => {
+    const targetProductId = id.trim();
+    if (!targetProductId || deletingProduct || submitting) {
+      alert("ID produk tidak valid.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Hapus hanya produk "${name || targetProductId}" (ID: ${targetProductId})? Produk lain tidak akan terhapus.`
+    );
+    if (!confirmed) return;
+
+    setDeletingProduct(true);
+    try {
+      let deletedCount = 0;
+
+      const apiRes = await fetchWithTimeout(
+        `/api/products?id=${encodeURIComponent(targetProductId)}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      if (apiRes.ok) {
+        const apiData = await apiRes.json().catch(() => ({}));
+        if (apiData && apiData.success === false) {
+          throw new Error(apiData.message || "Gagal menghapus produk.");
+        }
+        if (Array.isArray(apiData?.deletedIds)) {
+          deletedCount = apiData.deletedIds.length;
+        } else {
+          deletedCount = 1;
+        }
+      }
+
+      // Pastikan produk target benar-benar terhapus di Supabase berdasarkan id yang sama persis
+      const { data: checkExisting, error: checkErr } = await supabase
+        .from("products")
+        .select("id")
+        .eq("id", targetProductId);
+
+      if (checkErr) {
+        throw new Error(checkErr.message);
+      }
+
+      if (Array.isArray(checkExisting) && checkExisting.length > 0) {
+        const { error: delVariantsErr } = await supabase
+          .from("variant_products")
+          .delete()
+          .eq("product_id", targetProductId);
+
+        if (delVariantsErr) {
+          throw new Error(delVariantsErr.message);
+        }
+
+        const { data: deletedRows, error: delProductErr } = await supabase
+          .from("products")
+          .delete()
+          .eq("id", targetProductId)
+          .select("id");
+
+        if (delProductErr) {
+          throw new Error(delProductErr.message);
+        }
+
+        deletedCount = Array.isArray(deletedRows) ? deletedRows.length : 0;
+        if (deletedCount === 0) {
+          throw new Error(
+            "Produk tidak terhapus (cek izin RLS / kebijakan delete di Supabase)."
+          );
+        }
+      }
+
+      if (deletedCount > 1) {
+        throw new Error(
+          "Dibatalkan: lebih dari 1 produk cocok dengan ID tersebut."
+        );
+      }
+
+      router.refresh();
+      setSuccessMsg(
+        `Produk "${name || targetProductId}" berhasil dihapus secara sempurna.`
+      );
+      setTimeout(() => router.push("/admin/produk"), 700);
+    } catch (err: any) {
+      alert(err?.message || "Gagal menghapus produk.");
+      setDeletingProduct(false);
     }
   };
 
@@ -289,6 +428,8 @@ export default function EditProdukPage() {
         key_features: "",
         packaging_standard: "",
         is_popular: false,
+        is_best_seller: false,
+        best_seller_reason: "",
       },
     ]);
   };
@@ -303,7 +444,11 @@ export default function EditProdukPage() {
     value: any
   ) => {
     const updated = [...variants];
-    updated[index] = { ...updated[index], [field]: value };
+    const nextValue =
+      field === "price" || field === "stock"
+        ? sanitizeDigits(String(value ?? ""))
+        : value;
+    updated[index] = { ...updated[index], [field]: nextValue };
     setVariants(updated);
   };
 
@@ -318,12 +463,15 @@ export default function EditProdukPage() {
       previewUrlsRef.current.push(previewUrl);
 
       const updated = [...variants];
-      updated[index] = { ...updated[index], imageFile: compressed, image_url: previewUrl };
+      updated[index] = {
+        ...updated[index],
+        imageFile: compressed,
+        image_url: previewUrl,
+      };
       setVariants(updated);
     }
   };
 
-  // Fungsi Upload gambar ke Google Drive melalui API Route dengan timeout
   const uploadToGoogleDrive = async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -343,10 +491,13 @@ export default function EditProdukPage() {
 
   const handleUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || deletingProduct) return;
     setSubmitting(true);
 
     try {
+      const exactMainPrice = parseExactInteger(price);
+      const exactMainStock = parseExactInteger(stock);
+
       const finalImageUrl = imageFile
         ? await uploadToGoogleDrive(imageFile)
         : existingImageUrl || "";
@@ -359,10 +510,16 @@ export default function EditProdukPage() {
           } else if (variantImgUrl?.startsWith("blob:")) {
             variantImgUrl = "";
           }
+          const variantBestSeller = Boolean(v.is_best_seller);
+          const variantReason = (v.best_seller_reason || "").trim();
+          const exactVariantPrice = parseExactInteger(v.price);
+          const exactVariantStock = parseExactInteger(v.stock);
+
           return {
+            ...(v.id !== undefined ? { id: v.id } : {}),
             name: v.name,
-            price: v.price ? parseFloat(v.price) : 0,
-            stock: parseInt(v.stock, 10) || 0,
+            price: exactVariantPrice,
+            stock: exactVariantStock,
             weight: v.weight || "250 gram",
             origin: v.origin || "Banyuwangi",
             image_url: variantImgUrl || "",
@@ -370,7 +527,11 @@ export default function EditProdukPage() {
             ingredients: v.ingredients || "",
             key_features: v.key_features || "",
             packaging_standard: v.packaging_standard || "",
-            is_popular: v.is_popular || false,
+            is_popular: Boolean(v.is_popular),
+            is_best_seller: variantBestSeller,
+            isBestSeller: variantBestSeller,
+            best_seller_reason: variantReason,
+            bestSellerReason: variantReason,
           };
         })
       );
@@ -381,11 +542,11 @@ export default function EditProdukPage() {
       const formData = new FormData();
       formData.append("id", id);
       formData.append("name", name);
-      formData.append("price", price);
+      formData.append("price", String(exactMainPrice));
       formData.append("category", category);
       formData.append("weight", weight);
       formData.append("origin", origin);
-      formData.append("stock", stock);
+      formData.append("stock", String(exactMainStock));
       formData.append("badge", finalBadge);
       formData.append("is_best_seller", String(isBestSeller));
       formData.append("isBestSeller", String(isBestSeller));
@@ -408,6 +569,7 @@ export default function EditProdukPage() {
         throw new Error(result.message || "Gagal memperbarui produk.");
       }
 
+      router.refresh();
       setSuccessMsg("Produk berhasil diperbarui!");
       setTimeout(() => router.push("/admin/produk"), 900);
     } catch (err: any) {
@@ -419,57 +581,70 @@ export default function EditProdukPage() {
 
   if (loadingData) {
     return (
-      <div className="p-16 text-center text-[#6B5A4E] space-y-3 font-sans bg-[#FAF8F5] min-h-screen">
+      <div className="p-12 sm:p-16 text-center text-[#6B5A4E] space-y-3 font-sans bg-[#FAF8F5] min-h-screen flex flex-col items-center justify-center">
         <FontAwesomeIcon
           icon={faSpinner}
-          className="animate-spin w-6 h-6 text-[#8C5613] mx-auto"
+          className="animate-spin w-6 h-6 text-[#8C5613]"
         />
-        <p className="text-xs sm:text-sm">Memuat data produk...</p>
+        <p className="text-xs sm:text-sm font-medium">Memuat data produk...</p>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-10 max-w-4xl mx-auto space-y-6 sm:space-y-8 bg-[#FAF8F5] min-h-screen text-[#231B16] font-sans antialiased">
+    <div className="p-4 sm:p-6 md:p-10 max-w-4xl mx-auto space-y-5 sm:space-y-7 bg-[#FAF8F5] min-h-screen text-[#231B16] font-sans antialiased overflow-x-hidden">
+      {/* Header Halaman */}
       <div className="bg-white border border-stone-200/90 p-5 sm:p-7 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0">
           <Link
             href="/admin/produk"
-            className="text-xs font-semibold text-[#3b0912] hover:text-[#8C5613] transition inline-flex items-center gap-1.5 mb-1.5"
+            className="text-xs font-semibold text-[#3b0912] hover:text-[#8C5613] transition inline-flex items-center gap-1.5 mb-2"
           >
-            <FontAwesomeIcon icon={faArrowLeft} className="w-3.5 h-3.5 shrink-0" />
+            <FontAwesomeIcon
+              icon={faArrowLeft}
+              className="w-3.5 h-3.5 shrink-0"
+            />
             <span>Kembali ke Manajemen Produk</span>
           </Link>
           <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
             Katalog Produk
           </span>
-          <div className="flex flex-wrap items-center gap-2.5 mt-0.5">
-            <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912]">
+          <div className="flex flex-wrap items-center gap-2.5 mt-1">
+            <h1 className="text-xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912] leading-tight">
               Edit Produk
             </h1>
-            <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80">
+            <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
               ID: {id}
             </span>
           </div>
         </div>
       </div>
 
+      {/* Notifikasi Berhasil */}
       {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs sm:text-sm text-emerald-900 flex items-center gap-2.5">
-          <FontAwesomeIcon icon={faCheckCircle} className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs sm:text-sm text-emerald-900 flex items-center gap-2.5 shadow-2xs">
+          <FontAwesomeIcon
+            icon={faCheckCircle}
+            className="w-4 h-4 text-emerald-600 shrink-0"
+          />
           <span className="font-semibold">{successMsg}</span>
         </div>
       )}
 
+      {/* Form Utama */}
       <form
         onSubmit={handleUpdateProduct}
-        className="bg-white border border-stone-200/90 p-5 sm:p-7 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6"
+        className="bg-white border border-stone-200/90 p-4 sm:p-6 md:p-7 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6"
       >
         <div className="min-w-0">
-          <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+          <label
+            htmlFor="productNameInput"
+            className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+          >
             Nama Produk
           </label>
           <input
+            id="productNameInput"
             type="text"
             required
             value={name}
@@ -480,13 +655,21 @@ export default function EditProdukPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label
+              htmlFor="mainPriceInput"
+              className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+            >
               Harga Dasar (Rp)
             </label>
             <input
-              type="number"
+              id="mainPriceInput"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onWheel={(e) => e.currentTarget.blur()}
+              onChange={(e) => setPrice(sanitizeDigits(e.target.value))}
+              placeholder="Contoh: 30000"
               className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
@@ -521,7 +704,7 @@ export default function EditProdukPage() {
         </div>
 
         {/* Bagian Best Seller & Alasan Best Seller */}
-        <div className="space-y-3 bg-amber-50/45 p-4 sm:p-5 rounded-2xl border border-amber-200/80">
+        <div className="space-y-3.5 bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border border-amber-200/80">
           <div className="flex items-start sm:items-center gap-3">
             <input
               type="checkbox"
@@ -532,9 +715,12 @@ export default function EditProdukPage() {
             />
             <label
               htmlFor="isBestSellerEdit"
-              className="text-xs sm:text-sm font-bold text-[#3b0912] cursor-pointer flex items-center gap-2"
+              className="text-xs sm:text-sm font-bold text-[#3b0912] cursor-pointer flex items-center gap-2 leading-snug"
             >
-              <FontAwesomeIcon icon={faAward} className="w-4 h-4 text-[#8C5613] shrink-0" />
+              <FontAwesomeIcon
+                icon={faAward}
+                className="w-4 h-4 text-[#8C5613] shrink-0"
+              />
               <span>Tandai Produk Ini sebagai Best Seller</span>
             </label>
           </div>
@@ -583,24 +769,34 @@ export default function EditProdukPage() {
         </div>
 
         <div className="min-w-0">
-          <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912] mb-1.5">
-            <FontAwesomeIcon icon={faBoxesStacked} className="w-3.5 h-3.5 text-[#8C5613] shrink-0" />
+          <label
+            htmlFor="mainStockInput"
+            className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912] mb-1.5"
+          >
+            <FontAwesomeIcon
+              icon={faBoxesStacked}
+              className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
+            />
             <span>Stok Utama Produk</span>
           </label>
           <input
-            type="number"
-            min="0"
+            id="mainStockInput"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             value={stock}
-            onChange={(e) => setStock(e.target.value)}
+            onWheel={(e) => e.currentTarget.blur()}
+            onChange={(e) => setStock(sanitizeDigits(e.target.value))}
             className="w-full min-w-0 bg-amber-50/70 border border-amber-300 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#3b0912] font-bold focus:outline-none focus:border-[#4A0810] transition"
           />
         </div>
 
+        {/* Informasi & Deskripsi Produk Utama */}
         <div className="space-y-4 bg-[#FAF8F5]/80 p-4 sm:p-5 rounded-2xl border border-stone-200/90">
           <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-[#3b0912]">
             Informasi &amp; Deskripsi Produk Utama
           </h4>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
               Deskripsi Produk
             </label>
@@ -608,10 +804,10 @@ export default function EditProdukPage() {
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
               Keunggulan Utama
             </label>
@@ -619,7 +815,7 @@ export default function EditProdukPage() {
               rows={3}
               value={keyFeatures}
               onChange={(e) => setKeyFeatures(e.target.value)}
-              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition"
+              className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -631,7 +827,7 @@ export default function EditProdukPage() {
                 rows={2}
                 value={ingredients}
                 onChange={(e) => setIngredients(e.target.value)}
-                className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition"
+                className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
               />
             </div>
             <div className="min-w-0">
@@ -648,25 +844,33 @@ export default function EditProdukPage() {
           </div>
         </div>
 
-        {/* Varian Produk Lengkap dengan Deskripsi, Komposisi, & Keunggulan */}
+        {/* Varian Produk Lengkap */}
         <div className="border border-amber-900/15 bg-amber-50/35 p-4 sm:p-5 rounded-2xl space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <label className="text-xs font-bold uppercase tracking-[0.12em] text-[#3b0912] flex items-center gap-2">
-              <FontAwesomeIcon icon={faLayerGroup} className="w-4 h-4 text-[#8C5613] shrink-0" />
+              <FontAwesomeIcon
+                icon={faLayerGroup}
+                className="w-4 h-4 text-[#8C5613] shrink-0"
+              />
               <span>Varian Produk &amp; Keterangan Khusus</span>
             </label>
             <button
               type="button"
               onClick={handleAddVariant}
-              className="bg-[#4A0810] hover:bg-[#36050B] text-amber-100 text-[11px] font-bold px-3.5 py-2 rounded-xl uppercase tracking-widest flex items-center gap-1.5 cursor-pointer transition shrink-0"
+              className="w-full sm:w-auto justify-center bg-[#4A0810] hover:bg-[#36050B] text-amber-100 text-[11px] font-bold px-3.5 py-2.5 rounded-xl uppercase tracking-widest flex items-center gap-1.5 cursor-pointer transition shrink-0"
             >
-              <FontAwesomeIcon icon={faPlus} className="w-3 h-3 text-amber-300" />
+              <FontAwesomeIcon
+                icon={faPlus}
+                className="w-3 h-3 text-amber-300"
+              />
               <span>Tambah Varian</span>
             </button>
           </div>
 
           {variants.length === 0 ? (
-            <p className="text-xs text-[#6B5A4E] italic">Belum ada varian ditambahkan.</p>
+            <p className="text-xs text-[#6B5A4E] italic">
+              Belum ada varian ditambahkan.
+            </p>
           ) : (
             <div className="space-y-4">
               {variants.map((variant, index) => (
@@ -674,16 +878,19 @@ export default function EditProdukPage() {
                   key={index}
                   className="bg-white border border-stone-200 p-4 rounded-xl space-y-3 shadow-2xs"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
                     <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E]">
                       Varian #{index + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveVariant(index)}
-                      className="text-rose-600 hover:text-rose-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
+                      className="text-rose-600 hover:text-rose-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shrink-0"
                     >
-                      <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
+                      <FontAwesomeIcon
+                        icon={faTrashCan}
+                        className="w-3.5 h-3.5"
+                      />
                       <span>Hapus Varian</span>
                     </button>
                   </div>
@@ -693,23 +900,34 @@ export default function EditProdukPage() {
                       type="text"
                       placeholder="Nama Varian (Cth: Rasa Keju)"
                       value={variant.name}
-                      onChange={(e) => handleVariantChange(index, "name", e.target.value)}
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      onChange={(e) =>
+                        handleVariantChange(index, "name", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       placeholder="Harga Varian (Rp)"
                       value={variant.price}
-                      onChange={(e) => handleVariantChange(index, "price", e.target.value)}
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      onWheel={(e) => e.currentTarget.blur()}
+                      onChange={(e) =>
+                        handleVariantChange(index, "price", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
                     <input
-                      type="number"
-                      min="0"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       placeholder="Stok Varian"
                       value={variant.stock}
-                      onChange={(e) => handleVariantChange(index, "stock", e.target.value)}
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#3b0912] font-bold focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      onWheel={(e) => e.currentTarget.blur()}
+                      onChange={(e) =>
+                        handleVariantChange(index, "stock", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#3b0912] font-bold focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
                   </div>
 
@@ -718,16 +936,88 @@ export default function EditProdukPage() {
                       type="text"
                       placeholder="Berat Varian (Cth: 250 gram)"
                       value={variant.weight}
-                      onChange={(e) => handleVariantChange(index, "weight", e.target.value)}
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      onChange={(e) =>
+                        handleVariantChange(index, "weight", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
                     <input
                       type="text"
                       placeholder="Asal Varian (Cth: Banyuwangi)"
                       value={variant.origin}
-                      onChange={(e) => handleVariantChange(index, "origin", e.target.value)}
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      onChange={(e) =>
+                        handleVariantChange(index, "origin", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
+                  </div>
+
+                  {/* Tandai Varian Ini sebagai Best Seller */}
+                  <div className="space-y-3 bg-[#FFFDF5] p-4 rounded-xl border border-amber-200/80">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                      <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(variant.is_best_seller)}
+                          onChange={(e) =>
+                            handleVariantChange(
+                              index,
+                              "is_best_seller",
+                              e.target.checked
+                            )
+                          }
+                          className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
+                        />
+                        <FontAwesomeIcon
+                          icon={faAward}
+                          className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
+                        />
+                        <span>Tandai Varian Ini sebagai Best Seller</span>
+                      </label>
+
+                      <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(variant.is_popular)}
+                          onChange={(e) =>
+                            handleVariantChange(
+                              index,
+                              "is_popular",
+                              e.target.checked
+                            )
+                          }
+                          className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
+                        />
+                        <FontAwesomeIcon
+                          icon={faStar}
+                          className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
+                        />
+                        <span>Jadikan Produk Utama Unggulan</span>
+                      </label>
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`variantBestSellerReason-${index}`}
+                        className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+                      >
+                        ALASAN BEST SELLER (KENAPA VARIAN INI BEST SELLER?)
+                      </label>
+                      <textarea
+                        id={`variantBestSellerReason-${index}`}
+                        rows={2}
+                        placeholder="Contoh: Paling sering dipesan pelanggan, tekstur renyah tahan lama, dan cocok untuk oleh-oleh khas Banyuwangi..."
+                        value={variant.best_seller_reason || ""}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "best_seller_reason",
+                            e.target.value
+                          )
+                        }
+                        className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -766,20 +1056,26 @@ export default function EditProdukPage() {
                       placeholder="Standar kemasan khusus varian ini..."
                       value={variant.packaging_standard || ""}
                       onChange={(e) =>
-                        handleVariantChange(index, "packaging_standard", e.target.value)
+                        handleVariantChange(
+                          index,
+                          "packaging_standard",
+                          e.target.value
+                        )
                       }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <label className="cursor-pointer bg-[#FAF8F5] border border-dashed border-stone-300 hover:border-[#4A0810] px-3.5 py-2 rounded-lg text-xs text-[#231B16] font-semibold inline-flex items-center gap-2 transition">
+                    <label className="cursor-pointer bg-[#FAF8F5] border border-dashed border-stone-300 hover:border-[#4A0810] px-3.5 py-2.5 rounded-lg text-xs text-[#231B16] font-semibold inline-flex items-center gap-2 transition">
                       <FontAwesomeIcon
                         icon={faCloudArrowUp}
                         className="w-4 h-4 text-[#8C5613] shrink-0"
                       />
                       <span>
-                        {variant.image_url ? "Ganti Gambar Varian" : "Upload Gambar Varian"}
+                        {variant.image_url
+                          ? "Ganti Gambar Varian"
+                          : "Upload Gambar Varian"}
                       </span>
                       <input
                         type="file"
@@ -789,7 +1085,7 @@ export default function EditProdukPage() {
                       />
                     </label>
                     {variant.image_url && (
-                      <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-stone-200 shrink-0">
+                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-stone-200 shrink-0">
                         <img
                           src={variant.image_url}
                           alt="Variant preview"
@@ -804,27 +1100,29 @@ export default function EditProdukPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3 p-3.5 bg-amber-50/60 border border-amber-900/10 rounded-xl">
+        {/* Produk Utama Unggulan */}
+        <div className="flex items-start sm:items-center gap-3 p-3.5 sm:p-4 bg-amber-50/60 border border-amber-900/10 rounded-xl">
           <input
             type="checkbox"
             id="isPopularEdit"
             checked={isPopular}
             onChange={(e) => setIsPopular(e.target.checked)}
-            className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
+            className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0 mt-0.5 sm:mt-0"
           />
           <label
             htmlFor="isPopularEdit"
-            className="text-xs sm:text-sm font-semibold text-[#3b0912] cursor-pointer"
+            className="text-xs sm:text-sm font-semibold text-[#3b0912] cursor-pointer leading-snug"
           >
             Jadikan Produk Utama Unggulan (Tampil di Halaman Utama)
           </label>
         </div>
 
+        {/* Ganti Gambar Utama */}
         <div className="min-w-0">
           <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
             Ganti Gambar Utama Produk (Opsional)
           </label>
-          <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <label className="w-full flex-1 cursor-pointer bg-[#FAF8F5] border-2 border-dashed border-stone-300 hover:border-[#4A0810] rounded-xl p-5 text-center transition">
               <FontAwesomeIcon
                 icon={faCloudArrowUp}
@@ -832,6 +1130,9 @@ export default function EditProdukPage() {
               />
               <span className="block text-xs sm:text-sm text-[#231B16] font-semibold">
                 Pilih file gambar baru
+              </span>
+              <span className="block text-[11px] text-[#6B5A4E] mt-0.5">
+                JPG, PNG, atau WebP (otomatis dioptimalkan)
               </span>
               <input
                 type="file"
@@ -844,13 +1145,30 @@ export default function EditProdukPage() {
               <img
                 src={imagePreview}
                 alt="Preview"
-                className="w-20 h-20 rounded-xl object-cover border border-stone-200 shrink-0"
+                className="w-24 h-24 sm:w-20 sm:h-20 mx-auto sm:mx-0 rounded-xl object-cover border border-stone-200 shrink-0"
               />
             )}
           </div>
         </div>
 
+        {/* Tombol Aksi */}
         <div className="pt-4 flex flex-col sm:flex-row gap-3">
+          <button
+            type="button"
+            onClick={handleDeleteSelectedProduct}
+            disabled={deletingProduct || submitting}
+            className="sm:w-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold py-3.5 px-4 rounded-xl text-xs uppercase tracking-[0.12em] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
+          >
+            {deletingProduct ? (
+              <FontAwesomeIcon
+                icon={faSpinner}
+                className="w-4 h-4 animate-spin"
+              />
+            ) : (
+              <FontAwesomeIcon icon={faTrashCan} className="w-4 h-4" />
+            )}
+            <span>Hapus Produk Ini</span>
+          </button>
           <Link
             href="/admin/produk"
             className="flex-1 text-center bg-stone-100 hover:bg-stone-200/80 text-[#231B16] font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] transition"
@@ -859,14 +1177,20 @@ export default function EditProdukPage() {
           </Link>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || deletingProduct}
             className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
           >
             {submitting ? (
-              <FontAwesomeIcon icon={faSpinner} className="w-4 h-4 animate-spin text-amber-300" />
+              <FontAwesomeIcon
+                icon={faSpinner}
+                className="w-4 h-4 animate-spin text-amber-300"
+              />
             ) : (
               <>
-                <FontAwesomeIcon icon={faFloppyDisk} className="w-4 h-4 text-amber-300" />
+                <FontAwesomeIcon
+                  icon={faFloppyDisk}
+                  className="w-4 h-4 text-amber-300"
+                />
                 <span>Perbarui Produk</span>
               </>
             )}
