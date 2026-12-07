@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 
-// Helper pembentuk ID inisial huruf depan (sama persis dengan aturan SQL di Supabase)
 function generateAcronymBase(productName) {
   const words = (productName || "")
     .replace(/[^a-zA-Z0-9\s]/g, " ")
@@ -15,11 +14,9 @@ function generateAcronymBase(productName) {
   return words.map((w) => w[0]).join("");
 }
 
-// Cari ID unik jika akronim baru sudah dipakai produk lain
 async function getUniqueProductId(productName, currentId) {
   const base = generateAcronymBase(productName);
 
-  // Jika ID saat ini sudah sesuai pola akronim nama baru (misal "ogm" atau "ogm-2"), pertahankan ID lama
   if (currentId === base || currentId?.startsWith(`${base}-`)) {
     return currentId;
   }
@@ -60,6 +57,18 @@ function parseKeyFeatures(raw) {
       .filter(Boolean);
   }
   return [];
+}
+
+function parseIsActive(formData) {
+  const rawActive = formData.get("isActive") ?? formData.get("is_active");
+  if (rawActive === null || rawActive === undefined || rawActive === "") {
+    return true;
+  }
+  const normalized = rawActive.toString().trim().toLowerCase();
+  if (normalized === "false" || normalized === "0" || normalized === "hidden") {
+    return false;
+  }
+  return true;
 }
 
 function resolveBestSellerState(formData) {
@@ -104,6 +113,13 @@ function formatProductForClient(row) {
   const bestSellerReason =
     row.best_seller_reason || row.bestSellerReason || "";
 
+  const formattedVariants = Array.isArray(row.variants)
+    ? row.variants.map((v) => ({
+        ...v,
+        isActive: v.is_active === false ? false : true,
+      }))
+    : [];
+
   return {
     ...row,
     image: row.image_url || row.image || "",
@@ -113,7 +129,7 @@ function formatProductForClient(row) {
     bestSellerReason,
     isActive: row.is_active === false ? false : true,
     keyFeatures: parseKeyFeatures(row.key_features || row.keyFeatures),
-    variants: Array.isArray(row.variants) ? row.variants : [],
+    variants: formattedVariants,
   };
 }
 
@@ -121,8 +137,14 @@ function buildVariantRows(productId, variants) {
   return variants.map((v) => ({
     product_id: productId,
     name: v.name || v.label || "",
-    price: v.price ? parseFloat(v.price) : 0,
-    stock: v.stock ? parseInt(v.stock, 10) : 0,
+    price:
+      v.price !== null && v.price !== undefined && v.price !== ""
+        ? parseFloat(v.price)
+        : 0,
+    stock:
+      v.stock !== null && v.stock !== undefined && v.stock !== ""
+        ? parseInt(v.stock, 10)
+        : 0,
     weight: v.weight || null,
     origin: v.origin || null,
     image_url: v.image_url || null,
@@ -131,10 +153,7 @@ function buildVariantRows(productId, variants) {
     key_features: v.key_features || null,
     packaging_standard: v.packaging_standard || null,
     is_popular: Boolean(v.is_popular),
-    is_best_seller: Boolean(v.is_best_seller ?? v.isBestSeller),
-    best_seller_reason:
-      (v.best_seller_reason ?? v.bestSellerReason ?? "").toString().trim() ||
-      null,
+    is_active: v.is_active === false || v.isActive === false ? false : true,
   }));
 }
 
@@ -209,7 +228,7 @@ export async function POST(request) {
     const is_popular =
       formData.get("is_popular") === "true" ||
       formData.get("isFeatured") === "true";
-    const is_active = formData.get("isActive") === "false" ? false : true;
+    const is_active = parseIsActive(formData);
 
     const image_url =
       (formData.get("image_url") || formData.get("image") || "")
@@ -223,7 +242,6 @@ export async function POST(request) {
       variants = Array.isArray(parsed) ? parsed : [];
     }
 
-    // 1. Simpan produk utama ke tabel "products"
     const { data: productData, error: productError } = await supabase
       .from("products")
       .insert([
@@ -253,7 +271,6 @@ export async function POST(request) {
 
     const productId = productData.id;
 
-    // 2. Simpan varian ke tabel "variant_products" jika ada
     if (variants.length > 0) {
       const variantsToInsert = buildVariantRows(productId, variants);
 
@@ -332,7 +349,7 @@ export async function PUT(request) {
     const is_popular =
       formData.get("is_popular") === "true" ||
       formData.get("isFeatured") === "true";
-    const is_active = formData.get("isActive") === "false" ? false : true;
+    const is_active = parseIsActive(formData);
 
     const image_url =
       (formData.get("image_url") || formData.get("image") || "")
@@ -346,16 +363,13 @@ export async function PUT(request) {
       variants = Array.isArray(parsed) ? parsed : [];
     }
 
-    // Hitung ID baru berdasarkan inisial huruf depan nama produk yang diedit
     const newId = await getUniqueProductId(name, oldId);
 
-    // Ambil varian lama sebagai cadangan jika update produk gagal
     const { data: oldVariants } = await supabase
       .from("variant_products")
       .select("*")
       .eq("product_id", oldId);
 
-    // 1. Hapus varian lama dulu agar tidak bentrok dengan foreign key jika ID berubah
     const { error: deleteVarError } = await supabase
       .from("variant_products")
       .delete()
@@ -363,7 +377,6 @@ export async function PUT(request) {
 
     if (deleteVarError) throw deleteVarError;
 
-    // 2. Update data produk utama (termasuk ID baru jika nama berubah)
     const { error: updateError } = await supabase
       .from("products")
       .update({
@@ -396,7 +409,6 @@ export async function PUT(request) {
       throw updateError;
     }
 
-    // 3. Masukkan kembali varian dengan product_id yang terbaru (newId)
     if (variants.length > 0) {
       const variantsToInsert = buildVariantRows(newId, variants);
 
@@ -434,7 +446,6 @@ export async function DELETE(request) {
       );
     }
 
-    // Pastikan hanya 1 produk yang cocok dengan targetId
     const { data: matchedProducts, error: checkError } = await supabase
       .from("products")
       .select("id")
@@ -456,7 +467,6 @@ export async function DELETE(request) {
       );
     }
 
-    // Hapus varian khusus produk ini terlebih dahulu
     const { error: variantDeleteError } = await supabase
       .from("variant_products")
       .delete()
@@ -464,7 +474,6 @@ export async function DELETE(request) {
 
     if (variantDeleteError) throw variantDeleteError;
 
-    // Hapus tepat 1 produk utama yang dituju
     const { data: deletedProducts, error: productDeleteError } = await supabase
       .from("products")
       .delete()

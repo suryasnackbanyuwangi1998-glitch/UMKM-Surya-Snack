@@ -9,32 +9,46 @@ interface PageProps {
   }>;
 }
 
+function isRowActive(row: any): boolean {
+  if (!row || typeof row !== 'object') return false;
+  if (row.is_active === false || row.isActive === false) return false;
+  return true;
+}
+
 export default async function Page({ params }: PageProps) {
   const resolvedParams = await params;
-  const paramValue = resolvedParams.id;
+  const rawParam = resolvedParams?.id ? decodeURIComponent(String(resolvedParams.id)).trim() : '';
 
-  // 1. Coba cari produk berdasarkan kolom 'slug' terlebih dahulu
-  let { data: product, error } = await supabase
-    .from('products')
-    .select('*, variant_products(*)')
-    .eq('slug', paramValue)
-    .single();
+  let product: any = null;
 
-  // 2. Jika tidak ditemukan lewat slug, coba cari berdasarkan kolom 'id'
-  if (error || !product) {
-    const { data: productById, error: errorById } = await supabase
+  if (rawParam) {
+    // 1. Coba cari produk berdasarkan kolom 'slug' terlebih dahulu
+    const { data: productBySlug, error: errorBySlug } = await supabase
       .from('products')
       .select('*, variant_products(*)')
-      .eq('id', paramValue)
-      .single();
+      .eq('slug', rawParam)
+      .maybeSingle();
 
-    if (!errorById && productById) {
-      product = productById;
+    if (!errorBySlug && productBySlug) {
+      product = productBySlug;
+    }
+
+    // 2. Jika tidak ditemukan lewat slug, coba cari berdasarkan kolom 'id'
+    if (!product) {
+      const { data: productById, error: errorById } = await supabase
+        .from('products')
+        .select('*, variant_products(*)')
+        .eq('id', rawParam)
+        .maybeSingle();
+
+      if (!errorById && productById) {
+        product = productById;
+      }
     }
   }
 
-  // Jika tetap tidak ditemukan di kedua kolom
-  if (!product) {
+  // Jika tidak ditemukan atau produk utama sedang disembunyikan di katalog pengunjung
+  if (!product || !isRowActive(product)) {
     return (
       <div className="min-h-[75vh] bg-white flex items-center justify-center px-4 pt-28 pb-20">
         <div className="max-w-lg w-full bg-neutral-50 border border-neutral-200 rounded-3xl p-8 sm:p-12 text-center space-y-4 shadow-xs">
@@ -45,7 +59,7 @@ export default async function Page({ params }: PageProps) {
             Produk Tidak Ditemukan
           </h2>
           <p className="text-[#5f524a] font-sans text-xs sm:text-sm leading-relaxed">
-            Maaf, data produk yang Anda cari tidak tersedia di database atau tautan sudah tidak valid.
+            Maaf, data produk yang Anda cari sedang tidak tersedia atau tautan sudah tidak valid.
           </p>
           <div className="pt-2">
             <Link
@@ -60,23 +74,32 @@ export default async function Page({ params }: PageProps) {
     );
   }
 
-  // 3. Ambil data produk lainnya (untuk rekomendasi di bagian bawah)
-  const { data: relatedProducts } = await supabase
+  // 3. Ambil data produk lainnya yang aktif (untuk rekomendasi di bagian bawah)
+  const { data: relatedProductsRaw } = await supabase
     .from('products')
     .select('*')
     .neq('id', product.id)
+    .neq('is_active', false)
     .limit(4);
+
+  const relatedProducts = (relatedProductsRaw || []).filter(isRowActive);
+
+  // Saring hanya varian yang aktif (tidak disembunyikan)
+  const rawVariants = Array.isArray(product.variant_products)
+    ? product.variant_products
+    : [];
+  const activeVariants = rawVariants.filter(isRowActive);
 
   // Mapping variant_products ke variants agar cocok dengan Client Component
   const formattedProduct = {
     ...product,
-    variants: product.variant_products || [],
+    variants: activeVariants,
   };
 
   return (
     <ProductDetailClient
       product={formattedProduct}
-      relatedProducts={relatedProducts || []}
+      relatedProducts={relatedProducts}
     />
   );
 }

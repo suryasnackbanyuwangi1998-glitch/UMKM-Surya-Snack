@@ -18,6 +18,8 @@ import {
   faBoxesStacked,
   faAward,
   faStar,
+  faEyeSlash,
+  faEye,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface ProductVariant {
@@ -36,9 +38,10 @@ interface ProductVariant {
   is_popular?: boolean;
   is_best_seller?: boolean;
   best_seller_reason?: string;
+  is_active?: boolean;
 }
 
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 8000;
 
 function sanitizeDigits(value: string): string {
   return value.replace(/\D/g, "");
@@ -60,7 +63,7 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
     typeof window === "undefined" ||
     !file?.type?.startsWith("image/") ||
     file.type === "image/gif" ||
-    file.size <= 350 * 1024
+    file.size <= 500 * 1024
   ) {
     return file;
   }
@@ -71,7 +74,7 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
 
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      const maxDimension = 1280;
+      const maxDimension = 1200;
       let { width, height } = img;
 
       if (width > maxDimension || height > maxDimension) {
@@ -109,7 +112,7 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
           );
         },
         "image/jpeg",
-        0.82
+        0.8
       );
     };
 
@@ -155,7 +158,10 @@ export default function EditProdukPage() {
 
   const [loadingData, setLoadingData] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [deletingProduct, setDeletingProduct] = useState(false);
+  const [togglingMain, setTogglingMain] = useState(false);
+  const [togglingVariantIndex, setTogglingVariantIndex] = useState<
+    number | null
+  >(null);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -175,6 +181,7 @@ export default function EditProdukPage() {
   );
   const [keyFeatures, setKeyFeatures] = useState("");
   const [isPopular, setIsPopular] = useState(false);
+  const [isActive, setIsActive] = useState(true);
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -250,6 +257,7 @@ export default function EditProdukPage() {
       setKeyFeatures(formattedFeatures || "");
 
       setIsPopular(Boolean(data.is_popular));
+      setIsActive(data.is_active === false ? false : true);
       const activeImg = data.image_url || null;
       setImagePreview(activeImg);
       setExistingImageUrl(activeImg);
@@ -286,11 +294,83 @@ export default function EditProdukPage() {
               v.bestSellerReason ||
               v.best_seller_note ||
               "",
+            is_active: v.is_active === false ? false : true,
           }))
         );
       }
     }
     setLoadingData(false);
+  };
+
+  // Toggle tampil/sembunyi HANYA untuk produk utama ini saja
+  const handleToggleMainVisibility = async () => {
+    if (!id || togglingMain) return;
+    const nextActive = !isActive;
+    setTogglingMain(true);
+    try {
+      const { error } = await supabase
+        .from("products")
+        .update({
+          is_active: nextActive,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+      if (error) throw new Error(error.message);
+
+      setIsActive(nextActive);
+      setSuccessMsg(
+        nextActive
+          ? `Produk utama "${name || id}" kembali ditampilkan.`
+          : `Produk utama "${name || id}" disembunyikan dari katalog.`
+      );
+      setTimeout(() => setSuccessMsg(""), 3500);
+    } catch (err: any) {
+      alert(
+        "Gagal mengubah status produk utama: " +
+          (err?.message || "Terjadi kesalahan.")
+      );
+    } finally {
+      setTogglingMain(false);
+    }
+  };
+
+  // Toggle tampil/sembunyi HANYA untuk 1 varian yang dipilih
+  const handleToggleVariantVisibility = async (index: number) => {
+    const target = variants[index];
+    if (!target) return;
+
+    const currentVisible = target.is_active !== false;
+    const nextActive = !currentVisible;
+
+    if (target.id !== undefined && target.id !== null) {
+      setTogglingVariantIndex(index);
+      try {
+        const { error } = await supabase
+          .from("variant_products")
+          .update({ is_active: nextActive })
+          .eq("id", target.id);
+
+        if (error) throw new Error(error.message);
+
+        handleVariantChange(index, "is_active", nextActive);
+        setSuccessMsg(
+          nextActive
+            ? `Varian "${target.name || `#${index + 1}`}" kembali ditampilkan.`
+            : `Varian "${target.name || `#${index + 1}`}" disembunyikan dari katalog.`
+        );
+        setTimeout(() => setSuccessMsg(""), 3500);
+      } catch (err: any) {
+        alert(
+          "Gagal mengubah status varian: " +
+            (err?.message || "Terjadi kesalahan.")
+        );
+      } finally {
+        setTogglingVariantIndex(null);
+      }
+    } else {
+      handleVariantChange(index, "is_active", nextActive);
+    }
   };
 
   const handleBestSellerToggle = (checked: boolean) => {
@@ -306,97 +386,6 @@ export default function EditProdukPage() {
     setBadge(nextBadge);
     if (nextBadge === "Best Seller") {
       setIsBestSeller(true);
-    }
-  };
-
-  // Menghapus HANYA satu produk yang sedang dipilih berdasarkan id
-  const handleDeleteSelectedProduct = async () => {
-    const targetProductId = id.trim();
-    if (!targetProductId || deletingProduct || submitting) {
-      alert("ID produk tidak valid.");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Hapus hanya produk "${name || targetProductId}" (ID: ${targetProductId})? Produk lain tidak akan terhapus.`
-    );
-    if (!confirmed) return;
-
-    setDeletingProduct(true);
-    try {
-      let deletedCount = 0;
-
-      const apiRes = await fetchWithTimeout(
-        `/api/products?id=${encodeURIComponent(targetProductId)}`,
-        {
-          method: "DELETE",
-        }
-      );
-
-      if (apiRes.ok) {
-        const apiData = await apiRes.json().catch(() => ({}));
-        if (apiData && apiData.success === false) {
-          throw new Error(apiData.message || "Gagal menghapus produk.");
-        }
-        if (Array.isArray(apiData?.deletedIds)) {
-          deletedCount = apiData.deletedIds.length;
-        } else {
-          deletedCount = 1;
-        }
-      }
-
-      // Pastikan produk target benar-benar terhapus di Supabase berdasarkan id yang sama persis
-      const { data: checkExisting, error: checkErr } = await supabase
-        .from("products")
-        .select("id")
-        .eq("id", targetProductId);
-
-      if (checkErr) {
-        throw new Error(checkErr.message);
-      }
-
-      if (Array.isArray(checkExisting) && checkExisting.length > 0) {
-        const { error: delVariantsErr } = await supabase
-          .from("variant_products")
-          .delete()
-          .eq("product_id", targetProductId);
-
-        if (delVariantsErr) {
-          throw new Error(delVariantsErr.message);
-        }
-
-        const { data: deletedRows, error: delProductErr } = await supabase
-          .from("products")
-          .delete()
-          .eq("id", targetProductId)
-          .select("id");
-
-        if (delProductErr) {
-          throw new Error(delProductErr.message);
-        }
-
-        deletedCount = Array.isArray(deletedRows) ? deletedRows.length : 0;
-        if (deletedCount === 0) {
-          throw new Error(
-            "Produk tidak terhapus (cek izin RLS / kebijakan delete di Supabase)."
-          );
-        }
-      }
-
-      if (deletedCount > 1) {
-        throw new Error(
-          "Dibatalkan: lebih dari 1 produk cocok dengan ID tersebut."
-        );
-      }
-
-      router.refresh();
-      setSuccessMsg(
-        `Produk "${name || targetProductId}" berhasil dihapus secara sempurna.`
-      );
-      setTimeout(() => router.push("/admin/produk"), 700);
-    } catch (err: any) {
-      alert(err?.message || "Gagal menghapus produk.");
-      setDeletingProduct(false);
     }
   };
 
@@ -430,6 +419,7 @@ export default function EditProdukPage() {
         is_popular: false,
         is_best_seller: false,
         best_seller_reason: "",
+        is_active: true,
       },
     ]);
   };
@@ -491,50 +481,59 @@ export default function EditProdukPage() {
 
   const handleUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || deletingProduct) return;
+    if (submitting) return;
     setSubmitting(true);
 
     try {
       const exactMainPrice = parseExactInteger(price);
       const exactMainStock = parseExactInteger(stock);
 
-      const finalImageUrl = imageFile
-        ? await uploadToGoogleDrive(imageFile)
-        : existingImageUrl || "";
+      // Unggah gambar utama & gambar varian baru secara paralel agar jauh lebih cepat
+      const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
+        imageFile
+          ? uploadToGoogleDrive(imageFile)
+          : Promise.resolve(existingImageUrl || ""),
+        Promise.all(
+          variants.map((v) =>
+            v.imageFile ? uploadToGoogleDrive(v.imageFile) : Promise.resolve(null)
+          )
+        ),
+      ]);
 
-      const processedVariants = await Promise.all(
-        variants.map(async (v) => {
-          let variantImgUrl = v.image_url;
-          if (v.imageFile) {
-            variantImgUrl = await uploadToGoogleDrive(v.imageFile);
-          } else if (variantImgUrl?.startsWith("blob:")) {
-            variantImgUrl = "";
-          }
-          const variantBestSeller = Boolean(v.is_best_seller);
-          const variantReason = (v.best_seller_reason || "").trim();
-          const exactVariantPrice = parseExactInteger(v.price);
-          const exactVariantStock = parseExactInteger(v.stock);
+      const processedVariants = variants.map((v, idx) => {
+        const uploadedUrl = uploadedVariantUrls[idx];
+        const fallbackUrl = v.image_url?.startsWith("blob:")
+          ? ""
+          : v.image_url || "";
+        const variantImgUrl = uploadedUrl || fallbackUrl;
 
-          return {
-            ...(v.id !== undefined ? { id: v.id } : {}),
-            name: v.name,
-            price: exactVariantPrice,
-            stock: exactVariantStock,
-            weight: v.weight || "250 gram",
-            origin: v.origin || "Banyuwangi",
-            image_url: variantImgUrl || "",
-            description: v.description || "",
-            ingredients: v.ingredients || "",
-            key_features: v.key_features || "",
-            packaging_standard: v.packaging_standard || "",
-            is_popular: Boolean(v.is_popular),
-            is_best_seller: variantBestSeller,
-            isBestSeller: variantBestSeller,
-            best_seller_reason: variantReason,
-            bestSellerReason: variantReason,
-          };
-        })
-      );
+        const variantBestSeller = Boolean(v.is_best_seller);
+        const variantReason = (v.best_seller_reason || "").trim();
+        const exactVariantPrice = parseExactInteger(v.price);
+        const exactVariantStock = parseExactInteger(v.stock);
+        const variantActive = v.is_active === false ? false : true;
+
+        return {
+          ...(v.id !== undefined ? { id: v.id } : {}),
+          name: v.name,
+          price: exactVariantPrice,
+          stock: exactVariantStock,
+          weight: v.weight || "250 gram",
+          origin: v.origin || "Banyuwangi",
+          image_url: variantImgUrl,
+          description: v.description || "",
+          ingredients: v.ingredients || "",
+          key_features: v.key_features || "",
+          packaging_standard: v.packaging_standard || "",
+          is_popular: Boolean(v.is_popular),
+          is_best_seller: variantBestSeller,
+          isBestSeller: variantBestSeller,
+          best_seller_reason: variantReason,
+          bestSellerReason: variantReason,
+          is_active: variantActive,
+          isActive: variantActive,
+        };
+      });
 
       const finalBadge = isBestSeller && !badge ? "Best Seller" : badge;
       const trimmedReason = bestSellerReason.trim();
@@ -557,6 +556,8 @@ export default function EditProdukPage() {
       formData.append("packaging_standard", packagingStandard);
       formData.append("key_features", keyFeatures);
       formData.append("is_popular", String(isPopular));
+      formData.append("isActive", String(isActive));
+      formData.append("is_active", String(isActive));
       formData.append("image_url", finalImageUrl);
       formData.append("variants", JSON.stringify(processedVariants));
 
@@ -569,12 +570,12 @@ export default function EditProdukPage() {
         throw new Error(result.message || "Gagal memperbarui produk.");
       }
 
-      router.refresh();
-      setSuccessMsg("Produk berhasil diperbarui!");
-      setTimeout(() => router.push("/admin/produk"), 900);
+      setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
+      setTimeout(() => {
+        router.push("/admin/produk");
+      }, 350);
     } catch (err: any) {
       alert(err.message);
-    } finally {
       setSubmitting(false);
     }
   };
@@ -590,6 +591,10 @@ export default function EditProdukPage() {
       </div>
     );
   }
+
+  const hiddenVariantsCount = variants.filter(
+    (v) => v.is_active === false
+  ).length;
 
   return (
     <div className="p-4 sm:p-6 md:p-10 max-w-4xl mx-auto space-y-5 sm:space-y-7 bg-[#FAF8F5] min-h-screen text-[#231B16] font-sans antialiased overflow-x-hidden">
@@ -616,6 +621,22 @@ export default function EditProdukPage() {
             <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
               ID: {id}
             </span>
+            {!isActive ? (
+              <span className="text-xs font-bold bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1.5">
+                <FontAwesomeIcon icon={faEyeSlash} className="w-3 h-3" />
+                <span>Produk Utama Disembunyikan</span>
+              </span>
+            ) : (
+              <span className="text-xs font-bold bg-emerald-50 text-[#15803D] px-2.5 py-1 rounded-lg border border-emerald-200 inline-flex items-center gap-1.5">
+                <FontAwesomeIcon icon={faEye} className="w-3 h-3" />
+                <span>Produk Utama Tampil</span>
+              </span>
+            )}
+            {hiddenVariantsCount > 0 && (
+              <span className="text-xs font-bold bg-amber-100 text-[#8C5613] px-2.5 py-1 rounded-lg border border-amber-300">
+                {hiddenVariantsCount} Varian Disembunyikan
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -636,6 +657,74 @@ export default function EditProdukPage() {
         onSubmit={handleUpdateProduct}
         className="bg-white border border-stone-200/90 p-4 sm:p-6 md:p-7 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6"
       >
+        {/* Kontrol Sembunyikan Produk Utama Saja */}
+        <div
+          className={`p-4 sm:p-5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
+            isActive
+              ? "bg-[#FAF8F5] border-stone-200/90"
+              : "bg-rose-50/70 border-rose-200"
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <input
+              type="checkbox"
+              id="hideMainProductEdit"
+              checked={!isActive}
+              onChange={(e) => setIsActive(!e.target.checked)}
+              className="w-4 h-4 accent-rose-700 rounded cursor-pointer shrink-0 mt-0.5"
+            />
+            <div className="min-w-0">
+              <label
+                htmlFor="hideMainProductEdit"
+                className="text-xs sm:text-sm font-bold text-[#3b0912] cursor-pointer flex items-center gap-2 leading-snug"
+              >
+                <FontAwesomeIcon
+                  icon={!isActive ? faEyeSlash : faEye}
+                  className={`w-4 h-4 shrink-0 ${
+                    !isActive ? "text-rose-700" : "text-[#8C5613]"
+                  }`}
+                />
+                <span>Sembunyikan Produk Utama Ini Saja</span>
+              </label>
+              <p className="text-xs text-[#6B5A4E] mt-1">
+                {!isActive
+                  ? "Produk utama disembunyikan. Jika hanya varian tertentu yang stoknya habis, biarkan ini tetap Tampil dan sembunyikan varian di bawah."
+                  : "Jika hanya varian tertentu yang habis di UMKM, jangan centang ini—pilih varian yang ingin disembunyikan di daftar varian di bawah."}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={togglingMain}
+            onClick={handleToggleMainVisibility}
+            className={`w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border transition inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+              isActive
+                ? "bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200"
+                : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
+            }`}
+          >
+            {togglingMain ? (
+              <FontAwesomeIcon
+                icon={faSpinner}
+                className="w-3.5 h-3.5 animate-spin"
+              />
+            ) : (
+              <>
+                <FontAwesomeIcon
+                  icon={isActive ? faEyeSlash : faEye}
+                  className="w-3.5 h-3.5 shrink-0"
+                />
+                <span>
+                  {isActive
+                    ? "Sembunyikan Produk Utama"
+                    : "Tampilkan Produk Utama"}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+
         <div className="min-w-0">
           <label
             htmlFor="productNameInput"
@@ -844,16 +933,24 @@ export default function EditProdukPage() {
           </div>
         </div>
 
-        {/* Varian Produk Lengkap */}
+        {/* Varian Produk Lengkap (Dengan Kontrol Sembunyikan Per Varian) */}
         <div className="border border-amber-900/15 bg-amber-50/35 p-4 sm:p-5 rounded-2xl space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <label className="text-xs font-bold uppercase tracking-[0.12em] text-[#3b0912] flex items-center gap-2">
-              <FontAwesomeIcon
-                icon={faLayerGroup}
-                className="w-4 h-4 text-[#8C5613] shrink-0"
-              />
-              <span>Varian Produk &amp; Keterangan Khusus</span>
-            </label>
+            <div className="space-y-0.5">
+              <label className="text-xs font-bold uppercase tracking-[0.12em] text-[#3b0912] flex items-center gap-2">
+                <FontAwesomeIcon
+                  icon={faLayerGroup}
+                  className="w-4 h-4 text-[#8C5613] shrink-0"
+                />
+                <span>
+                  Varian Produk ({variants.length} Varian) &amp; Status Tampil
+                </span>
+              </label>
+              <p className="text-[11px] text-[#6B5A4E]">
+                Pilih varian mana saja yang ingin disembunyikan jika stoknya
+                kosong di UMKM.
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleAddVariant}
@@ -873,229 +970,300 @@ export default function EditProdukPage() {
             </p>
           ) : (
             <div className="space-y-4">
-              {variants.map((variant, index) => (
-                <div
-                  key={index}
-                  className="bg-white border border-stone-200 p-4 rounded-xl space-y-3 shadow-2xs"
-                >
-                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E]">
-                      Varian #{index + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveVariant(index)}
-                      className="text-rose-600 hover:text-rose-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shrink-0"
-                    >
-                      <FontAwesomeIcon
-                        icon={faTrashCan}
-                        className="w-3.5 h-3.5"
-                      />
-                      <span>Hapus Varian</span>
-                    </button>
-                  </div>
+              {variants.map((variant, index) => {
+                const variantVisible = variant.is_active !== false;
+                const isTogglingThisVariant = togglingVariantIndex === index;
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder="Nama Varian (Cth: Rasa Keju)"
-                      value={variant.name}
-                      onChange={(e) =>
-                        handleVariantChange(index, "name", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="Harga Varian (Rp)"
-                      value={variant.price}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) =>
-                        handleVariantChange(index, "price", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="Stok Varian"
-                      value={variant.stock}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) =>
-                        handleVariantChange(index, "stock", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#3b0912] font-bold focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                  </div>
+                return (
+                  <div
+                    key={variant.id ?? index}
+                    className={`border p-4 rounded-xl space-y-3 shadow-2xs transition ${
+                      variantVisible
+                        ? "bg-white border-stone-200"
+                        : "bg-rose-50/50 border-rose-200"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-100">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E]">
+                          Varian #{index + 1}
+                          {variant.name ? ` • ${variant.name}` : ""}
+                        </span>
+                        {variantVisible ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#15803D]">
+                            <FontAwesomeIcon icon={faEye} className="w-2.5 h-2.5" />
+                            <span>Tampil</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-bold text-rose-800">
+                            <FontAwesomeIcon
+                              icon={faEyeSlash}
+                              className="w-2.5 h-2.5"
+                            />
+                            <span>Disembunyikan</span>
+                          </span>
+                        )}
+                      </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder="Berat Varian (Cth: 250 gram)"
-                      value={variant.weight}
-                      onChange={(e) =>
-                        handleVariantChange(index, "weight", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Asal Varian (Cth: Banyuwangi)"
-                      value={variant.origin}
-                      onChange={(e) =>
-                        handleVariantChange(index, "origin", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                  </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          disabled={isTogglingThisVariant}
+                          onClick={() => handleToggleVariantVisibility(index)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                            variantVisible
+                              ? "bg-amber-50 hover:bg-rose-50 text-[#6B5A4E] hover:text-rose-700 border-stone-200"
+                              : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
+                          }`}
+                        >
+                          {isTogglingThisVariant ? (
+                            <FontAwesomeIcon
+                              icon={faSpinner}
+                              className="w-3 h-3 animate-spin"
+                            />
+                          ) : (
+                            <>
+                              <FontAwesomeIcon
+                                icon={variantVisible ? faEyeSlash : faEye}
+                                className="w-3 h-3"
+                              />
+                              <span>
+                                {variantVisible
+                                  ? "Sembunyikan Varian Ini"
+                                  : "Tampilkan Varian Ini"}
+                              </span>
+                            </>
+                          )}
+                        </button>
 
-                  {/* Tandai Varian Ini sebagai Best Seller */}
-                  <div className="space-y-3 bg-[#FFFDF5] p-4 rounded-xl border border-amber-200/80">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-                      <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(variant.is_best_seller)}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "is_best_seller",
-                              e.target.checked
-                            )
-                          }
-                          className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
-                        />
-                        <FontAwesomeIcon
-                          icon={faAward}
-                          className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
-                        />
-                        <span>Tandai Varian Ini sebagai Best Seller</span>
-                      </label>
-
-                      <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(variant.is_popular)}
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "is_popular",
-                              e.target.checked
-                            )
-                          }
-                          className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
-                        />
-                        <FontAwesomeIcon
-                          icon={faStar}
-                          className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
-                        />
-                        <span>Jadikan Produk Utama Unggulan</span>
-                      </label>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveVariant(index)}
+                          className="text-rose-600 hover:text-rose-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shrink-0 px-2 py-1.5"
+                        >
+                          <FontAwesomeIcon
+                            icon={faTrashCan}
+                            className="w-3.5 h-3.5"
+                          />
+                          <span>Hapus Varian</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="min-w-0">
-                      <label
-                        htmlFor={`variantBestSellerReason-${index}`}
-                        className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
-                      >
-                        ALASAN BEST SELLER (KENAPA VARIAN INI BEST SELLER?)
-                      </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Nama Varian (Cth: Rasa Keju)"
+                        value={variant.name}
+                        onChange={(e) =>
+                          handleVariantChange(index, "name", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="Harga Varian (Rp)"
+                        value={variant.price}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) =>
+                          handleVariantChange(index, "price", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="Stok Varian"
+                        value={variant.stock}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) =>
+                          handleVariantChange(index, "stock", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#3b0912] font-bold focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Berat Varian (Cth: 250 gram)"
+                        value={variant.weight}
+                        onChange={(e) =>
+                          handleVariantChange(index, "weight", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Asal Varian (Cth: Banyuwangi)"
+                        value={variant.origin}
+                        onChange={(e) =>
+                          handleVariantChange(index, "origin", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                    </div>
+
+                    {/* Tandai Varian Ini sebagai Best Seller */}
+                    <div className="space-y-3 bg-[#FFFDF5] p-4 rounded-xl border border-amber-200/80">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+                        <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(variant.is_best_seller)}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "is_best_seller",
+                                e.target.checked
+                              )
+                            }
+                            className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
+                          />
+                          <FontAwesomeIcon
+                            icon={faAward}
+                            className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
+                          />
+                          <span>Tandai Varian Ini sebagai Best Seller</span>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 text-xs font-bold text-[#3b0912] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(variant.is_popular)}
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "is_popular",
+                                e.target.checked
+                              )
+                            }
+                            className="w-4 h-4 accent-[#4A0810] rounded cursor-pointer shrink-0"
+                          />
+                          <FontAwesomeIcon
+                            icon={faStar}
+                            className="w-3.5 h-3.5 text-[#8C5613] shrink-0"
+                          />
+                          <span>Jadikan Produk Utama Unggulan</span>
+                        </label>
+                      </div>
+
+                      <div className="min-w-0">
+                        <label
+                          htmlFor={`variantBestSellerReason-${index}`}
+                          className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+                        >
+                          ALASAN BEST SELLER (KENAPA VARIAN INI BEST SELLER?)
+                        </label>
+                        <textarea
+                          id={`variantBestSellerReason-${index}`}
+                          rows={2}
+                          placeholder="Contoh: Paling sering dipesan pelanggan, tekstur renyah tahan lama, dan cocok untuk oleh-oleh khas Banyuwangi..."
+                          value={variant.best_seller_reason || ""}
+                          onChange={(e) =>
+                            handleVariantChange(
+                              index,
+                              "best_seller_reason",
+                              e.target.value
+                            )
+                          }
+                          className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
                       <textarea
-                        id={`variantBestSellerReason-${index}`}
                         rows={2}
-                        placeholder="Contoh: Paling sering dipesan pelanggan, tekstur renyah tahan lama, dan cocok untuk oleh-oleh khas Banyuwangi..."
-                        value={variant.best_seller_reason || ""}
+                        placeholder="Deskripsi khusus varian ini..."
+                        value={variant.description || ""}
                         onChange={(e) =>
                           handleVariantChange(
                             index,
-                            "best_seller_reason",
+                            "description",
                             e.target.value
                           )
                         }
-                        className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:border-[#4A0810] transition resize-y"
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
+                      />
+                      <textarea
+                        rows={2}
+                        placeholder="Komposisi khusus varian ini..."
+                        value={variant.ingredients || ""}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "ingredients",
+                            e.target.value
+                          )
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
                       />
                     </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <textarea
-                      rows={2}
-                      placeholder="Deskripsi khusus varian ini..."
-                      value={variant.description || ""}
-                      onChange={(e) =>
-                        handleVariantChange(index, "description", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
-                    />
-                    <textarea
-                      rows={2}
-                      placeholder="Komposisi khusus varian ini..."
-                      value={variant.ingredients || ""}
-                      onChange={(e) =>
-                        handleVariantChange(index, "ingredients", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <textarea
-                      rows={2}
-                      placeholder="Keunggulan varian ini..."
-                      value={variant.key_features || ""}
-                      onChange={(e) =>
-                        handleVariantChange(index, "key_features", e.target.value)
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Standar kemasan khusus varian ini..."
-                      value={variant.packaging_standard || ""}
-                      onChange={(e) =>
-                        handleVariantChange(
-                          index,
-                          "packaging_standard",
-                          e.target.value
-                        )
-                      }
-                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <label className="cursor-pointer bg-[#FAF8F5] border border-dashed border-stone-300 hover:border-[#4A0810] px-3.5 py-2.5 rounded-lg text-xs text-[#231B16] font-semibold inline-flex items-center gap-2 transition">
-                      <FontAwesomeIcon
-                        icon={faCloudArrowUp}
-                        className="w-4 h-4 text-[#8C5613] shrink-0"
+                    <div className="space-y-2">
+                      <textarea
+                        rows={2}
+                        placeholder="Keunggulan varian ini..."
+                        value={variant.key_features || ""}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "key_features",
+                            e.target.value
+                          )
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] resize-y"
                       />
-                      <span>
-                        {variant.image_url
-                          ? "Ganti Gambar Varian"
-                          : "Upload Gambar Varian"}
-                      </span>
                       <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleVariantImageChange(index, e)}
-                        className="hidden"
+                        type="text"
+                        placeholder="Standar kemasan khusus varian ini..."
+                        value={variant.packaging_standard || ""}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "packaging_standard",
+                            e.target.value
+                          )
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                       />
-                    </label>
-                    {variant.image_url && (
-                      <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-stone-200 shrink-0">
-                        <img
-                          src={variant.image_url}
-                          alt="Variant preview"
-                          className="w-full h-full object-cover"
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <label className="cursor-pointer bg-[#FAF8F5] border border-dashed border-stone-300 hover:border-[#4A0810] px-3.5 py-2.5 rounded-lg text-xs text-[#231B16] font-semibold inline-flex items-center gap-2 transition">
+                        <FontAwesomeIcon
+                          icon={faCloudArrowUp}
+                          className="w-4 h-4 text-[#8C5613] shrink-0"
                         />
-                      </div>
-                    )}
+                        <span>
+                          {variant.image_url
+                            ? "Ganti Gambar Varian"
+                            : "Upload Gambar Varian"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleVariantImageChange(index, e)}
+                          className="hidden"
+                        />
+                      </label>
+                      {variant.image_url && (
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-stone-200 shrink-0">
+                          <img
+                            src={variant.image_url}
+                            alt="Variant preview"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1153,22 +1321,6 @@ export default function EditProdukPage() {
 
         {/* Tombol Aksi */}
         <div className="pt-4 flex flex-col sm:flex-row gap-3">
-          <button
-            type="button"
-            onClick={handleDeleteSelectedProduct}
-            disabled={deletingProduct || submitting}
-            className="sm:w-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold py-3.5 px-4 rounded-xl text-xs uppercase tracking-[0.12em] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
-          >
-            {deletingProduct ? (
-              <FontAwesomeIcon
-                icon={faSpinner}
-                className="w-4 h-4 animate-spin"
-              />
-            ) : (
-              <FontAwesomeIcon icon={faTrashCan} className="w-4 h-4" />
-            )}
-            <span>Hapus Produk Ini</span>
-          </button>
           <Link
             href="/admin/produk"
             className="flex-1 text-center bg-stone-100 hover:bg-stone-200/80 text-[#231B16] font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] transition"
@@ -1177,7 +1329,7 @@ export default function EditProdukPage() {
           </Link>
           <button
             type="submit"
-            disabled={submitting || deletingProduct}
+            disabled={submitting}
             className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
           >
             {submitting ? (

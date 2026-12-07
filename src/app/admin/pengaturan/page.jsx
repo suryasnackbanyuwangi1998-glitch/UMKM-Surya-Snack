@@ -44,17 +44,21 @@ const INITIAL_FORM = {
   heritage_image_url: "",
 
   // Produk & Katalog (store_settings)
+  catalog_breadcrumb: "Surya Snack Banyuwangi • Katalog Produk",
+  catalog_breadcrumb_en: "Surya Snack Banyuwangi • Product Catalog",
   catalog_subtitle: "✦ Koleksi Lengkap ✦",
   catalog_subtitle_en: "✦ Full Collection ✦",
   catalog_title: "Katalog Produk Surya Snack",
   catalog_title_en: "Surya Snack Product Catalog",
   catalog_desc:
-    "Temukan berbagai pilihan camilan makanan dan minuman khas Banyuwangi yang renyah, higienis, dan cocok untuk buah tangan.",
+    "Temukan pilihan makanan dan minuman khas Banyuwangi, atau tanya langsung ke admin lewat WhatsApp.",
   catalog_desc_en:
-    "Discover authentic Banyuwangi food and beverage snacks, crispy, hygienic, and perfect as gifts.",
+    "Find Banyuwangi food and beverage selections, or ask our admin directly via WhatsApp.",
   catalog_banner_url: "",
   catalog_search_title: "Cari Produk",
   catalog_search_title_en: "Search Product",
+  catalog_search_placeholder: "Ketik nama makanan atau minuman...",
+  catalog_search_placeholder_en: "Type food or beverage name...",
   catalog_category_title: "Kategori Pilihan",
   catalog_category_title_en: "Categories",
   catalog_all_label: "Semua Produk",
@@ -63,6 +67,22 @@ const INITIAL_FORM = {
   catalog_food_label_en: "Food",
   catalog_beverage_label: "Minuman",
   catalog_beverage_label_en: "Beverages",
+  catalog_detail_btn: "Lihat Detail",
+  catalog_detail_btn_en: "View Details",
+  catalog_next_btn: "Berikutnya →",
+  catalog_next_btn_en: "Next →",
+  catalog_cta_label: "Surya Snack Banyuwangi",
+  catalog_cta_label_en: "Surya Snack Banyuwangi",
+  catalog_cta_title: "Bingung Memilih Oleh-Oleh atau Butuh Info Produk?",
+  catalog_cta_title_en: "Unsure What Souvenirs to Pick or Need Product Info?",
+  catalog_cta_desc:
+    "Hubungi admin Surya Snack langsung lewat WhatsApp untuk tanya detail produk, kemasan, dan ketersediaan.",
+  catalog_cta_desc_en:
+    "Contact Surya Snack admin directly via WhatsApp for product details, packaging, and availability.",
+  catalog_back_home_btn: "Kembali ke Beranda",
+  catalog_back_home_btn_en: "Back to Home",
+  catalog_wa_btn: "Tanya via WhatsApp",
+  catalog_wa_btn_en: "Ask via WhatsApp",
   catalog_empty_title: "Produk Tidak Ditemukan",
   catalog_empty_title_en: "Products Not Found",
   catalog_empty_desc:
@@ -230,12 +250,12 @@ const getFolderNameByField = (fieldName) => {
   return "pengaturan";
 };
 
-function stripEnglishKeys(obj) {
+function sanitizePayload(obj, { removeEn = false, removeWa2 = false } = {}) {
   const cleaned = {};
   Object.entries(obj).forEach(([k, v]) => {
-    if (!k.endsWith("_en")) {
-      cleaned[k] = v;
-    }
+    if (removeEn && k.endsWith("_en")) return;
+    if (removeWa2 && k === "whatsapp_number_2") return;
+    cleaned[k] = v;
   });
   return cleaned;
 }
@@ -244,21 +264,21 @@ async function upsertWithFallback(tableName, payload) {
   const { error } = await supabase.from(tableName).upsert(payload);
   if (!error) return { error: null, strippedEn: false };
 
-  // Jika gagal karena kolom whatsapp_number_2 belum ada di store_settings, coba simpan tanpa kolom tersebut
   if (
     error.message &&
     error.message.toLowerCase().includes("whatsapp_number_2")
   ) {
-    const withoutWa2 = { ...payload };
-    delete withoutWa2.whatsapp_number_2;
+    const withoutWa2 = sanitizePayload(payload, { removeWa2: true });
     const { error: retryWa2Err } = await supabase
       .from(tableName)
       .upsert(withoutWa2);
     if (!retryWa2Err) return { error: null, strippedEn: false };
   }
 
-  const fallbackPayload = stripEnglishKeys(payload);
-  delete fallbackPayload.whatsapp_number_2;
+  const fallbackPayload = sanitizePayload(payload, {
+    removeEn: true,
+    removeWa2: true,
+  });
   const { error: retryErr } = await supabase
     .from(tableName)
     .upsert(fallbackPayload);
@@ -270,7 +290,6 @@ async function upsertWithFallback(tableName, payload) {
 }
 
 export default function AdminPengaturanPage() {
-  // Default tab pertama disesuaikan dengan urutan pertama di array tabs ("login")
   const [activeTab, setActiveTab] = useState("login");
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
@@ -326,7 +345,6 @@ export default function AdminPengaturanPage() {
             });
           }
 
-          // Ambil nomor WA Admin 1 & Admin 2 dari tabel contacts jika tersedia
           if (contactData) {
             if (contactData.whatsapp1) {
               merged.whatsapp_number = contactData.whatsapp1;
@@ -538,6 +556,8 @@ export default function AdminPengaturanPage() {
         heritage_desc: form.heritage_desc,
         heritage_desc_en: form.heritage_desc_en,
         heritage_image_url: form.heritage_image_url,
+        catalog_breadcrumb: form.catalog_breadcrumb,
+        catalog_breadcrumb_en: form.catalog_breadcrumb_en,
         catalog_subtitle: form.catalog_subtitle,
         catalog_subtitle_en: form.catalog_subtitle_en,
         catalog_title: form.catalog_title,
@@ -547,6 +567,8 @@ export default function AdminPengaturanPage() {
         catalog_banner_url: form.catalog_banner_url,
         catalog_search_title: form.catalog_search_title,
         catalog_search_title_en: form.catalog_search_title_en,
+        catalog_search_placeholder: form.catalog_search_placeholder,
+        catalog_search_placeholder_en: form.catalog_search_placeholder_en,
         catalog_category_title: form.catalog_category_title,
         catalog_category_title_en: form.catalog_category_title_en,
         catalog_all_label: form.catalog_all_label,
@@ -555,6 +577,20 @@ export default function AdminPengaturanPage() {
         catalog_food_label_en: form.catalog_food_label_en,
         catalog_beverage_label: form.catalog_beverage_label,
         catalog_beverage_label_en: form.catalog_beverage_label_en,
+        catalog_detail_btn: form.catalog_detail_btn,
+        catalog_detail_btn_en: form.catalog_detail_btn_en,
+        catalog_next_btn: form.catalog_next_btn,
+        catalog_next_btn_en: form.catalog_next_btn_en,
+        catalog_cta_label: form.catalog_cta_label,
+        catalog_cta_label_en: form.catalog_cta_label_en,
+        catalog_cta_title: form.catalog_cta_title,
+        catalog_cta_title_en: form.catalog_cta_title_en,
+        catalog_cta_desc: form.catalog_cta_desc,
+        catalog_cta_desc_en: form.catalog_cta_desc_en,
+        catalog_back_home_btn: form.catalog_back_home_btn,
+        catalog_back_home_btn_en: form.catalog_back_home_btn_en,
+        catalog_wa_btn: form.catalog_wa_btn,
+        catalog_wa_btn_en: form.catalog_wa_btn_en,
         catalog_empty_title: form.catalog_empty_title,
         catalog_empty_title_en: form.catalog_empty_title_en,
         catalog_empty_desc: form.catalog_empty_desc,
@@ -648,24 +684,24 @@ export default function AdminPengaturanPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#3b0912] text-xs font-semibold tracking-wide font-sans antialiased">
+      <div className="min-h-full flex items-center justify-center bg-[#FAF7F2] text-[#4A0810] text-xs font-semibold tracking-wide font-['Plus_Jakarta_Sans',sans-serif]">
         Memuat pengaturan tampilan website...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#231B16] py-10 px-4 sm:px-8 font-sans antialiased selection:bg-[#4A0810] selection:text-amber-100">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C5613]">
-              Panel Kontrol Tampilan
+    <div className="min-h-full bg-[#FAF7F2] text-[#231914] py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 font-['Plus_Jakarta_Sans',sans-serif] overflow-x-hidden selection:bg-[#4A0810] selection:text-amber-100">
+      <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
+        <div className="bg-[#FFFFFF] rounded-[20px] p-5 sm:p-7 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <span className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#B45309]">
+              Panel Kontrol Tampilan • Surya Snack Banyuwangi
             </span>
-            <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912]">
+            <h1 className="font-['Cormorant_Garamond',serif] text-2xl sm:text-4xl leading-tight font-bold tracking-[-0.02em] text-[#4A0810] wrap-break-word">
               Pengaturan Halaman Website
             </h1>
-            <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
+            <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
               Ubah tulisan, foto banner, cerita usaha, dan kontak untuk setiap halaman Surya Snack.
             </p>
           </div>
@@ -674,17 +710,17 @@ export default function AdminPengaturanPage() {
             type="submit"
             form="store-settings-form"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.14em] px-6 py-3.5 rounded-xl text-[11px] transition cursor-pointer shrink-0"
+            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
           >
             {saving ? (
               <FontAwesomeIcon
                 icon={faSpinner}
-                className="w-3.5 h-3.5 animate-spin text-amber-300"
+                className="w-3.5 h-3.5 animate-spin text-amber-200"
               />
             ) : (
               <FontAwesomeIcon
                 icon={faFloppyDisk}
-                className="w-3.5 h-3.5 text-amber-300"
+                className="w-3.5 h-3.5 text-amber-200"
               />
             )}
             <span>{saving ? "Menyimpan..." : "Simpan Perubahan"}</span>
@@ -693,9 +729,9 @@ export default function AdminPengaturanPage() {
 
         {statusMsg && (
           <div
-            className={`p-4 rounded-2xl border flex items-center gap-3 text-xs font-semibold ${
+            className={`p-4 rounded-xl border flex items-start sm:items-center gap-3 text-xs font-semibold shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] ${
               statusMsg.type === "success"
-                ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+                ? "bg-[#FFFFFF] border-[#B45309] text-[#231914]"
                 : "bg-rose-50/95 border-rose-200 text-rose-900"
             }`}
           >
@@ -705,13 +741,15 @@ export default function AdminPengaturanPage() {
                   ? faCheckCircle
                   : faExclamationCircle
               }
-              className="w-4 h-4 shrink-0"
+              className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${
+                statusMsg.type === "success" ? "text-[#15803D]" : "text-rose-700"
+              }`}
             />
-            <span>{statusMsg.text}</span>
+            <span className="min-w-0 wrap-break-word">{statusMsg.text}</span>
           </div>
         )}
 
-        <div className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-stone-200/90 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)]">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#FFFFFF] p-1.5 rounded-2xl border border-[#E6D7BE] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -719,10 +757,10 @@ export default function AdminPengaturanPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition cursor-pointer ${
+                className={`min-h-10 px-4 py-2 rounded-xl text-xs font-semibold tracking-wide transition-colors cursor-pointer ${
                   isActive
-                    ? "bg-[#4A0810] text-amber-100 font-bold"
-                    : "text-[#6B5A4E] hover:text-[#231B16] hover:bg-[#FAF8F5]"
+                    ? "bg-[#4A0810] text-white font-bold"
+                    : "text-[#6E5E53] hover:text-[#4A0810] hover:bg-[#FAF7F2]"
                 }`}
               >
                 {tab.label}
@@ -734,7 +772,7 @@ export default function AdminPengaturanPage() {
         <form
           id="store-settings-form"
           onSubmit={handleSave}
-          className="bg-white rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 space-y-8"
+          className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-7 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] space-y-8"
         >
           {activeTab === "login" && (
             <TabLogin
@@ -787,21 +825,21 @@ export default function AdminPengaturanPage() {
             />
           )}
 
-          <div className="pt-5 border-t border-stone-200/80 flex justify-end">
+          <div className="pt-5 border-t border-[#E6D7BE] flex justify-stretch sm:justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 bg-[#4A0810] hover:bg-[#36050B] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.14em] px-6 py-3.5 rounded-xl text-[11px] transition cursor-pointer"
+              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer"
             >
               {saving ? (
                 <FontAwesomeIcon
                   icon={faSpinner}
-                  className="w-3.5 h-3.5 animate-spin text-amber-300"
+                  className="w-3.5 h-3.5 animate-spin text-amber-200"
                 />
               ) : (
                 <FontAwesomeIcon
                   icon={faFloppyDisk}
-                  className="w-3.5 h-3.5 text-amber-300"
+                  className="w-3.5 h-3.5 text-amber-200"
                 />
               )}
               <span>{saving ? "Menyimpan..." : "Simpan Pengaturan"}</span>

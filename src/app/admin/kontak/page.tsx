@@ -1,49 +1,148 @@
 // src/app/admin/kontak/page.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 
-interface StatusMessage {
-  type: "success" | "error";
-  text: string;
+interface ExtraContact {
+  id: string;
+  label: string;
+  fieldLabel: string;
+  value: string;
 }
 
 interface FaqItem {
   id?: string;
   question: string;
+  question_en: string;
   answer: string;
+  answer_en: string;
 }
+
+interface ContactForm {
+  whatsapp1: string;
+  whatsapp2: string;
+  instagram: string;
+  tiktok: string;
+  jam_operasional_senin_sabtu: string;
+  jam_operasional_minggu: string;
+  alamat: string;
+}
+
+interface StatusMessage {
+  type: "" | "success" | "error";
+  text: string;
+}
+
+interface TranslationPair {
+  trackId: string;
+  trackEn: string;
+  text: string;
+}
+
+interface ApplyTranslationOptions {
+  forceAll?: boolean;
+}
+
+const LIVE_DEBOUNCE_MS = 650;
+const TRANSLATE_TIMEOUT_MS = 6000;
+const faqTranslateCache = new Map();
 
 const DEFAULT_FAQ_ITEMS: FaqItem[] = [
   {
     question: "Apakah bisa pesan untuk dikirim ke luar kota?",
+    question_en: "Can I order for delivery outside the city?",
     answer:
       "Tentu! Kami melayani pengiriman ke seluruh Indonesia via ekspedisi JNE, J&T, SiCepat, dan Pos Indonesia. Kemasan kami sudah food-grade dan dirancang khusus agar camilan tetap utuh sampai tujuan.",
+    answer_en:
+      "Of course! We ship nationwide across Indonesia via JNE, J&T, SiCepat, and Pos Indonesia. Our packaging is food-grade and specially designed so snacks arrive intact.",
   },
   {
     question: "Berapa lama waktu produksi pesanan?",
+    question_en: "How long does order production take?",
     answer:
       "Pesanan diproses dalam 1x24 jam pada hari kerja. Produk dibuat fresh dari dapur produksi kami di hari yang sama sebelum dikemas dan dikirim.",
+    answer_en:
+      "Orders are processed within 1x24 hours on business days. Products are made fresh in our production kitchen on the same day before packing and shipping.",
   },
   {
     question: "Apakah ada minimum order untuk pengiriman?",
+    question_en: "Is there a minimum order for delivery?",
     answer:
       "Tidak ada minimum order khusus untuk pembelian retail. Untuk pembelian grosir atau reseller, silakan chat admin untuk penawaran harga khusus.",
+    answer_en:
+      "There is no minimum order for retail purchases. For wholesale or reseller orders, please chat with our admin for special pricing.",
   },
   {
     question: "Bisakah saya mengunjungi toko langsung?",
+    question_en: "Can I visit the store in person?",
     answer:
       "Bisa banget! Toko kami buka setiap hari. Silakan datang langsung ke alamat pusat kami. Tersedia area parkir yang luas.",
+    answer_en:
+      "Definitely! Our store is open every day. Feel free to visit our main address directly. Spacious parking is available.",
   },
   {
     question: "Metode pembayaran apa saja yang tersedia?",
+    question_en: "What payment methods are available?",
     answer:
       "Kami menerima transfer bank (BCA, Mandiri, BRI, BNI), QRIS, serta COD untuk area Banyuwangi.",
+    answer_en:
+      "We accept bank transfers (BCA, Mandiri, BRI, BNI), QRIS, as well as Cash on Delivery (COD) for the Banyuwangi area.",
   },
 ];
 
-// Koleksi Ikon Editorial & Duotone Halus
+function createExtraContactId(): string {
+  return `kanal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeExtraContacts(raw: unknown): ExtraContact[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item && typeof item === "object")
+    )
+    .map((item, idx) => ({
+      id:
+        typeof item.id === "string" && item.id
+          ? item.id
+          : `kanal_${Date.now()}_${idx}`,
+      label: typeof item.label === "string" ? item.label : "",
+      fieldLabel:
+        typeof item.fieldLabel === "string"
+          ? item.fieldLabel
+          : "Username / Link / Info",
+      value: typeof item.value === "string" ? item.value : "",
+    }));
+}
+
+function extractTranslatedMap(result: unknown): Record<string, string> | null {
+  if (!result || typeof result !== "object") return null;
+  const resObj = result as {
+    translated?: unknown;
+    translations?: unknown;
+    data?: { translated?: unknown } & Record<string, unknown>;
+  };
+
+  const rawMap =
+    resObj.translated ??
+    resObj.data?.translated ??
+    resObj.translations ??
+    resObj.data ??
+    null;
+
+  if (!rawMap || typeof rawMap !== "object") return null;
+
+  const cleaned: Record<string, string> = {};
+  Object.entries(rawMap as Record<string, unknown>).forEach(([key, val]) => {
+    if (typeof val === "string") {
+      cleaned[key] = val.trim();
+    }
+  });
+
+  return Object.keys(cleaned).length > 0 ? cleaned : null;
+}
+
 function IconContactBook({ className = "w-6 h-6" }: { className?: string }) {
   return (
     <svg
@@ -120,7 +219,32 @@ function IconSpinnerRing({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-function IconCheckCircleSoft({ className = "w-5 h-5" }: { className?: string }) {
+function IconTranslate({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m5 8 6 6" />
+      <path d="m4 14 6-6 2-3" />
+      <path d="M2 5h12" />
+      <path d="M7 2h1" />
+      <path d="m22 22-5-10-5 10" />
+      <path d="M14 18h6" />
+    </svg>
+  );
+}
+
+function IconCheckCircleSoft({
+  className = "w-5 h-5",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       className={className}
@@ -137,7 +261,11 @@ function IconCheckCircleSoft({ className = "w-5 h-5" }: { className?: string }) 
   );
 }
 
-function IconAlertCircleSoft({ className = "w-5 h-5" }: { className?: string }) {
+function IconAlertCircleSoft({
+  className = "w-5 h-5",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       className={className}
@@ -155,7 +283,11 @@ function IconAlertCircleSoft({ className = "w-5 h-5" }: { className?: string }) 
   );
 }
 
-function IconWhatsAppElegant({ className = "w-6 h-6" }: { className?: string }) {
+function IconWhatsAppElegant({
+  className = "w-6 h-6",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       className={className}
@@ -176,7 +308,11 @@ function IconWhatsAppElegant({ className = "w-6 h-6" }: { className?: string }) 
   );
 }
 
-function IconInstagramElegant({ className = "w-6 h-6" }: { className?: string }) {
+function IconInstagramElegant({
+  className = "w-6 h-6",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       className={className}
@@ -258,7 +394,11 @@ function IconPinElegant({ className = "w-6 h-6" }: { className?: string }) {
   );
 }
 
-function IconFaqDialogueFlat({ className = "w-6 h-6" }: { className?: string }) {
+function IconFaqDialogueFlat({
+  className = "w-6 h-6",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       className={className}
@@ -296,8 +436,29 @@ function IconPlusElegant({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
+function IconLinkChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+        fill="currentColor"
+        fillOpacity="0.12"
+      />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
+
 export default function AdminKontakPage() {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ContactForm>({
     whatsapp1: "089509604700",
     whatsapp2: "",
     instagram: "suryasnack.banyuwangi",
@@ -307,10 +468,23 @@ export default function AdminKontakPage() {
     alamat: "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
   });
 
+  const [extraContacts, setExtraContacts] = useState<ExtraContact[]>([]);
   const [faqItems, setFaqItems] = useState<FaqItem[]>(DEFAULT_FAQ_ITEMS);
   const [loading, setLoading] = useState<boolean>(true);
-  const [savingSection, setSavingSection] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<StatusMessage | null>(null);
+  const [savingSection, setSavingSection] = useState<string>("");
+  const [statusMsg, setStatusMsg] = useState<StatusMessage>({
+    type: "",
+    text: "",
+  });
+
+  const [liveFaqEnabled, setLiveFaqEnabled] = useState<boolean>(true);
+  const [translatingFaq, setTranslatingFaq] = useState<boolean>(false);
+
+  const manualFaqEnRef = useRef(new Set());
+  const lastFaqSourceRef = useRef(new Map());
+  const faqAbortRef = useRef<AbortController | null>(null);
+  const latestFaqRef = useRef<FaqItem[]>(faqItems);
+  latestFaqRef.current = faqItems;
 
   useEffect(() => {
     async function fetchKontakAndFaq() {
@@ -341,17 +515,18 @@ export default function AdminKontakPage() {
               contactRes.alamat ||
               "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
           });
+          setExtraContacts(normalizeExtraContacts(contactRes.extra_contacts));
         }
 
         if (faqRes && faqRes.length > 0) {
           setFaqItems(
-            faqRes.map(
-              (item: { id?: string; question: string; answer: string }) => ({
-                id: item.id,
-                question: item.question || "",
-                answer: item.answer || "",
-              })
-            )
+            faqRes.map((item) => ({
+              id: item.id,
+              question: item.question || "",
+              question_en: item.question_en || "",
+              answer: item.answer || "",
+              answer_en: item.answer_en || "",
+            }))
           );
         }
       } catch (err) {
@@ -364,6 +539,258 @@ export default function AdminKontakPage() {
     fetchKontakAndFaq();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (faqAbortRef.current) {
+        faqAbortRef.current.abort();
+      }
+    };
+  }, []);
+
+  const requestFaqTranslations = useCallback(
+    async (pairs: TranslationPair[]) => {
+      const results = new Map();
+      const uncached: TranslationPair[] = [];
+
+      pairs.forEach((item) => {
+        const clean = item.text.trim();
+        if (!clean) {
+          results.set(item.trackEn, "");
+          return;
+        }
+        if (faqTranslateCache.has(clean)) {
+          results.set(item.trackEn, faqTranslateCache.get(clean) || "");
+        } else {
+          uncached.push({ ...item, text: clean });
+        }
+      });
+
+      if (uncached.length === 0) {
+        return results;
+      }
+
+      if (faqAbortRef.current) {
+        faqAbortRef.current.abort();
+      }
+
+      const controller = new AbortController();
+      faqAbortRef.current = controller;
+      const timeoutId = setTimeout(
+        () => controller.abort(),
+        TRANSLATE_TIMEOUT_MS
+      );
+
+      try {
+        const fieldsPayload: Record<string, string> = {};
+        uncached.forEach((entry, idx) => {
+          fieldsPayload[`f_${idx}`] = entry.text;
+        });
+
+        const response = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            sourceLang: "id",
+            targetLang: "en",
+            fields: fieldsPayload,
+          }),
+        });
+
+        const result: unknown = await response.json().catch(() => ({}));
+        const tr = extractTranslatedMap(result);
+        const resError =
+          result &&
+          typeof result === "object" &&
+          "error" in result &&
+          typeof (result as { error?: unknown }).error === "string"
+            ? (result as { error: string }).error
+            : null;
+        const resSuccess =
+          result &&
+          typeof result === "object" &&
+          "success" in result &&
+          (result as { success?: unknown }).success === false;
+
+        if (!response.ok || resSuccess || !tr) {
+          throw new Error(resError || "Gagal menerjemahkan teks FAQ.");
+        }
+
+        uncached.forEach((entry, idx) => {
+          const translatedText = tr[`f_${idx}`];
+          if (typeof translatedText === "string" && translatedText !== "") {
+            faqTranslateCache.set(entry.text, translatedText);
+            results.set(entry.trackEn, translatedText);
+          }
+        });
+
+        return results;
+      } finally {
+        clearTimeout(timeoutId);
+        if (faqAbortRef.current === controller) {
+          faqAbortRef.current = null;
+        }
+      }
+    },
+    []
+  );
+
+  const applyFaqTranslatedMap = useCallback(
+    (
+      baseFaqs: FaqItem[],
+      translatedMap: Map<string, string>,
+      { forceAll = false }: ApplyTranslationOptions = {}
+    ): FaqItem[] => {
+      return baseFaqs.map((item, idx) => {
+        const nextItem: FaqItem = { ...item };
+
+        const qTrackId = `faq_${idx}_question`;
+        const qTrackEn = `faq_${idx}_question_en`;
+        if (
+          translatedMap.has(qTrackEn) &&
+          (forceAll || !manualFaqEnRef.current.has(qTrackEn))
+        ) {
+          nextItem.question_en = translatedMap.get(qTrackEn) ?? "";
+          lastFaqSourceRef.current.set(qTrackId, (item.question || "").trim());
+        }
+
+        const aTrackId = `faq_${idx}_answer`;
+        const aTrackEn = `faq_${idx}_answer_en`;
+        if (
+          translatedMap.has(aTrackEn) &&
+          (forceAll || !manualFaqEnRef.current.has(aTrackEn))
+        ) {
+          nextItem.answer_en = translatedMap.get(aTrackEn) ?? "";
+          lastFaqSourceRef.current.set(aTrackId, (item.answer || "").trim());
+        }
+
+        return nextItem;
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!liveFaqEnabled || loading) return;
+
+    const currentFaqs = latestFaqRef.current || [];
+    const changedPairs: TranslationPair[] = [];
+
+    currentFaqs.forEach((item, idx) => {
+      const qTrackId = `faq_${idx}_question`;
+      const qTrackEn = `faq_${idx}_question_en`;
+      const cleanQ = (item.question || "").trim();
+      const prevQ = lastFaqSourceRef.current.get(qTrackId) ?? "";
+      if (cleanQ !== prevQ && !manualFaqEnRef.current.has(qTrackEn)) {
+        changedPairs.push({ trackId: qTrackId, trackEn: qTrackEn, text: cleanQ });
+      }
+
+      const aTrackId = `faq_${idx}_answer`;
+      const aTrackEn = `faq_${idx}_answer_en`;
+      const cleanA = (item.answer || "").trim();
+      const prevA = lastFaqSourceRef.current.get(aTrackId) ?? "";
+      if (cleanA !== prevA && !manualFaqEnRef.current.has(aTrackEn)) {
+        changedPairs.push({ trackId: aTrackId, trackEn: aTrackEn, text: cleanA });
+      }
+    });
+
+    if (changedPairs.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      setTranslatingFaq(true);
+      try {
+        const map = await requestFaqTranslations(changedPairs);
+        setFaqItems((prev) =>
+          applyFaqTranslatedMap(prev, map, { forceAll: false })
+        );
+      } catch (err: unknown) {
+        const errName =
+          err && typeof err === "object" && "name" in err
+            ? String((err as { name?: unknown }).name)
+            : "";
+        if (errName !== "AbortError") {
+          setStatusMsg({
+            type: "error",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Gagal menerjemahkan FAQ otomatis saat mengetik.",
+          });
+        }
+      } finally {
+        setTranslatingFaq(false);
+      }
+    }, LIVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    liveFaqEnabled,
+    loading,
+    faqItems,
+    requestFaqTranslations,
+    applyFaqTranslatedMap,
+  ]);
+
+  const handleRetranslateAllFaqs = async () => {
+    if (translatingFaq) return;
+    manualFaqEnRef.current.clear();
+    setTranslatingFaq(true);
+    setStatusMsg({ type: "", text: "" });
+
+    try {
+      const currentFaqs = latestFaqRef.current || [];
+      const pairs: TranslationPair[] = [];
+
+      currentFaqs.forEach((item, idx) => {
+        pairs.push({
+          trackId: `faq_${idx}_question`,
+          trackEn: `faq_${idx}_question_en`,
+          text: item.question || "",
+        });
+        pairs.push({
+          trackId: `faq_${idx}_answer`,
+          trackEn: `faq_${idx}_answer_en`,
+          text: item.answer || "",
+        });
+      });
+
+      const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
+      if (nonEmpty.length === 0) {
+        setStatusMsg({
+          type: "error",
+          text: "Tidak ada teks FAQ Bahasa Indonesia yang bisa diterjemahkan.",
+        });
+        return;
+      }
+
+      const map = await requestFaqTranslations(nonEmpty);
+      setFaqItems((prev) =>
+        applyFaqTranslatedMap(prev, map, { forceAll: true })
+      );
+
+      setStatusMsg({
+        type: "success",
+        text: "Seluruh pertanyaan & jawaban FAQ berhasil diterjemahkan ulang ke Bahasa Inggris!",
+      });
+    } catch (err: unknown) {
+      const errName =
+        err && typeof err === "object" && "name" in err
+          ? String((err as { name?: unknown }).name)
+          : "";
+      if (errName !== "AbortError") {
+        setStatusMsg({
+          type: "error",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Gagal menerjemahkan ulang FAQ.",
+        });
+      }
+    } finally {
+      setTranslatingFaq(false);
+    }
+  };
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -373,10 +800,10 @@ export default function AdminKontakPage() {
 
   const handleSaveSection = async (
     sectionName: string,
-    payload: Record<string, string>
+    payload: Record<string, unknown>
   ) => {
     setSavingSection(sectionName);
-    setStatusMsg(null);
+    setStatusMsg({ type: "", text: "" });
 
     try {
       const { error } = await supabase.from("contacts").upsert({
@@ -392,40 +819,102 @@ export default function AdminKontakPage() {
         text: `Data ${sectionName} berhasil disimpan!`,
       });
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : `Gagal menyimpan data ${sectionName}.`;
       setStatusMsg({
         type: "error",
-        text: errorMessage,
+        text:
+          err instanceof Error
+            ? err.message
+            : `Gagal menyimpan data ${sectionName}.`,
       });
     } finally {
-      setSavingSection(null);
+      setSavingSection("");
     }
   };
 
   const handleClearSection = async (
     sectionName: string,
-    emptyFields: Record<string, string>
+    emptyFields: Partial<ContactForm>
   ) => {
     if (!confirm(`Kosongkan data ${sectionName}?`)) return;
     setForm((prev) => ({ ...prev, ...emptyFields }));
     await handleSaveSection(sectionName, emptyFields);
   };
 
-  const handleFaqFieldChange = (
-    index: number,
-    key: "question" | "answer",
+  const handleAddContactCard = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    e?.preventDefault();
+    setStatusMsg({ type: "", text: "" });
+    setExtraContacts((prev) => [
+      ...prev,
+      {
+        id: createExtraContactId(),
+        label: "",
+        fieldLabel: "Username / Link / Info",
+        value: "",
+      },
+    ]);
+  };
+
+  const handleExtraContactChange = (
+    id: string,
+    key: keyof ExtraContact,
     value: string
   ) => {
+    setExtraContacts((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [key]: value } : item))
+    );
+  };
+
+  const handleSaveExtraContact = async (item: ExtraContact) => {
+    const nextList: ExtraContact[] = extraContacts.map((entry) =>
+      entry.id === item.id
+        ? {
+            ...entry,
+            label: (entry.label || "").trim() || "Kontak Tambahan",
+            fieldLabel:
+              (entry.fieldLabel || "").trim() || "Username / Link / Info",
+            value: (entry.value || "").trim(),
+          }
+        : entry
+    );
+    setExtraContacts(nextList);
+    await handleSaveSection(
+      `Kontak (${(item.label || "").trim() || "Tambahan"})`,
+      {
+        extra_contacts: nextList,
+      }
+    );
+  };
+
+  const handleRemoveExtraContact = async (id: string) => {
+    if (!confirm("Hapus kartu kontak tambahan ini?")) return;
+    const nextList = extraContacts.filter((item) => item.id !== id);
+    setExtraContacts(nextList);
+    await handleSaveSection("Kontak Tambahan", {
+      extra_contacts: nextList,
+    });
+  };
+
+  const handleFaqFieldChange = (
+    index: number,
+    key: keyof FaqItem,
+    value: string
+  ) => {
+    if (key === "question_en") {
+      manualFaqEnRef.current.add(`faq_${index}_question_en`);
+    } else if (key === "answer_en") {
+      manualFaqEnRef.current.add(`faq_${index}_answer_en`);
+    }
+
     setFaqItems((prev) =>
       prev.map((item, idx) => (idx === index ? { ...item, [key]: value } : item))
     );
   };
 
   const handleAddFaq = () => {
-    setFaqItems((prev) => [...prev, { question: "", answer: "" }]);
+    setFaqItems((prev) => [
+      ...prev,
+      { question: "", question_en: "", answer: "", answer_en: "" },
+    ]);
   };
 
   const handleRemoveFaq = (index: number) => {
@@ -434,7 +923,7 @@ export default function AdminKontakPage() {
 
   const handleSaveAllFaqs = async () => {
     setSavingSection("FAQ");
-    setStatusMsg(null);
+    setStatusMsg({ type: "", text: "" });
 
     try {
       const cleanedFaqs = faqItems.filter(
@@ -450,7 +939,9 @@ export default function AdminKontakPage() {
         const { error } = await supabase.from("faqs").insert(
           cleanedFaqs.map((item) => ({
             question: item.question.trim(),
+            question_en: (item.question_en || "").trim(),
             answer: item.answer.trim(),
+            answer_en: (item.answer_en || "").trim(),
           }))
         );
         if (error) throw error;
@@ -469,67 +960,87 @@ export default function AdminKontakPage() {
             : "Gagal menyimpan daftar FAQ.",
       });
     } finally {
-      setSavingSection(null);
+      setSavingSection("");
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#3b0912] text-xs font-semibold tracking-wide font-sans antialiased">
+      <div className="min-h-full flex items-center justify-center bg-[#FAF7F2] text-[#4A0810] text-xs font-semibold tracking-wide font-['Plus_Jakarta_Sans',sans-serif]">
         Memuat informasi toko...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#231B16] py-8 sm:py-10 px-4 sm:px-8 font-sans antialiased selection:bg-[#4A0810] selection:text-amber-100">
-      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
-        {/* HEADER */}
-        <div className="bg-white border border-stone-200/90 p-5 sm:p-8 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-1.5">
+    <div className="min-h-full bg-[#FAF7F2] text-[#231914] py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 font-['Plus_Jakarta_Sans',sans-serif] overflow-x-hidden selection:bg-[#4A0810] selection:text-amber-100">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+        <div className="bg-[#FFFFFF] border border-[#E6D7BE] p-5 sm:p-7 rounded-[20px] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] space-y-1.5">
+          <span className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#B45309]">
+            Kanal &amp; Informasi • Surya Snack Banyuwangi
+          </span>
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <IconContactBook className="w-6 h-6 sm:w-7 sm:h-7 text-[#231B16] shrink-0" />
-            <h1 className="min-w-0 text-xl sm:text-[28px] leading-tight font-bold tracking-[-0.02em] text-[#231B16]">
+            <IconContactBook className="w-6 h-6 sm:w-7 sm:h-7 text-[#4A0810] shrink-0" />
+            <h1 className="min-w-0 font-['Cormorant_Garamond',serif] text-2xl sm:text-4xl leading-tight font-bold tracking-[-0.02em] text-[#4A0810] wrap-break-word">
               Kelola Kontak &amp; Informasi Toko
             </h1>
           </div>
-          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
-            Sesuaikan nomor layanan, media sosial, alamat, jam operasional, dan FAQ yang tampil di halaman website utama.
+          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53] max-w-2xl">
+            Sesuaikan kanal WhatsApp, TikTok Shop, Instagram, alamat, jam operasional, dan FAQ yang tampil di halaman utama Surya Snack.
           </p>
         </div>
 
-        {/* NOTIFIKASI */}
-        {statusMsg && (
+        {statusMsg.text && (
           <div
-            className={`p-4 rounded-2xl border flex items-start sm:items-center gap-3 text-xs font-semibold ${
+            className={`p-4 rounded-xl border flex items-start sm:items-center gap-3 text-xs font-semibold shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] ${
               statusMsg.type === "success"
-                ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+                ? "bg-[#FFFFFF] border-[#B45309] text-[#231914]"
                 : "bg-rose-50/95 border-rose-200 text-rose-900"
             }`}
           >
             {statusMsg.type === "success" ? (
-              <IconCheckCircleSoft className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+              <IconCheckCircleSoft className="w-5 h-5 text-[#15803D] shrink-0 mt-0.5 sm:mt-0" />
             ) : (
               <IconAlertCircleSoft className="w-5 h-5 text-rose-700 shrink-0 mt-0.5 sm:mt-0" />
             )}
-            <span className="min-w-0">{statusMsg.text}</span>
+            <span className="min-w-0 wrap-break-word">{statusMsg.text}</span>
           </div>
         )}
 
-        {/* GRID 4 KARTU HORIZONTAL */}
+        <div className="bg-[#FFFFFF] rounded-[20px] px-5 py-4 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#4A0810]">
+              Kanal Kontak &amp; Jam Operasional
+            </p>
+            <p className="text-xs text-[#6E5E53]">
+              Tekan Tambah Kontak untuk langsung memunculkan card kosong di halaman ini tanpa berpindah halaman.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddContactCard}
+            className="min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0"
+          >
+            <IconPlusElegant className="w-4 h-4 text-[#B45309] shrink-0" />
+            <span>Tambah Kontak</span>
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 sm:gap-6">
           {/* 1. WHATSAPP */}
-          <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col justify-between space-y-5">
+          <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-6 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
-                <IconWhatsAppElegant className="w-6 h-6 text-emerald-700 shrink-0" />
-                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+                <IconWhatsAppElegant className="w-6 h-6 text-[#15803D] shrink-0" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
                   WhatsApp
                 </h2>
               </div>
 
               <div className="space-y-3">
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                     Nomor Utama (Admin 1)
                   </label>
                   <input
@@ -538,12 +1049,12 @@ export default function AdminKontakPage() {
                     value={form.whatsapp1}
                     onChange={handleChange}
                     placeholder="089509604700"
-                    className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                   />
                 </div>
 
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                     Nomor Cadangan (Admin 2)
                   </label>
                   <input
@@ -552,7 +1063,7 @@ export default function AdminKontakPage() {
                     value={form.whatsapp2}
                     onChange={handleChange}
                     placeholder=""
-                    className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                   />
                 </div>
               </div>
@@ -568,12 +1079,12 @@ export default function AdminKontakPage() {
                     whatsapp2: form.whatsapp2,
                   })
                 }
-                className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] py-3 px-4 rounded-xl text-[11px] cursor-pointer transition disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
               >
                 {savingSection === "WhatsApp" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
                 ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 )}
                 <span>Simpan</span>
               </button>
@@ -587,7 +1098,7 @@ export default function AdminKontakPage() {
                     whatsapp2: "",
                   })
                 }
-                className="w-10 h-10 rounded-xl border border-rose-200/90 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
+                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <IconTrashSoft className="w-4 h-4" />
               </button>
@@ -595,17 +1106,17 @@ export default function AdminKontakPage() {
           </div>
 
           {/* 2. INSTAGRAM */}
-          <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col justify-between space-y-5">
+          <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-6 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
-                <IconInstagramElegant className="w-6 h-6 text-[#8C5613] shrink-0" />
-                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+                <IconInstagramElegant className="w-6 h-6 text-[#B45309] shrink-0" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
                   Instagram
                 </h2>
               </div>
 
               <div className="min-w-0">
-                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                   Username / Link
                 </label>
                 <input
@@ -614,7 +1125,7 @@ export default function AdminKontakPage() {
                   value={form.instagram}
                   onChange={handleChange}
                   placeholder="suryasnack.banyuwangi"
-                  className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                  className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                 />
               </div>
             </div>
@@ -628,12 +1139,12 @@ export default function AdminKontakPage() {
                     instagram: form.instagram,
                   })
                 }
-                className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] py-3 px-4 rounded-xl text-[11px] cursor-pointer transition disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
               >
                 {savingSection === "Instagram" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
                 ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 )}
                 <span>Simpan</span>
               </button>
@@ -644,7 +1155,7 @@ export default function AdminKontakPage() {
                 onClick={() =>
                   handleClearSection("Instagram", { instagram: "" })
                 }
-                className="w-10 h-10 rounded-xl border border-rose-200/90 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
+                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <IconTrashSoft className="w-4 h-4" />
               </button>
@@ -652,17 +1163,17 @@ export default function AdminKontakPage() {
           </div>
 
           {/* 3. TIKTOK SHOP */}
-          <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col justify-between space-y-5">
+          <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-6 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
-                <IconTikTokElegant className="w-5 h-5 text-[#3b0912] shrink-0" />
-                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+                <IconTikTokElegant className="w-5 h-5 text-[#4A0810] shrink-0" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
                   TikTok Shop
                 </h2>
               </div>
 
               <div className="min-w-0">
-                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                   Username / Link
                 </label>
                 <input
@@ -671,7 +1182,7 @@ export default function AdminKontakPage() {
                   value={form.tiktok}
                   onChange={handleChange}
                   placeholder="suryasnack_"
-                  className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                  className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                 />
               </div>
             </div>
@@ -685,12 +1196,12 @@ export default function AdminKontakPage() {
                     tiktok: form.tiktok,
                   })
                 }
-                className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] py-3 px-4 rounded-xl text-[11px] cursor-pointer transition disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
               >
                 {savingSection === "TikTok Shop" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
                 ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 )}
                 <span>Simpan</span>
               </button>
@@ -701,7 +1212,7 @@ export default function AdminKontakPage() {
                 onClick={() =>
                   handleClearSection("TikTok Shop", { tiktok: "" })
                 }
-                className="w-10 h-10 rounded-xl border border-rose-200/90 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
+                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <IconTrashSoft className="w-4 h-4" />
               </button>
@@ -709,18 +1220,18 @@ export default function AdminKontakPage() {
           </div>
 
           {/* 4. JAM OPERASIONAL */}
-          <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 flex flex-col justify-between space-y-5">
+          <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-6 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
-                <IconClockElegant className="w-5 h-5 text-[#8C5613] shrink-0" />
-                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+                <IconClockElegant className="w-5 h-5 text-[#B45309] shrink-0" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
                   Jam Operasional
                 </h2>
               </div>
 
               <div className="space-y-3">
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                     Senin – Sabtu
                   </label>
                   <input
@@ -729,12 +1240,12 @@ export default function AdminKontakPage() {
                     value={form.jam_operasional_senin_sabtu}
                     onChange={handleChange}
                     placeholder="08.00 – 21.30 WIB"
-                    className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                   />
                 </div>
 
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
                     Minggu
                   </label>
                   <input
@@ -743,7 +1254,7 @@ export default function AdminKontakPage() {
                     value={form.jam_operasional_minggu}
                     onChange={handleChange}
                     placeholder="08.30 – 21.00 WIB"
-                    className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
                   />
                 </div>
               </div>
@@ -760,12 +1271,12 @@ export default function AdminKontakPage() {
                     jam_operasional_minggu: form.jam_operasional_minggu,
                   })
                 }
-                className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] py-3 px-4 rounded-xl text-[11px] cursor-pointer transition disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
               >
                 {savingSection === "Jam Operasional" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
                 ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 )}
                 <span>Simpan</span>
               </button>
@@ -779,19 +1290,87 @@ export default function AdminKontakPage() {
                     jam_operasional_minggu: "",
                   })
                 }
-                className="w-10 h-10 rounded-xl border border-rose-200/90 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
+                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <IconTrashSoft className="w-4 h-4" />
               </button>
             </div>
           </div>
+
+          {/* CARD KONTAK TAMBAHAN KOSONG / BARU */}
+          {extraContacts.map((item) => {
+            const saveKey = `Kontak (${(item.label || "").trim() || "Tambahan"})`;
+            return (
+              <div
+                key={item.id}
+                className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-6 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] flex flex-col justify-between space-y-5"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <IconLinkChannel className="w-5 h-5 text-[#B45309] shrink-0" />
+                    <input
+                      type="text"
+                      value={item.label}
+                      onChange={(e) =>
+                        handleExtraContactChange(item.id, "label", e.target.value)
+                      }
+                      placeholder="Nama Kanal (cth: Shopee)"
+                      className="w-full min-w-0 bg-transparent border-b border-dashed border-[#E6D7BE] focus:border-[#4A0810] pb-1 text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810] placeholder:normal-case placeholder:tracking-normal placeholder:font-medium placeholder:text-[#6E5E53]/60 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
+                        {item.fieldLabel || "Username / Link / Info"}
+                      </label>
+                      <input
+                        type="text"
+                        value={item.value}
+                        onChange={(e) =>
+                          handleExtraContactChange(item.id, "value", e.target.value)
+                        }
+                        placeholder="Masukkan username, link, atau nomor"
+                        className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={savingSection === saveKey}
+                    onClick={() => handleSaveExtraContact(item)}
+                    className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    {savingSection === saveKey ? (
+                      <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
+                    ) : (
+                      <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
+                    )}
+                    <span>Simpan</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    title="Hapus kontak tambahan"
+                    onClick={() => handleRemoveExtraContact(item.id)}
+                    className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                  >
+                    <IconTrashSoft className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        {/* 5. ALAMAT LENGKAP TOKO & TITIK MAPS */}
-        <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 space-y-4">
+        {/* ALAMAT LENGKAP TOKO & TITIK MAPS */}
+        <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-7 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] space-y-4">
           <div className="flex items-center gap-2.5">
-            <IconPinElegant className="w-6 h-6 text-[#8C5613] shrink-0" />
-            <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+            <IconPinElegant className="w-6 h-6 text-[#B45309] shrink-0" />
+            <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
               Alamat Lengkap Toko &amp; Titik Maps
             </h2>
           </div>
@@ -803,7 +1382,7 @@ export default function AdminKontakPage() {
               value={form.alamat}
               onChange={handleChange}
               placeholder="Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431"
-              className="min-w-0 flex-1 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="min-w-0 flex-1 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
 
             <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
@@ -815,12 +1394,12 @@ export default function AdminKontakPage() {
                     alamat: form.alamat,
                   })
                 }
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] px-5 sm:px-6 py-3.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition disabled:opacity-50"
+                className="flex-1 sm:flex-initial min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-5 sm:px-6 py-3 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50"
               >
                 {savingSection === "Alamat" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
                 ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 )}
                 <span>Simpan Alamat</span>
               </button>
@@ -831,7 +1410,7 @@ export default function AdminKontakPage() {
                 onClick={() =>
                   handleClearSection("Alamat", { alamat: "" })
                 }
-                className="w-10 h-10 rounded-xl border border-rose-200/90 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition shrink-0"
+                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <IconTrashSoft className="w-4 h-4" />
               </button>
@@ -839,79 +1418,148 @@ export default function AdminKontakPage() {
           </div>
         </div>
 
-        {/* 6. KELOLA PERTANYAAN UMUM (FAQ) */}
-        <div className="min-w-0 bg-white rounded-2xl p-5 sm:p-8 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] border border-stone-200/90 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-stone-200/80">
+        {/* KELOLA PERTANYAAN UMUM (FAQ) */}
+        <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-7 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-4 border-b border-[#E6D7BE]">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <IconFaqDialogueFlat className="w-6 h-6 text-[#8C5613] shrink-0" />
-                <h2 className="min-w-0 text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <IconFaqDialogueFlat className="w-6 h-6 text-[#B45309] shrink-0" />
+                <h2 className="min-w-0 text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
                   Kelola Pertanyaan Umum (FAQ)
                 </h2>
+                {translatingFaq && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4A0810]">
+                    <IconSpinnerRing className="w-3.5 h-3.5 text-[#B45309]" />
+                    <span>Menerjemahkan...</span>
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-[#6B5A4E]">
-                Tambah, ubah, atau hapus daftar pertanyaan pelanggan di halaman kontak.
+              <p className="text-xs text-[#6E5E53]">
+                Tambah, ubah, atau hapus daftar pertanyaan pelanggan di halaman kontak. Kolom EN otomatis terisi saat mengetik ID.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleAddFaq}
-              className="bg-[#FAF8F5] hover:bg-stone-100 text-[#231B16] border border-stone-200 text-xs font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0"
-            >
-              <IconPlusElegant className="w-4 h-4 text-[#8C5613] shrink-0" />
-              <span>Tambah Pertanyaan Baru</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full lg:w-auto">
+              <button
+                type="button"
+                onClick={() => setLiveFaqEnabled((prev) => !prev)}
+                className={`min-h-11 px-4 py-2.5 rounded-xl text-[11px] font-semibold uppercase tracking-[0.12em] border transition-colors inline-flex items-center justify-center gap-2 cursor-pointer flex-1 sm:flex-initial ${
+                  liveFaqEnabled
+                    ? "bg-[#FAF7F2] border-[#B45309] text-[#4A0810]"
+                    : "bg-[#FFFFFF] border-[#E6D7BE] text-[#6E5E53]"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    liveFaqEnabled ? "bg-emerald-600" : "bg-stone-400"
+                  }`}
+                />
+                <span>{liveFaqEnabled ? "Live FAQ: Aktif" : "Live FAQ: Nonaktif"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={translatingFaq}
+                onClick={handleRetranslateAllFaqs}
+                className="min-h-11 bg-[#FFFFFF] hover:bg-[#FAF7F2] disabled:opacity-60 text-[#4A0810] border border-[#E6D7BE] text-[11px] font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer flex-1 sm:flex-initial"
+              >
+                <IconTranslate className="w-4 h-4 text-[#B45309] shrink-0" />
+                <span>Terjemah Ulang FAQ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleAddFaq}
+                className="min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/60 text-[#4A0810] border border-[#E6D7BE] text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0"
+              >
+                <IconPlusElegant className="w-4 h-4 text-[#B45309] shrink-0" />
+                <span>Tambah Pertanyaan Baru</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-4">
             {faqItems.map((item, idx) => (
               <div
-                key={idx}
-                className="min-w-0 p-4 sm:p-5 bg-[#FAF8F5]/80 border border-stone-200/80 rounded-2xl space-y-3"
+                key={item.id ?? idx}
+                className="min-w-0 p-4 sm:p-5 bg-[#FAF7F2] border border-[#E6D7BE] rounded-2xl space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#3b0912] uppercase tracking-[0.14em]">
+                  <span className="text-[11px] font-bold text-[#4A0810] uppercase tracking-[0.14em]">
                     Pertanyaan #{idx + 1}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleRemoveFaq(idx)}
-                    className="text-rose-700 hover:text-rose-800 text-xs font-semibold flex items-center gap-1 cursor-pointer bg-rose-50/80 hover:bg-rose-100 px-3 py-1 rounded-lg border border-rose-200/90 transition shrink-0"
+                    className="min-h-10 text-rose-700 hover:text-rose-800 text-xs font-semibold flex items-center gap-1 cursor-pointer bg-rose-50/80 hover:bg-rose-100 px-3 py-1.5 rounded-xl border border-rose-200 transition-colors shrink-0"
                   >
                     <IconTrashSoft className="w-4 h-4" />
                     <span>Hapus</span>
                   </button>
                 </div>
 
-                <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
-                    Pertanyaan
-                  </label>
-                  <input
-                    type="text"
-                    value={item.question}
-                    onChange={(e) =>
-                      handleFaqFieldChange(idx, "question", e.target.value)
-                    }
-                    placeholder="Masukkan pertanyaan..."
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:border-[#4A0810] transition"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
+                      Pertanyaan (ID)
+                    </label>
+                    <input
+                      type="text"
+                      value={item.question}
+                      onChange={(e) =>
+                        handleFaqFieldChange(idx, "question", e.target.value)
+                      }
+                      placeholder="Masukkan pertanyaan..."
+                      className="w-full min-w-0 min-h-11 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:border-[#4A0810] transition-colors"
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B45309] mb-1.5">
+                      Pertanyaan (EN)
+                    </label>
+                    <input
+                      type="text"
+                      value={item.question_en || ""}
+                      onChange={(e) =>
+                        handleFaqFieldChange(idx, "question_en", e.target.value)
+                      }
+                      placeholder="Enter question in English..."
+                      className="w-full min-w-0 min-h-11 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:border-[#4A0810] transition-colors"
+                    />
+                  </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
-                    Jawaban
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={item.answer}
-                    onChange={(e) =>
-                      handleFaqFieldChange(idx, "answer", e.target.value)
-                    }
-                    placeholder="Masukkan jawaban..."
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:border-[#4A0810] transition"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
+                      Jawaban (ID)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={item.answer}
+                      onChange={(e) =>
+                        handleFaqFieldChange(idx, "answer", e.target.value)
+                      }
+                      placeholder="Masukkan jawaban..."
+                      className="w-full min-w-0 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:border-[#4A0810] transition-colors"
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#B45309] mb-1.5">
+                      Jawaban (EN)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={item.answer_en || ""}
+                      onChange={(e) =>
+                        handleFaqFieldChange(idx, "answer_en", e.target.value)
+                      }
+                      placeholder="Enter answer in English..."
+                      className="w-full min-w-0 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:border-[#4A0810] transition-colors"
+                    />
+                  </div>
                 </div>
               </div>
             ))}
@@ -922,12 +1570,12 @@ export default function AdminKontakPage() {
               type="button"
               disabled={savingSection === "FAQ"}
               onClick={handleSaveAllFaqs}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] px-6 py-3.5 rounded-xl text-[11px] cursor-pointer transition disabled:opacity-50"
+              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
             >
               {savingSection === "FAQ" ? (
-                <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
+                <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
               ) : (
-                <IconSaveFloppy className="w-4 h-4 text-amber-300 shrink-0" />
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
               )}
               <span>
                 {savingSection === "FAQ"

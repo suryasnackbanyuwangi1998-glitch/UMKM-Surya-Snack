@@ -24,9 +24,13 @@ export interface ProductCardItem {
 interface ProductCardProps {
   product: ProductCardItem;
   index?: number;
+  detailLabel?: string;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({
+  product,
+  detailLabel,
+}: ProductCardProps) {
   const { lang } = useLanguage();
 
   const href = `/katalog/${product.slug || product.id}`;
@@ -42,7 +46,12 @@ export default function ProductCard({ product }: ProductCardProps) {
         : 'Hubungi untuk harga'
       : `Rp ${product.price.toLocaleString('id-ID')}`;
 
-  const detailLabel = lang === 'en' ? 'View Details' : 'Lihat Detail';
+  const resolvedDetailLabel =
+    detailLabel && detailLabel.trim() !== ''
+      ? detailLabel.trim()
+      : lang === 'en'
+        ? 'View Details'
+        : 'Lihat Detail';
 
   return (
     <Link
@@ -72,7 +81,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <div className="pt-1">
           <span className="inline-flex w-full min-h-10.5 items-center justify-center gap-1.5 rounded-xl border border-[#4A0810]/25 bg-white px-3 py-2 text-xs font-semibold text-[#4A0810] transition-colors duration-200 group-hover:bg-[#4A0810] group-hover:text-white group-hover:border-[#4A0810]">
-            <span>{detailLabel}</span>
+            <span>{resolvedDetailLabel}</span>
             <FontAwesomeIcon
               icon={faArrowRight}
               className="h-3 w-3 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"

@@ -16,6 +16,7 @@ import {
   faShieldHalved,
   faCircleQuestion,
   faArrowRight,
+  faLink,
 } from '@fortawesome/free-solid-svg-icons';
 import { faInstagram, faWhatsapp, faTiktok } from '@fortawesome/free-brands-svg-icons';
 import { supabase } from '@/lib/supabase';
@@ -24,6 +25,49 @@ import { useLanguage } from '@/context/LanguageContext';
 interface FaqItem {
   q: string;
   a: string;
+}
+
+interface ExtraContact {
+  id: string;
+  label: string;
+  fieldLabel?: string;
+  value: string;
+}
+
+function formatWaNumber(num: string): string {
+  let clean = num.replace(/\D/g, '');
+  if (clean.startsWith('0')) {
+    clean = '62' + clean.slice(1);
+  }
+  return clean;
+}
+
+function buildExtraContactHref(rawValue: string, defaultWaMsg: string): {
+  href: string;
+  external: boolean;
+} {
+  const trimmed = (rawValue || '').trim();
+  if (!trimmed) {
+    return { href: '#hubungi-langsung', external: false };
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return { href: trimmed, external: true };
+  }
+
+  const digitsOnly = trimmed.replace(/\D/g, '');
+  const looksLikePhone =
+    /^[+\d()\s.-]+$/.test(trimmed) && digitsOnly.length >= 8;
+
+  if (looksLikePhone) {
+    const waFormatted = formatWaNumber(digitsOnly);
+    return {
+      href: `https://wa.me/${waFormatted}?text=${encodeURIComponent(defaultWaMsg)}`,
+      external: true,
+    };
+  }
+
+  return { href: '#hubungi-langsung', external: false };
 }
 
 export default function KontakPage(): React.ReactElement {
@@ -42,7 +86,9 @@ export default function KontakPage(): React.ReactElement {
     jam_operasional_minggu: '08.30 – 21.00 WIB',
   });
 
+  const [extraContacts, setExtraContacts] = useState<ExtraContact[]>([]);
   const [dbFaqs, setDbFaqs] = useState<FaqItem[]>([]);
+  const [dbFaqsEn, setDbFaqsEn] = useState<FaqItem[]>([]);
   const [, setLoadingContact] = useState(true);
 
   const t = {
@@ -192,6 +238,35 @@ export default function KontakPage(): React.ReactElement {
             jam_operasional_minggu:
               contactRes.jam_operasional_minggu || '08.30 – 21.00 WIB',
           });
+
+          if (Array.isArray(contactRes.extra_contacts)) {
+            const validExtras: ExtraContact[] = contactRes.extra_contacts
+              .filter((item: unknown): item is Record<string, unknown> =>
+                Boolean(item && typeof item === 'object')
+              )
+              .map(
+                (item: Record<string, unknown>, idx: number): ExtraContact => ({
+                  id:
+                    typeof item.id === 'string' && item.id
+                      ? item.id
+                      : `extra_${idx}`,
+                  label:
+                    typeof item.label === 'string' && item.label.trim()
+                      ? item.label.trim()
+                      : 'Kontak Tambahan',
+                  fieldLabel:
+                    typeof item.fieldLabel === 'string'
+                      ? item.fieldLabel
+                      : undefined,
+                  value: typeof item.value === 'string' ? item.value.trim() : '',
+                })
+              )
+              .filter((item: ExtraContact) => item.value !== '');
+
+            setExtraContacts(validExtras);
+          } else {
+            setExtraContacts([]);
+          }
         }
 
         const { data: faqRes, error: faqErr } = await supabase
@@ -204,10 +279,31 @@ export default function KontakPage(): React.ReactElement {
         if (faqRes && faqRes.length > 0) {
           setDbFaqs(
             faqRes.map((item: any) => ({
-              q: item.question,
-              a: item.answer,
+              q: item.question || '',
+              a: item.answer || '',
             }))
           );
+
+          const mappedEn = faqRes
+            .filter(
+              (item: any) =>
+                (typeof item.question_en === 'string' &&
+                  item.question_en.trim() !== '') ||
+                (typeof item.answer_en === 'string' &&
+                  item.answer_en.trim() !== '')
+            )
+            .map((item: any) => ({
+              q:
+                typeof item.question_en === 'string' && item.question_en.trim()
+                  ? item.question_en.trim()
+                  : item.question || '',
+              a:
+                typeof item.answer_en === 'string' && item.answer_en.trim()
+                  ? item.answer_en.trim()
+                  : item.answer || '',
+            }));
+
+          setDbFaqsEn(mappedEn);
         }
       } catch (err) {
         console.error('Gagal memuat informasi kontak dan FAQ:', err);
@@ -219,15 +315,14 @@ export default function KontakPage(): React.ReactElement {
     fetchContactAndFaqs();
   }, []);
 
-  const faqs = lang === 'en' ? t.faqs : dbFaqs.length > 0 ? dbFaqs : t.faqs;
-
-  const formatWaNumber = (num: string) => {
-    let clean = num.replace(/\D/g, '');
-    if (clean.startsWith('0')) {
-      clean = '62' + clean.slice(1);
-    }
-    return clean;
-  };
+  const faqs =
+    lang === 'en'
+      ? dbFaqsEn.length > 0
+        ? dbFaqsEn
+        : t.faqs
+      : dbFaqs.length > 0
+        ? dbFaqs
+        : t.faqs;
 
   const primaryWa = contactData.whatsapp1 || '089509604700';
   const waNumber = formatWaNumber(primaryWa);
@@ -474,7 +569,10 @@ export default function KontakPage(): React.ReactElement {
               </div>
             </div>
 
-            <div className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 min-w-0">
+            <div
+              id="hubungi-langsung"
+              className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-24 min-w-0"
+            >
               <div className="space-y-4 rounded-2xl border border-[#4A0810]/25 bg-white p-6 sm:p-8 shadow-xs">
                 <span className="inline-flex items-center gap-2 text-xs font-bold text-[#4A0810]/75">
                   <span className="w-2 h-2 rounded-full bg-[#4A0810]" />
@@ -578,6 +676,42 @@ export default function KontakPage(): React.ReactElement {
                     className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
                   />
                 </a>
+
+                {extraContacts.map((extra) => {
+                  const linkInfo = buildExtraContactHref(
+                    extra.value,
+                    t.waDefaultMsg
+                  );
+                  return (
+                    <a
+                      key={extra.id}
+                      href={linkInfo.href}
+                      target={linkInfo.external ? '_blank' : undefined}
+                      rel={
+                        linkInfo.external
+                          ? 'noopener noreferrer'
+                          : undefined
+                      }
+                      className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
+                    >
+                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#B45309] shadow-2xs transition-transform duration-200 group-hover:scale-105">
+                        <FontAwesomeIcon icon={faLink} className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0810]/70 truncate">
+                          {extra.label}
+                        </p>
+                        <p className="truncate text-sm sm:text-base font-bold text-[#4A0810]">
+                          {extra.value}
+                        </p>
+                      </div>
+                      <FontAwesomeIcon
+                        icon={faArrowRight}
+                        className="h-4 w-4 shrink-0 text-[#4A0810] transition-transform duration-200 group-hover:translate-x-0.5"
+                      />
+                    </a>
+                  );
+                })}
               </div>
 
               <div className="relative overflow-hidden rounded-2xl bg-[#4A0810] p-6 sm:p-8 text-white shadow-xs">

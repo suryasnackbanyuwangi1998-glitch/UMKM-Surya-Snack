@@ -14,97 +14,228 @@ import { useStoreContact } from '@/context/ContactProvider';
 import { supabase } from '@/lib/supabase';
 import type { Product } from '@/types';
 
-const DEFAULT_LABELS = {
+const DEFAULT_CATALOG_TEXT = {
   id: {
+    breadcrumb: 'Surya Snack Banyuwangi • Katalog Produk',
+    title: 'Katalog Produk Surya Snack',
+    desc: 'Temukan pilihan makanan dan minuman khas Banyuwangi, atau tanya langsung ke admin lewat WhatsApp.',
     searchTitle: 'Cari Produk',
+    searchPlaceholder: 'Ketik nama makanan atau minuman...',
     catTitle: 'Kategori Pilihan',
     allProd: 'Semua Produk',
     food: 'Makanan',
     beverage: 'Minuman',
     reset: 'Reset Filter',
+    detailBtn: 'Lihat Detail',
+    prevPage: '← Sebelumnya',
+    nextPage: 'Berikutnya →',
     noResultTitle: 'Produk Tidak Ditemukan',
     noResultDesc:
       'Maaf, tidak ada produk makanan atau minuman yang cocok dengan pencarian Anda.',
     resetBtn: 'Tampilkan Semua Produk',
+    ctaLabel: 'Surya Snack Banyuwangi',
+    ctaTitle: 'Bingung Memilih Oleh-Oleh atau Butuh Info Produk?',
+    ctaDesc:
+      'Hubungi admin Surya Snack langsung lewat WhatsApp untuk tanya detail produk, kemasan, dan ketersediaan.',
+    backHomeBtn: 'Kembali ke Beranda',
+    waBtn: 'Tanya via WhatsApp',
   },
   en: {
+    breadcrumb: 'Surya Snack Banyuwangi • Product Catalog',
+    title: 'Surya Snack Product Catalog',
+    desc: 'Find Banyuwangi food and beverage selections, or ask our admin directly via WhatsApp.',
     searchTitle: 'Search Product',
+    searchPlaceholder: 'Type food or beverage name...',
     catTitle: 'Categories',
     allProd: 'All Products',
     food: 'Food',
     beverage: 'Beverages',
     reset: 'Reset Filter',
+    detailBtn: 'View Details',
+    prevPage: '← Prev',
+    nextPage: 'Next →',
     noResultTitle: 'Products Not Found',
     noResultDesc:
       'Sorry, no food or beverage products match your search criteria.',
     resetBtn: 'Show All Products',
+    ctaLabel: 'Surya Snack Banyuwangi',
+    ctaTitle: 'Unsure What Souvenirs to Pick or Need Product Info?',
+    ctaDesc:
+      'Contact Surya Snack admin directly via WhatsApp for product details, packaging, and availability.',
+    backHomeBtn: 'Back to Home',
+    waBtn: 'Ask via WhatsApp',
   },
 };
 
-function mergeCatalogLabels(settings: Record<string, any> | null | undefined) {
-  if (!settings) return DEFAULT_LABELS;
+function isProductVisibleForPublic(item: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  if (item.is_active === false || item.isActive === false) return false;
+  return true;
+}
+
+function sanitizePublicProduct(item: any): Product {
+  const rawVariants = Array.isArray(item?.variants) ? item.variants : [];
+  const activeVariants = rawVariants.filter(
+    (v: any) => v && v.is_active !== false && v.isActive !== false
+  );
+
+  return {
+    ...item,
+    variants: activeVariants,
+  };
+}
+
+function mergeCatalogText(settings: Record<string, any> | null | undefined) {
+  if (!settings) return DEFAULT_CATALOG_TEXT;
 
   const pick = (dbVal: any, fallback: string) =>
     typeof dbVal === 'string' && dbVal.trim() !== '' ? dbVal.trim() : fallback;
 
   return {
     id: {
+      breadcrumb: pick(
+        settings.catalog_breadcrumb,
+        DEFAULT_CATALOG_TEXT.id.breadcrumb
+      ),
+      title: pick(settings.catalog_title, DEFAULT_CATALOG_TEXT.id.title),
+      desc: pick(settings.catalog_desc, DEFAULT_CATALOG_TEXT.id.desc),
       searchTitle: pick(
         settings.catalog_search_title,
-        DEFAULT_LABELS.id.searchTitle
+        DEFAULT_CATALOG_TEXT.id.searchTitle
+      ),
+      searchPlaceholder: pick(
+        settings.catalog_search_placeholder,
+        DEFAULT_CATALOG_TEXT.id.searchPlaceholder
       ),
       catTitle: pick(
         settings.catalog_category_title,
-        DEFAULT_LABELS.id.catTitle
+        DEFAULT_CATALOG_TEXT.id.catTitle
       ),
-      allProd: pick(settings.catalog_all_label, DEFAULT_LABELS.id.allProd),
-      food: pick(settings.catalog_food_label, DEFAULT_LABELS.id.food),
+      allProd: pick(
+        settings.catalog_all_label,
+        DEFAULT_CATALOG_TEXT.id.allProd
+      ),
+      food: pick(settings.catalog_food_label, DEFAULT_CATALOG_TEXT.id.food),
       beverage: pick(
         settings.catalog_beverage_label,
-        DEFAULT_LABELS.id.beverage
+        DEFAULT_CATALOG_TEXT.id.beverage
       ),
-      reset: pick(settings.catalog_reset_label, DEFAULT_LABELS.id.reset),
+      reset: pick(settings.catalog_reset_label, DEFAULT_CATALOG_TEXT.id.reset),
+      detailBtn: pick(
+        settings.catalog_detail_btn,
+        DEFAULT_CATALOG_TEXT.id.detailBtn
+      ),
+      prevPage: pick(
+        settings.catalog_prev_btn,
+        DEFAULT_CATALOG_TEXT.id.prevPage
+      ),
+      nextPage: pick(
+        settings.catalog_next_btn,
+        DEFAULT_CATALOG_TEXT.id.nextPage
+      ),
       noResultTitle: pick(
         settings.catalog_empty_title,
-        DEFAULT_LABELS.id.noResultTitle
+        DEFAULT_CATALOG_TEXT.id.noResultTitle
       ),
       noResultDesc: pick(
         settings.catalog_empty_desc,
-        DEFAULT_LABELS.id.noResultDesc
+        DEFAULT_CATALOG_TEXT.id.noResultDesc
       ),
-      resetBtn: pick(settings.catalog_empty_btn, DEFAULT_LABELS.id.resetBtn),
+      resetBtn: pick(
+        settings.catalog_empty_btn,
+        DEFAULT_CATALOG_TEXT.id.resetBtn
+      ),
+      ctaLabel: pick(
+        settings.catalog_cta_label,
+        DEFAULT_CATALOG_TEXT.id.ctaLabel
+      ),
+      ctaTitle: pick(
+        settings.catalog_cta_title,
+        DEFAULT_CATALOG_TEXT.id.ctaTitle
+      ),
+      ctaDesc: pick(
+        settings.catalog_cta_desc,
+        DEFAULT_CATALOG_TEXT.id.ctaDesc
+      ),
+      backHomeBtn: pick(
+        settings.catalog_back_home_btn,
+        DEFAULT_CATALOG_TEXT.id.backHomeBtn
+      ),
+      waBtn: pick(settings.catalog_wa_btn, DEFAULT_CATALOG_TEXT.id.waBtn),
     },
     en: {
+      breadcrumb: pick(
+        settings.catalog_breadcrumb_en,
+        DEFAULT_CATALOG_TEXT.en.breadcrumb
+      ),
+      title: pick(settings.catalog_title_en, DEFAULT_CATALOG_TEXT.en.title),
+      desc: pick(settings.catalog_desc_en, DEFAULT_CATALOG_TEXT.en.desc),
       searchTitle: pick(
         settings.catalog_search_title_en,
-        DEFAULT_LABELS.en.searchTitle
+        DEFAULT_CATALOG_TEXT.en.searchTitle
+      ),
+      searchPlaceholder: pick(
+        settings.catalog_search_placeholder_en,
+        DEFAULT_CATALOG_TEXT.en.searchPlaceholder
       ),
       catTitle: pick(
         settings.catalog_category_title_en,
-        DEFAULT_LABELS.en.catTitle
+        DEFAULT_CATALOG_TEXT.en.catTitle
       ),
       allProd: pick(
         settings.catalog_all_label_en,
-        DEFAULT_LABELS.en.allProd
+        DEFAULT_CATALOG_TEXT.en.allProd
       ),
-      food: pick(settings.catalog_food_label_en, DEFAULT_LABELS.en.food),
+      food: pick(settings.catalog_food_label_en, DEFAULT_CATALOG_TEXT.en.food),
       beverage: pick(
         settings.catalog_beverage_label_en,
-        DEFAULT_LABELS.en.beverage
+        DEFAULT_CATALOG_TEXT.en.beverage
       ),
-      reset: pick(settings.catalog_reset_label_en, DEFAULT_LABELS.en.reset),
+      reset: pick(
+        settings.catalog_reset_label_en,
+        DEFAULT_CATALOG_TEXT.en.reset
+      ),
+      detailBtn: pick(
+        settings.catalog_detail_btn_en,
+        DEFAULT_CATALOG_TEXT.en.detailBtn
+      ),
+      prevPage: pick(
+        settings.catalog_prev_btn_en,
+        DEFAULT_CATALOG_TEXT.en.prevPage
+      ),
+      nextPage: pick(
+        settings.catalog_next_btn_en,
+        DEFAULT_CATALOG_TEXT.en.nextPage
+      ),
       noResultTitle: pick(
         settings.catalog_empty_title_en,
-        DEFAULT_LABELS.en.noResultTitle
+        DEFAULT_CATALOG_TEXT.en.noResultTitle
       ),
       noResultDesc: pick(
         settings.catalog_empty_desc_en,
-        DEFAULT_LABELS.en.noResultDesc
+        DEFAULT_CATALOG_TEXT.en.noResultDesc
       ),
       resetBtn: pick(
         settings.catalog_empty_btn_en,
-        DEFAULT_LABELS.en.resetBtn
+        DEFAULT_CATALOG_TEXT.en.resetBtn
       ),
+      ctaLabel: pick(
+        settings.catalog_cta_label_en,
+        DEFAULT_CATALOG_TEXT.en.ctaLabel
+      ),
+      ctaTitle: pick(
+        settings.catalog_cta_title_en,
+        DEFAULT_CATALOG_TEXT.en.ctaTitle
+      ),
+      ctaDesc: pick(
+        settings.catalog_cta_desc_en,
+        DEFAULT_CATALOG_TEXT.en.ctaDesc
+      ),
+      backHomeBtn: pick(
+        settings.catalog_back_home_btn_en,
+        DEFAULT_CATALOG_TEXT.en.backHomeBtn
+      ),
+      waBtn: pick(settings.catalog_wa_btn_en, DEFAULT_CATALOG_TEXT.en.waBtn),
     },
   };
 }
@@ -176,7 +307,7 @@ function KatalogContent() {
   const { getWaLink } = useStoreContact();
   const [heroMounted, setHeroMounted] = useState(false);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [catalogLabels, setCatalogLabels] = useState(DEFAULT_LABELS);
+  const [catalogText, setCatalogText] = useState(DEFAULT_CATALOG_TEXT);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState(search || '');
 
@@ -228,7 +359,10 @@ function KatalogContent() {
         if (!isMounted) return;
 
         if (productsRes.status === 'fulfilled') {
-          setAllProducts(productsRes.value || []);
+          const visibleProducts = (productsRes.value || [])
+            .filter(isProductVisibleForPublic)
+            .map(sanitizePublicProduct);
+          setAllProducts(visibleProducts);
         } else {
           console.error('Gagal memuat produk katalog:', productsRes.reason);
         }
@@ -238,7 +372,7 @@ function KatalogContent() {
           !settingsRes.value.error &&
           settingsRes.value.data
         ) {
-          setCatalogLabels(mergeCatalogLabels(settingsRes.value.data));
+          setCatalogText(mergeCatalogText(settingsRes.value.data));
         }
       } catch (err) {
         console.error('Gagal memuat data katalog:', err);
@@ -263,8 +397,8 @@ function KatalogContent() {
         },
         (payload) => {
           if (isMounted && payload.new) {
-            setCatalogLabels(
-              mergeCatalogLabels(payload.new as Record<string, any>)
+            setCatalogText(
+              mergeCatalogText(payload.new as Record<string, any>)
             );
           }
         }
@@ -282,7 +416,7 @@ function KatalogContent() {
   const currentPage = Number(page) || 1;
   const itemsPerPage = 8;
 
-  const t = catalogLabels[lang] || catalogLabels.id;
+  const t = catalogText[lang] || catalogText.id;
 
   const categories = [
     { id: 'semua', label: t.allProd, count: allProducts.length },
@@ -367,21 +501,17 @@ function KatalogContent() {
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs max-w-full">
                 <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
                 <span className="text-xs font-semibold text-[#4A0810] truncate">
-                  {lang === 'en'
-                    ? 'Surya Snack Banyuwangi • Product Catalog'
-                    : 'Surya Snack Banyuwangi • Katalog Produk'}
+                  {t.breadcrumb}
                 </span>
               </div>
 
               <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[26px] sm:text-[34px] lg:text-[36px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight">
-                {lang === 'en' ? 'Product Catalog' : 'Katalog Produk Surya Snack'}
+                {t.title}
               </h1>
             </div>
 
             <p className="text-[14px] sm:text-[15px] text-[#4A0810]/80 leading-[1.6] max-w-md">
-              {lang === 'en'
-                ? 'Explore our authentic Banyuwangi food and beverage selection, or reach out directly via WhatsApp.'
-                : 'Temukan pilihan makanan dan minuman khas Banyuwangi, atau tanya langsung ke admin lewat WhatsApp.'}
+              {t.desc}
             </p>
           </div>
         </div>
@@ -413,11 +543,8 @@ function KatalogContent() {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder={
-                    lang === 'en'
-                      ? 'Type food or beverage name...'
-                      : 'Ketik nama makanan atau minuman...'
-                  }
+                  placeholder={t.searchPlaceholder}
+                  aria-label={t.searchTitle}
                   className="w-full min-h-10.5 bg-white border border-[#4A0810]/25 rounded-[10px] pl-10 pr-4 py-2 text-xs sm:text-sm text-[#4A0810] placeholder:text-[#4A0810]/45 focus:outline-none focus:border-[#4A0810] transition-colors"
                 />
               </div>
@@ -488,7 +615,10 @@ function KatalogContent() {
                   key={product.id}
                   className="transition-transform duration-300 ease-out hover:-translate-y-1"
                 >
-                  <ProductCard product={product} />
+                  <ProductCard
+                    product={product}
+                    detailLabel={t.detailBtn}
+                  />
                 </div>
               ))}
             </div>
@@ -502,7 +632,7 @@ function KatalogContent() {
                   href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage - 1}`}
                   className="inline-flex items-center justify-center min-h-10.5 px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
                 >
-                  ← {lang === 'en' ? 'Prev' : 'Sebelumnya'}
+                  {t.prevPage}
                 </Link>
               )}
 
@@ -530,7 +660,7 @@ function KatalogContent() {
                   href={`/katalog?category=${encodeURIComponent(activeCategory)}${search ? `&search=${encodeURIComponent(search)}` : ''}&page=${currentPage + 1}`}
                   className="inline-flex items-center justify-center min-h-10.5 px-4 py-2 rounded-[10px] bg-white border border-[#4A0810]/25 text-xs sm:text-sm font-semibold text-[#4A0810] hover:bg-[#4A0810] hover:text-white transition-all duration-200"
                 >
-                  {lang === 'en' ? 'Next' : 'Berikutnya'} →
+                  {t.nextPage}
                 </Link>
               )}
             </div>
@@ -546,17 +676,13 @@ function KatalogContent() {
         <div className="bg-white border border-[#4A0810]/25 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xs transition-shadow duration-300 hover:shadow-sm">
           <div className="space-y-1.5 text-center lg:text-left max-w-xl">
             <span className="text-xs font-semibold text-[#4A0810]">
-              Surya Snack Banyuwangi
+              {t.ctaLabel}
             </span>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-[22px] sm:text-[24px] font-bold text-[#4A0810] leading-[1.3]">
-              {lang === 'en'
-                ? 'Need Help Choosing Snacks or Beverages?'
-                : 'Bingung Memilih Oleh-Oleh atau Butuh Info Produk?'}
+              {t.ctaTitle}
             </h2>
             <p className="text-[14px] sm:text-[15px] text-[#4A0810]/80 leading-[1.6]">
-              {lang === 'en'
-                ? 'Chat directly with our admin on WhatsApp for product details and inquiries.'
-                : 'Hubungi admin Surya Snack langsung lewat WhatsApp untuk tanya detail produk, kemasan, dan ketersediaan.'}
+              {t.ctaDesc}
             </p>
           </div>
 
@@ -565,7 +691,7 @@ function KatalogContent() {
               href="/"
               className="group inline-flex items-center justify-center gap-2 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#4A0810] hover:bg-[#32040A] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
             >
-              <span>{lang === 'en' ? 'Back to Home' : 'Kembali ke Beranda'}</span>
+              <span>{t.backHomeBtn}</span>
               <FontAwesomeIcon
                 icon={faArrowRight}
                 className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
@@ -582,9 +708,7 @@ function KatalogContent() {
                 icon={faWhatsapp}
                 className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
               />
-              <span>
-                {lang === 'en' ? 'Ask via WhatsApp' : 'Tanya via WhatsApp'}
-              </span>
+              <span>{t.waBtn}</span>
             </a>
           </div>
         </div>

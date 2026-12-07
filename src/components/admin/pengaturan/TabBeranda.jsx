@@ -1,7 +1,7 @@
 // src/components/admin/pengaturan/TabBeranda.jsx
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import SettingsImageField from "./SettingsImageField";
 
 const DEFAULT_FEATURES = [
@@ -39,6 +39,18 @@ const DEFAULT_FEATURES = [
   },
 ];
 
+const BERANDA_DIRECT_PAIRS = [
+  ["store_label", "store_label_en"],
+  ["hero_title", "hero_title_en"],
+  ["hero_desc", "hero_desc_en"],
+  ["heritage_subtitle", "heritage_subtitle_en"],
+  ["heritage_title", "heritage_title_en"],
+  ["heritage_desc", "heritage_desc_en"],
+  ["quote_text", "quote_text_en"],
+  ["quote_author", "quote_author_en"],
+];
+
+const LIVE_DEBOUNCE_MS = 650;
 const TRANSLATE_TIMEOUT_MS = 6000;
 const translateCache = new Map();
 
@@ -298,14 +310,253 @@ export default function TabBeranda({
   onBatchChange,
   onUpload,
 }) {
+  const [liveEnabled, setLiveEnabled] = useState(true);
   const [translating, setTranslating] = useState(false);
   const [translateMsg, setTranslateMsg] = useState(null);
+
+  const manualEnKeysRef = useRef(new Set());
+  const lastAutoSourceRef = useRef(new Map());
   const abortRef = useRef(null);
+  const latestFormRef = useRef(form);
+  latestFormRef.current = form;
 
   const features =
     Array.isArray(form.home_features) && form.home_features.length > 0
       ? form.home_features
       : DEFAULT_FEATURES;
+
+  const latestFeaturesRef = useRef(features);
+  latestFeaturesRef.current = features;
+
+  const commitUpdates = useCallback(
+    (updates) => {
+      if (!updates || Object.keys(updates).length === 0) return;
+
+      if (typeof onBatchChange === "function") {
+        onBatchChange(updates);
+        return;
+      }
+
+      if (typeof onChange === "function") {
+        Object.entries(updates).forEach(([name, value]) => {
+          onChange({ target: { name, value } });
+        });
+      }
+    },
+    [onBatchChange, onChange]
+  );
+
+  const requestTranslations = useCallback(async (pairs) => {
+    // pairs: Array<{ trackId: string, trackEn: string, text: string }>
+    const results = new Map();
+    const uncached = [];
+
+    pairs.forEach((item) => {
+      const clean = item.text.trim();
+      if (!clean) {
+        results.set(item.trackEn, "");
+        return;
+      }
+      if (translateCache.has(clean)) {
+        results.set(item.trackEn, translateCache.get(clean));
+      } else {
+        uncached.push({ ...item, text: clean });
+      }
+    });
+
+    if (uncached.length === 0) {
+      return results;
+    }
+
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      TRANSLATE_TIMEOUT_MS
+    );
+
+    try {
+      const fieldsPayload = {};
+      uncached.forEach((entry, idx) => {
+        fieldsPayload[`f_${idx}`] = entry.text;
+      });
+
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          sourceLang: "id",
+          targetLang: "en",
+          fields: fieldsPayload,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      const tr = extractTranslatedMap(result);
+
+      if (!response.ok || result?.success === false || !tr) {
+        throw new Error(result?.error || "Gagal menerjemahkan teks.");
+      }
+
+      uncached.forEach((entry, idx) => {
+        const translatedText = tr[`f_${idx}`];
+        if (typeof translatedText === "string" && translatedText !== "") {
+          translateCache.set(entry.text, translatedText);
+          results.set(entry.trackEn, translatedText);
+        }
+      });
+
+      return results;
+    } finally {
+      clearTimeout(timeoutId);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+    }
+  }, []);
+
+  const buildUpdatesFromMap = useCallback(
+    (currentForm, baseFeatures, translatedMap, { forceAll = false } = {}) => {
+      const batchUpdates = {};
+
+      BERANDA_DIRECT_PAIRS.forEach(([idKey, enKey]) => {
+        if (!translatedMap.has(enKey)) return;
+        const canUpdate = forceAll || !manualEnKeysRef.current.has(enKey);
+        if (canUpdate) {
+          batchUpdates[enKey] = translatedMap.get(enKey);
+          lastAutoSourceRef.current.set(
+            idKey,
+            String(currentForm[idKey] || "").trim()
+          );
+        }
+      });
+
+      let featuresChanged = false;
+      const nextFeatures = baseFeatures.map((item, idx) => {
+        let nextItem = { ...item };
+
+        [
+          ["title", "title_en"],
+          ["desc", "desc_en"],
+        ].forEach(([fieldId, fieldEn]) => {
+          const trackId = `feature_${idx}_${fieldId}`;
+          const trackEn = `feature_${idx}_${fieldEn}`;
+          if (
+            translatedMap.has(trackEn) &&
+            (forceAll || !manualEnKeysRef.current.has(trackEn))
+          ) {
+            nextItem[fieldEn] = translatedMap.get(trackEn);
+            lastAutoSourceRef.current.set(
+              trackId,
+              String(item?.[fieldId] || "").trim()
+            );
+            featuresChanged = true;
+          }
+        });
+
+        return nextItem;
+      });
+
+      if (featuresChanged || forceAll) {
+        batchUpdates.home_features = nextFeatures;
+      }
+
+      return batchUpdates;
+    },
+    []
+  );
+
+  // Live auto-translate saat mengetik field Bahasa Indonesia
+  useEffect(() => {
+    if (!liveEnabled) return;
+
+    const currentForm = latestFormRef.current || {};
+    const currentFeatures = latestFeaturesRef.current || [];
+    const changedPairs = [];
+
+    BERANDA_DIRECT_PAIRS.forEach(([idKey, enKey]) => {
+      const rawVal = currentForm[idKey];
+      const cleanId = typeof rawVal === "string" ? rawVal.trim() : "";
+      const prevId = lastAutoSourceRef.current.get(idKey) ?? "";
+      if (cleanId !== prevId && !manualEnKeysRef.current.has(enKey)) {
+        changedPairs.push({
+          trackId: idKey,
+          trackEn: enKey,
+          text: cleanId,
+        });
+      }
+    });
+
+    currentFeatures.forEach((item, idx) => {
+      [
+        ["title", "title_en"],
+        ["desc", "desc_en"],
+      ].forEach(([fieldId, fieldEn]) => {
+        const trackId = `feature_${idx}_${fieldId}`;
+        const trackEn = `feature_${idx}_${fieldEn}`;
+        const rawVal = item?.[fieldId];
+        const cleanId = typeof rawVal === "string" ? rawVal.trim() : "";
+        const prevId = lastAutoSourceRef.current.get(trackId) ?? "";
+        if (cleanId !== prevId && !manualEnKeysRef.current.has(trackEn)) {
+          changedPairs.push({
+            trackId,
+            trackEn,
+            text: cleanId,
+          });
+        }
+      });
+    });
+
+    if (changedPairs.length === 0) return;
+
+    const timer = setTimeout(async () => {
+      setTranslating(true);
+      try {
+        const map = await requestTranslations(changedPairs);
+        const updates = buildUpdatesFromMap(
+          latestFormRef.current || {},
+          latestFeaturesRef.current || [],
+          map,
+          { forceAll: false }
+        );
+        commitUpdates(updates);
+        setTranslateMsg({
+          type: "success",
+          text: "Terjemahan Inggris diperbarui otomatis saat mengetik. Klik Simpan Perubahan untuk menyimpan.",
+        });
+      } catch (err) {
+        if (err?.name !== "AbortError") {
+          setTranslateMsg({
+            type: "error",
+            text: err?.message || "Gagal menerjemahkan otomatis saat mengetik.",
+          });
+        }
+      } finally {
+        setTranslating(false);
+      }
+    }, LIVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    liveEnabled,
+    form.store_label,
+    form.hero_title,
+    form.hero_desc,
+    form.heritage_subtitle,
+    form.heritage_title,
+    form.heritage_desc,
+    form.quote_text,
+    form.quote_author,
+    features,
+    requestTranslations,
+    buildUpdatesFromMap,
+    commitUpdates,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -333,114 +584,72 @@ export default function TabBeranda({
     });
   };
 
-  const applyTranslations = (tr, baseFeatures) => {
-    const directFields = [
-      "store_label_en",
-      "hero_title_en",
-      "hero_desc_en",
-      "heritage_subtitle_en",
-      "heritage_title_en",
-      "heritage_desc_en",
-      "quote_text_en",
-      "quote_author_en",
-    ];
-
-    const updatedFeatures = baseFeatures.map((item, idx) => ({
-      ...item,
-      title_en: tr[`feature_${idx}_title_en`] ?? item.title_en ?? "",
-      desc_en: tr[`feature_${idx}_desc_en`] ?? item.desc_en ?? "",
-    }));
-
-    const batchUpdates = {
-      home_features: updatedFeatures,
-    };
-
-    directFields.forEach((fieldName) => {
-      if (fieldName in tr) {
-        batchUpdates[fieldName] = tr[fieldName];
-      }
-    });
-
-    if (typeof onBatchChange === "function") {
-      onBatchChange(batchUpdates);
-      return;
+  const handleManualEnChange = (enKey, e) => {
+    manualEnKeysRef.current.add(enKey);
+    if (typeof onChange === "function") {
+      onChange(e);
     }
+  };
 
-    Object.entries(batchUpdates).forEach(([name, value]) => {
-      onChange({ target: { name, value } });
-    });
+  const handleManualFeatureEnChange = (index, key, trackEn, value) => {
+    manualEnKeysRef.current.add(trackEn);
+    handleFeatureFieldChange(index, key, value);
   };
 
   const handleAutoTranslate = async () => {
     if (translating) return;
-
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-
-    const featureFields = {};
-    features.forEach((item, idx) => {
-      featureFields[`feature_${idx}_title_en`] = item.title || "";
-      featureFields[`feature_${idx}_desc_en`] = item.desc || "";
-    });
-
-    const fieldsPayload = {
-      store_label_en: form.store_label || "",
-      hero_title_en: form.hero_title || "",
-      hero_desc_en: form.hero_desc || "",
-      heritage_subtitle_en: form.heritage_subtitle || "",
-      heritage_title_en: form.heritage_title || "",
-      heritage_desc_en: form.heritage_desc || "",
-      quote_text_en: form.quote_text || "",
-      quote_author_en: form.quote_author || "",
-      ...featureFields,
-    };
-
-    const cacheKey = JSON.stringify(fieldsPayload);
-    if (translateCache.has(cacheKey)) {
-      applyTranslations(translateCache.get(cacheKey), features);
-      setTranslateMsg({
-        type: "success",
-        text: "Diterjemahkan instan dari cache! Klik Simpan Perubahan untuk menyimpan.",
-      });
-      return;
-    }
-
+    manualEnKeysRef.current.clear();
     setTranslating(true);
     setTranslateMsg(null);
 
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const timeoutId = setTimeout(
-      () => controller.abort(),
-      TRANSLATE_TIMEOUT_MS
-    );
-
     try {
-      const response = await fetch("/api/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          sourceLang: "id",
-          targetLang: "en",
-          fields: fieldsPayload,
-        }),
+      const currentForm = latestFormRef.current || {};
+      const currentFeatures = latestFeaturesRef.current || [];
+      const pairs = [];
+
+      BERANDA_DIRECT_PAIRS.forEach(([idKey, enKey]) => {
+        pairs.push({
+          trackId: idKey,
+          trackEn: enKey,
+          text:
+            typeof currentForm[idKey] === "string" ? currentForm[idKey] : "",
+        });
       });
 
-      const result = await response.json().catch(() => ({}));
-      const tr = extractTranslatedMap(result);
+      currentFeatures.forEach((item, idx) => {
+        pairs.push({
+          trackId: `feature_${idx}_title`,
+          trackEn: `feature_${idx}_title_en`,
+          text: typeof item?.title === "string" ? item.title : "",
+        });
+        pairs.push({
+          trackId: `feature_${idx}_desc`,
+          trackEn: `feature_${idx}_desc_en`,
+          text: typeof item?.desc === "string" ? item.desc : "",
+        });
+      });
 
-      if (!response.ok || result?.success === false || !tr) {
-        throw new Error(result?.error || "Gagal menerjemahkan teks.");
+      const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
+      if (nonEmpty.length === 0) {
+        setTranslateMsg({
+          type: "error",
+          text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
+        });
+        return;
       }
 
-      translateCache.set(cacheKey, tr);
-      applyTranslations(tr, features);
+      const map = await requestTranslations(nonEmpty);
+      const updates = buildUpdatesFromMap(
+        currentForm,
+        currentFeatures,
+        map,
+        { forceAll: true }
+      );
+      commitUpdates(updates);
 
       setTranslateMsg({
         type: "success",
-        text: "Semua kolom English (termasuk 4 Pilar Komitmen) berhasil diterjemahkan! Klik Simpan Perubahan untuk menyimpan.",
+        text: "Semua kolom English (termasuk 4 Pilar Komitmen) berhasil diterjemahkan ulang! Klik Simpan Perubahan untuk menyimpan.",
       });
     } catch (err) {
       if (err?.name === "AbortError") {
@@ -456,45 +665,66 @@ export default function TabBeranda({
         });
       }
     } finally {
-      clearTimeout(timeoutId);
-      abortRef.current = null;
       setTranslating(false);
     }
   };
 
   return (
-    <div className="space-y-8 font-sans antialiased text-[#231B16]">
-      {/* Bar Bantuan Terjemahan Otomatis */}
-      <div className="bg-[#FAF8F5]/90 border border-stone-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_8px_28px_-14px_rgba(35,27,22,0.05)]">
+    <div className="min-w-0 space-y-8 font-['Plus_Jakarta_Sans',sans-serif] text-[#231914] overflow-x-hidden">
+      {/* Bar Live Translate Bahasa Inggris */}
+      <div className="bg-[#FAF7F2] border border-[#E6D7BE] rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.06em] text-[#8C5613]">
-            Terjemahan Bahasa Inggris (EN)
-          </p>
-          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B5A4E]">
-            Terjemahkan otomatis seluruh field Beranda ke bahasa Inggris atau edit manual di kolom EN.
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
+              Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
+            </p>
+            {translating && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4A0810]">
+                <IconSpinnerRing className="w-3.5 h-3.5 text-[#B45309]" />
+                <span>Menerjemahkan...</span>
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
+            Setiap kali kolom Bahasa Indonesia (kiri) diketik, kolom Bahasa Inggris (kanan) otomatis terisi setelah jeda ketik singkat.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAutoTranslate}
-          disabled={translating}
-          className="inline-flex items-center justify-center gap-2 bg-[#3b0912] hover:bg-[#2a050c] disabled:opacity-60 text-amber-100 font-bold uppercase tracking-[0.12em] px-5 py-3 rounded-xl text-[11px] whitespace-nowrap transition cursor-pointer shrink-0 w-full sm:w-auto"
-        >
-          {translating ? (
-            <IconSpinnerRing className="w-4 h-4 text-amber-300 shrink-0" />
-          ) : (
-            <IconTranslate className="w-4 h-4 text-amber-300 shrink-0" />
-          )}
-          <span>{translating ? "Menerjemahkan..." : "Terjemah ke Inggris"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setLiveEnabled((prev) => !prev)}
+            className={`inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-xl text-[11px] font-semibold uppercase tracking-[0.12em] border transition-colors cursor-pointer flex-1 sm:flex-initial ${
+              liveEnabled
+                ? "bg-[#FFFFFF] border-[#B45309] text-[#4A0810]"
+                : "bg-[#FAF7F2] border-[#E6D7BE] text-[#6E5E53]"
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                liveEnabled ? "bg-emerald-600" : "bg-stone-400"
+              }`}
+            />
+            <span>{liveEnabled ? "Live: Aktif" : "Live: Nonaktif"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAutoTranslate}
+            disabled={translating}
+            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
+          >
+            <IconTranslate className="w-4 h-4 text-amber-200 shrink-0" />
+            <span>Terjemah Ulang Semua</span>
+          </button>
+        </div>
       </div>
 
       {translateMsg && (
         <div
-          className={`p-4 rounded-2xl border text-xs font-semibold ${
+          className={`p-4 rounded-xl border text-xs font-semibold shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] ${
             translateMsg.type === "success"
-              ? "bg-emerald-50/95 border-emerald-200 text-emerald-900"
+              ? "bg-[#FFFFFF] border-[#B45309] text-[#231914]"
               : "bg-rose-50/95 border-rose-200 text-rose-900"
           }`}
         >
@@ -503,10 +733,10 @@ export default function TabBeranda({
       )}
 
       {/* 1. Bagian Utama (Hero Beranda) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
-          <IconHeroBanner className="w-5 h-5 text-[#8C5613] shrink-0" />
-          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+      <div className="min-w-0 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-[#E6D7BE] pb-3">
+          <IconHeroBanner className="w-5 h-5 text-[#B45309] shrink-0" />
+          <h2 className="font-['Cormorant_Garamond',serif] text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#4A0810]">
             1. Bagian Utama (Hero Beranda)
           </h2>
         </div>
@@ -523,7 +753,7 @@ export default function TabBeranda({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Label Atas (Indonesia)
             </label>
             <input
@@ -532,27 +762,27 @@ export default function TabBeranda({
               value={form.store_label || ""}
               onChange={onChange}
               placeholder="Oleh - Oleh Khas Banyuwangi"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Label Atas (English)
             </label>
             <input
               type="text"
               name="store_label_en"
               value={form.store_label_en || ""}
-              onChange={onChange}
+              onChange={(e) => handleManualEnChange("store_label_en", e)}
               placeholder="Authentic Banyuwangi Delicacies"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Judul Utama Hero (Indonesia)
             </label>
             <input
@@ -561,27 +791,27 @@ export default function TabBeranda({
               value={form.hero_title || ""}
               onChange={onChange}
               placeholder="Cita Rasa Legendaris Khas Banyuwangi"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Judul Utama Hero (English)
             </label>
             <input
               type="text"
               name="hero_title_en"
               value={form.hero_title_en || ""}
-              onChange={onChange}
+              onChange={(e) => handleManualEnChange("hero_title_en", e)}
               placeholder="Timeless Taste of Banyuwangi"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Deskripsi Singkat Hero (Indonesia)
             </label>
             <textarea
@@ -589,29 +819,29 @@ export default function TabBeranda({
               name="hero_desc"
               value={form.hero_desc || ""}
               onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Deskripsi Singkat Hero (English)
             </label>
             <textarea
               rows={3}
               name="hero_desc_en"
               value={form.hero_desc_en || ""}
-              onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              onChange={(e) => handleManualEnChange("hero_desc_en", e)}
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
       </div>
 
       {/* 2. Bagian Sejarah Singkat & Kutipan di Beranda */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
-          <IconHeritageChronicle className="w-5 h-5 text-[#8C5613] shrink-0" />
-          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+      <div className="min-w-0 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-[#E6D7BE] pb-3">
+          <IconHeritageChronicle className="w-5 h-5 text-[#B45309] shrink-0" />
+          <h2 className="font-['Cormorant_Garamond',serif] text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#4A0810]">
             2. Bagian Sejarah Singkat &amp; Kutipan di Beranda
           </h2>
         </div>
@@ -628,7 +858,7 @@ export default function TabBeranda({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Subjudul Sejarah (Indonesia)
             </label>
             <input
@@ -637,27 +867,27 @@ export default function TabBeranda({
               value={form.heritage_subtitle || ""}
               onChange={onChange}
               placeholder="✦ Sejarah & Dedikasi ✦"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Subjudul Sejarah (English)
             </label>
             <input
               type="text"
               name="heritage_subtitle_en"
               value={form.heritage_subtitle_en || ""}
-              onChange={onChange}
+              onChange={(e) => handleManualEnChange("heritage_subtitle_en", e)}
               placeholder="✦ Heritage & Dedication ✦"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Judul Sejarah (Indonesia)
             </label>
             <input
@@ -666,27 +896,27 @@ export default function TabBeranda({
               value={form.heritage_title || ""}
               onChange={onChange}
               placeholder="Menjaga Tradisi, Memahat Cita Rasa"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Judul Sejarah (English)
             </label>
             <input
               type="text"
               name="heritage_title_en"
               value={form.heritage_title_en || ""}
-              onChange={onChange}
+              onChange={(e) => handleManualEnChange("heritage_title_en", e)}
               placeholder="Honoring Tradition, Crafting Flavor"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Deskripsi Sejarah (Indonesia)
             </label>
             <textarea
@@ -694,26 +924,26 @@ export default function TabBeranda({
               name="heritage_desc"
               value={form.heritage_desc || ""}
               onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Deskripsi Sejarah (English)
             </label>
             <textarea
               rows={3}
               name="heritage_desc_en"
               value={form.heritage_desc_en || ""}
-              onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              onChange={(e) => handleManualEnChange("heritage_desc_en", e)}
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Teks Kutipan / Quote (Indonesia)
             </label>
             <textarea
@@ -721,26 +951,26 @@ export default function TabBeranda({
               name="quote_text"
               value={form.quote_text || ""}
               onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Teks Kutipan / Quote (English)
             </label>
             <textarea
               rows={2}
               name="quote_text_en"
               value={form.quote_text_en || ""}
-              onChange={onChange}
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              onChange={(e) => handleManualEnChange("quote_text_en", e)}
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Sumber / Penulis Kutipan (Indonesia)
             </label>
             <input
@@ -749,33 +979,33 @@ export default function TabBeranda({
               value={form.quote_author || ""}
               onChange={onChange}
               placeholder="— SURYA SNACK"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1.5">
               Sumber / Penulis Kutipan (English)
             </label>
             <input
               type="text"
               name="quote_author_en"
               value={form.quote_author_en || ""}
-              onChange={onChange}
+              onChange={(e) => handleManualEnChange("quote_author_en", e)}
               placeholder="— SURYA SNACK"
-              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+              className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
           </div>
         </div>
       </div>
 
       {/* 3. Kelola Komitmen Kualitas Kami (4 Pilar) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-stone-200/80 pb-3">
+      <div className="min-w-0 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-[#E6D7BE] pb-3">
           <IconPillarBadge
             iconKey={features[0]?.icon}
-            className="w-5 h-5 text-[#8C5613] shrink-0"
+            className="w-5 h-5 text-[#B45309] shrink-0"
           />
-          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+          <h2 className="font-['Cormorant_Garamond',serif] text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#4A0810]">
             3. Kelola Komitmen Kualitas Kami (4 Pilar)
           </h2>
         </div>
@@ -784,21 +1014,21 @@ export default function TabBeranda({
           {features.map((item, idx) => (
             <div
               key={item.icon || idx}
-              className="min-w-0 p-4 sm:p-5 bg-[#FAF8F5]/85 border border-stone-200/90 rounded-2xl space-y-3"
+              className="min-w-0 p-4 sm:p-5 bg-[#FAF7F2] border border-[#E6D7BE] rounded-[20px] space-y-3"
             >
               <div className="flex items-center gap-2">
                 <IconPillarBadge
                   iconKey={item.icon}
-                  className="w-4 h-4 text-[#8C5613] shrink-0"
+                  className="w-4 h-4 text-[#B45309] shrink-0"
                 />
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#3b0912]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#4A0810]">
                   Pilar ke-{idx + 1} ({item.icon || "pilar"})
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1">
                     Judul Pilar (ID)
                   </label>
                   <input
@@ -807,27 +1037,32 @@ export default function TabBeranda({
                     onChange={(e) =>
                       handleFeatureFieldChange(idx, "title", e.target.value)
                     }
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs font-semibold text-[#231914] focus:outline-none focus:border-[#4A0810] transition-colors"
                   />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1">
                     Judul Pilar (EN)
                   </label>
                   <input
                     type="text"
                     value={item.title_en || ""}
                     onChange={(e) =>
-                      handleFeatureFieldChange(idx, "title_en", e.target.value)
+                      handleManualFeatureEnChange(
+                        idx,
+                        "title_en",
+                        `feature_${idx}_title_en`,
+                        e.target.value
+                      )
                     }
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#231B16] focus:outline-none focus:border-[#4A0810] transition"
+                    className="w-full min-w-0 min-h-11 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs font-semibold text-[#231914] focus:outline-none focus:border-[#4A0810] transition-colors"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1">
                     Deskripsi (ID)
                   </label>
                   <textarea
@@ -836,20 +1071,25 @@ export default function TabBeranda({
                     onChange={(e) =>
                       handleFeatureFieldChange(idx, "desc", e.target.value)
                     }
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#231B16] focus:outline-none focus:border-[#4A0810] resize-none transition"
+                    className="w-full min-w-0 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs leading-relaxed text-[#231914] focus:outline-none focus:border-[#4A0810] resize-none transition-colors"
                   />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53] mb-1">
                     Deskripsi (EN)
                   </label>
                   <textarea
                     rows={3}
                     value={item.desc_en || ""}
                     onChange={(e) =>
-                      handleFeatureFieldChange(idx, "desc_en", e.target.value)
+                      handleManualFeatureEnChange(
+                        idx,
+                        "desc_en",
+                        `feature_${idx}_desc_en`,
+                        e.target.value
+                      )
                     }
-                    className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#231B16] focus:outline-none focus:border-[#4A0810] resize-none transition"
+                    className="w-full min-w-0 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs leading-relaxed text-[#231914] focus:outline-none focus:border-[#4A0810] resize-none transition-colors"
                   />
                 </div>
               </div>

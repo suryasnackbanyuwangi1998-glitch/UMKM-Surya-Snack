@@ -104,15 +104,18 @@ export default function TabLogin({
   };
 
   return (
-    <div className="space-y-6 font-sans antialiased text-[#231B16]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-4">
-        <div className="space-y-1">
-          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#3b0912]">
+    <div className="min-w-0 space-y-6 font-['Plus_Jakarta_Sans',sans-serif] text-[#231914]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6D7BE] pb-4">
+        <div className="min-w-0 space-y-1">
+          <span className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#B45309]">
+            Tampilan Masuk • Surya Snack Banyuwangi
+          </span>
+          <h2 className="font-['Cormorant_Garamond',serif] text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#4A0810]">
             1. Background Halaman Login Admin
           </h2>
-          <p className="text-xs leading-relaxed text-[#6B5A4E]">
+          <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
             Unggah gambar latar belakang halaman masuk admin ke Google Drive, lalu klik{" "}
-            <strong className="font-semibold text-[#231B16]">Simpan Perubahan</strong>.
+            <strong className="font-semibold text-[#231914]">Simpan Perubahan</strong>.
           </p>
         </div>
 
@@ -120,20 +123,20 @@ export default function TabLogin({
           <button
             type="button"
             onClick={handleResetDefault}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF8F5] hover:bg-stone-100 text-[#231B16] border border-stone-200 transition cursor-pointer w-fit shrink-0"
+            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#F3ECE0] hover:bg-[#E6D7BE]/60 text-[#4A0810] border border-[#E6D7BE] transition-colors cursor-pointer shrink-0"
           >
-            <IconResetSoft className="w-3.5 h-3.5 text-[#8C5613]" />
+            <IconResetSoft className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
             <span>Reset Bawaan</span>
           </button>
         )}
       </div>
 
       {/* Pratinjau Foto Background Bersih */}
-      <div className="space-y-2">
-        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E]">
+      <div className="space-y-2 min-w-0">
+        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53]">
           Pratinjau Foto Background
         </label>
-        <div className="relative w-full h-48 sm:h-64 md:h-72 rounded-2xl overflow-hidden border border-stone-200/90 bg-[#120c0a] shadow-[0_8px_28px_-14px_rgba(35,27,22,0.08)]">
+        <div className="relative w-full h-48 sm:h-64 md:h-72 rounded-[20px] overflow-hidden border border-[#E6D7BE] bg-[#120c0a] shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
           <img
             src={previewSrc}
             alt="Preview Background Login"
@@ -147,9 +150,9 @@ export default function TabLogin({
       </div>
 
       {/* Input Link & Tombol Upload ke Google Drive */}
-      <div className="p-4 sm:p-6 bg-[#FAF8F5]/85 rounded-2xl border border-stone-200/90 space-y-3">
-        <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#3b0912]">
-          <IconImageFrameSoft className="w-4 h-4 text-[#8C5613] shrink-0" />
+      <div className="min-w-0 p-4 sm:p-6 bg-[#FAF7F2] rounded-[20px] border border-[#E6D7BE] space-y-3">
+        <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#4A0810]">
+          <IconImageFrameSoft className="w-4 h-4 text-[#B45309] shrink-0" />
           <span>Link / Upload Gambar Background (Google Drive)</span>
         </label>
 
@@ -160,14 +163,14 @@ export default function TabLogin({
             value={form.login_bg_url || ""}
             onChange={onChange}
             placeholder="Kosongkan untuk default, atau unggah gambar ke Google Drive..."
-            className="min-w-0 flex-1 bg-white border border-stone-200 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231B16] placeholder:text-stone-400 focus:outline-none focus:border-[#4A0810] transition"
+            className="min-w-0 flex-1 min-h-11 bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:border-[#4A0810] transition-colors"
           />
 
-          <label className="inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition shrink-0">
+          <label className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors shrink-0">
             {isUploading ? (
-              <IconSpinnerRing className="w-3.5 h-3.5 text-amber-300" />
+              <IconSpinnerRing className="w-3.5 h-3.5 text-amber-200 shrink-0" />
             ) : (
-              <IconCloudUploadSoft className="w-3.5 h-3.5 text-amber-300" />
+              <IconCloudUploadSoft className="w-3.5 h-3.5 text-amber-200 shrink-0" />
             )}
             <span>{isUploading ? "Mengunggah..." : "Upload ke Drive"}</span>
             <input
@@ -184,10 +187,10 @@ export default function TabLogin({
           </label>
         </div>
 
-        <p className="text-xs leading-relaxed text-[#6B5A4E]">
+        <p className="text-xs leading-relaxed text-[#6E5E53]">
           Gambar akan otomatis masuk ke folder{" "}
-          <strong className="font-semibold text-[#231B16]">login</strong> di Google Drive. Setelah selesai mengunggah, klik tombol{" "}
-          <strong className="font-semibold text-[#231B16]">Simpan Perubahan</strong> di bagian atas atau bawah halaman.
+          <strong className="font-semibold text-[#231914]">login</strong> di Google Drive. Setelah selesai mengunggah, klik tombol{" "}
+          <strong className="font-semibold text-[#231914]">Simpan Perubahan</strong> di bagian atas atau bawah halaman.
         </p>
       </div>
     </div>
