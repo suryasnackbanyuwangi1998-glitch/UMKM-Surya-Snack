@@ -7,7 +7,12 @@ import Link from "next/link";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { supabase } from "@/lib/supabase";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft, faStore, faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowLeft,
+  faStore,
+  faEye,
+  faEyeSlash,
+} from "@fortawesome/free-solid-svg-icons";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,11 +28,15 @@ function normalizeDriveImageUrl(url?: string): string {
   const trimmed = (url || "").trim();
   if (!trimmed) return DEFAULT_LOGIN_BG;
 
-  const lh3Match = trimmed.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
-  if (lh3Match?.[1]) return `https://lh3.googleusercontent.com/d/${lh3Match[1]}`;
+  const lh3Match = trimmed.match(
+    /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/
+  );
+  if (lh3Match?.[1])
+    return `https://lh3.googleusercontent.com/d/${lh3Match[1]}`;
 
   const fileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (fileMatch?.[1]) return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+  if (fileMatch?.[1])
+    return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
 
   const queryMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (trimmed.includes("drive.google.com") && queryMatch?.[1]) {
@@ -85,7 +94,9 @@ export default function AdminLoginPage() {
       });
 
       if (error) {
-        throw new Error("Email atau password salah, atau akun tidak terdaftar.");
+        throw new Error(
+          "Email atau password salah, atau akun tidak terdaftar."
+        );
       }
 
       if (data.session) {
@@ -183,8 +194,20 @@ export default function AdminLoginPage() {
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#3b0912]/80 hover:text-[#3b0912] transition-colors cursor-pointer p-1"
                 title={showPassword ? "Sembunyikan password" : "Lihat password"}
               >
-                <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} className="w-4 h-4" />
+                <FontAwesomeIcon
+                  icon={showPassword ? faEyeSlash : faEye}
+                  className="w-4 h-4"
+                />
               </button>
+            </div>
+
+            <div className="mt-2 flex justify-end">
+              <Link
+                href="/admin/lupa-sandi"
+                className="text-xs font-bold text-[#3b0912] hover:text-[#5c0f1c] underline-offset-2 hover:underline transition-colors [text-shadow:0_1px_8px_rgba(255,255,255,0.85)]"
+              >
+                Lupa sandi?
+              </Link>
             </div>
           </div>
 

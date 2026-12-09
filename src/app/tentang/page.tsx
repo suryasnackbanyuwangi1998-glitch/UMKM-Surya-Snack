@@ -24,20 +24,67 @@ import { supabase } from '@/lib/supabase';
 import { getWaLink } from '@/lib/contacts';
 import { useLanguage } from '@/context/LanguageContext';
 
+interface AboutRow {
+  about_image?: string | null;
+  subtitle?: string | null;
+  subtitle_en?: string | null;
+  title?: string | null;
+  title_en?: string | null;
+  description?: string | null;
+  description_en?: string | null;
+  photo_badge?: string | null;
+  photo_badge_en?: string | null;
+  photo_quote?: string | null;
+  photo_quote_en?: string | null;
+  vision_text?: string | null;
+  vision_text_en?: string | null;
+  stats_items?: Array<Record<string, unknown>> | null;
+  timeline?: Array<Record<string, unknown>> | null;
+  pilar_misi?: Array<Record<string, unknown>> | null;
+  nilai_items?: Array<Record<string, unknown>> | null;
+}
+
+function pickText(
+  lang: 'id' | 'en',
+  idVal?: string | null,
+  enVal?: string | null,
+  fallback = ''
+): string {
+  const cleanId = typeof idVal === 'string' ? idVal.trim() : '';
+  const cleanEn = typeof enVal === 'string' ? enVal.trim() : '';
+  if (lang === 'en') {
+    return cleanEn || cleanId || fallback;
+  }
+  return cleanId || cleanEn || fallback;
+}
+
 export default function TentangKamiPage() {
   const { lang } = useLanguage();
-  const [contactData, setContactData] = useState<any>(null);
+  const [contactData, setContactData] = useState<{ whatsapp1?: string } | null>(
+    null
+  );
+  const [aboutRow, setAboutRow] = useState<AboutRow | null>(null);
 
   useEffect(() => {
-    async function fetchContact() {
-      const { data } = await supabase
-        .from('contacts')
-        .select('whatsapp1')
-        .eq('id', 'informasi_utama')
-        .maybeSingle();
-      if (data) setContactData(data);
+    async function fetchData() {
+      const [{ data: contactRes }, { data: aboutRes, error: aboutErr }] =
+        await Promise.all([
+          supabase
+            .from('contacts')
+            .select('whatsapp1')
+            .eq('id', 'informasi_utama')
+            .maybeSingle(),
+          supabase.from('about_content').select('*').limit(1).maybeSingle(),
+        ]);
+
+      if (contactRes) setContactData(contactRes);
+      if (aboutErr) {
+        console.error('Gagal memuat about_content:', aboutErr);
+      } else if (aboutRes) {
+        setAboutRow(aboutRes as AboutRow);
+      }
     }
-    fetchContact();
+    fetchData();
   }, []);
 
   const waHref = getWaLink(
@@ -106,8 +153,8 @@ export default function TentangKamiPage() {
         },
         {
           year: '2000',
-          title: 'Toko Resmi & Perizinan Lengkap',
-          desc: 'Langkah besar diambil dengan membuka toko di bagian depan rumah.',
+          title: 'Toko Resmi di Depan Rumah',
+          desc: 'Langkah besar diambil dengan membuka toko di bagian depan rumah agar pelanggan lebih mudah datang dan memilih produk secara langsung.',
         },
         {
           year: 'SEKARANG',
@@ -215,8 +262,8 @@ export default function TentangKamiPage() {
         },
         {
           year: '2000',
-          title: 'Official Store & Licensing',
-          desc: 'A big step taken by opening a store in front of the house.',
+          title: 'Front-House Storefront',
+          desc: 'A big step taken by opening a store in front of the house so visitors can browse and shop directly.',
         },
         {
           year: 'NOW',
@@ -268,18 +315,186 @@ export default function TentangKamiPage() {
     },
   }[lang];
 
-  const aboutImage = '/foto-depan.jpeg';
+  const subtitleText = pickText(
+    lang,
+    aboutRow?.subtitle,
+    aboutRow?.subtitle_en,
+    t.subtitle
+  );
+
+  const mainTitleText = pickText(
+    lang,
+    aboutRow?.title,
+    aboutRow?.title_en,
+    ''
+  );
+
+  const descriptionText = pickText(
+    lang,
+    aboutRow?.description,
+    aboutRow?.description_en,
+    t.description
+  );
+
+  const photoBadgeText = pickText(
+    lang,
+    aboutRow?.photo_badge,
+    aboutRow?.photo_badge_en,
+    t.photoBadge
+  );
+
+  const photoQuoteText = pickText(
+    lang,
+    aboutRow?.photo_quote,
+    aboutRow?.photo_quote_en,
+    t.photoQuote
+  );
+
+  const visionText = pickText(
+    lang,
+    aboutRow?.vision_text,
+    aboutRow?.vision_text_en,
+    t.visionText
+  );
+
+  const rawImage =
+    typeof aboutRow?.about_image === 'string' && aboutRow.about_image.trim()
+      ? aboutRow.about_image.trim()
+      : '/foto-depan.jpeg';
+  const aboutImage = rawImage.startsWith('http')
+    ? rawImage
+    : rawImage.startsWith('/')
+      ? rawImage
+      : `/${rawImage}`;
+
+  const tones = ['dark', 'light', 'light', 'amber'];
+  const statsList =
+    Array.isArray(aboutRow?.stats_items) && aboutRow.stats_items.length > 0
+      ? aboutRow.stats_items.map((stat, idx) => {
+          const fallback = t.stats[idx] || {
+            label: 'STATISTIK',
+            value: '-',
+            desc: '',
+            tone: tones[idx % tones.length],
+          };
+          return {
+            label: pickText(
+              lang,
+              stat.label as string | undefined,
+              stat.label_en as string | undefined,
+              fallback.label
+            ),
+            value:
+              typeof stat.value === 'string' && stat.value.trim()
+                ? stat.value.trim()
+                : fallback.value,
+            desc: pickText(
+              lang,
+              stat.desc as string | undefined,
+              stat.desc_en as string | undefined,
+              fallback.desc
+            ),
+            tone:
+              typeof stat.tone === 'string' && stat.tone.trim()
+                ? stat.tone.trim()
+                : fallback.tone,
+          };
+        })
+      : t.stats;
+
+  const timelineList =
+    Array.isArray(aboutRow?.timeline) && aboutRow.timeline.length > 0
+      ? aboutRow.timeline.map((item, idx) => {
+          const fallback = t.timeline[idx] || {
+            year: '',
+            title: '',
+            desc: '',
+          };
+          return {
+            year: pickText(
+              lang,
+              item.year as string | undefined,
+              item.year_en as string | undefined,
+              fallback.year
+            ),
+            title: pickText(
+              lang,
+              item.title as string | undefined,
+              item.title_en as string | undefined,
+              fallback.title
+            ),
+            desc: pickText(
+              lang,
+              item.desc as string | undefined,
+              item.desc_en as string | undefined,
+              fallback.desc
+            ),
+          };
+        })
+      : t.timeline;
+
   const pilarIcons = [faLeaf, faAward, faHandshake, faHeart];
-  const pilarMisi = t.pilarMisi.map((item, idx) => ({
-    ...item,
-    icon: pilarIcons[idx % pilarIcons.length],
-  }));
+  const pilarMisi =
+    Array.isArray(aboutRow?.pilar_misi) && aboutRow.pilar_misi.length > 0
+      ? aboutRow.pilar_misi.map((item, idx) => {
+          const fallback = t.pilarMisi[idx] || {
+            num: String(idx + 1).padStart(2, '0'),
+            title: '',
+            desc: '',
+          };
+          return {
+            num:
+              typeof item.num === 'string' && item.num.trim()
+                ? item.num.trim()
+                : fallback.num,
+            title: pickText(
+              lang,
+              item.title as string | undefined,
+              item.title_en as string | undefined,
+              fallback.title
+            ),
+            desc: pickText(
+              lang,
+              item.desc as string | undefined,
+              item.desc_en as string | undefined,
+              fallback.desc
+            ),
+            icon: pilarIcons[idx % pilarIcons.length],
+          };
+        })
+      : t.pilarMisi.map((item, idx) => ({
+          ...item,
+          icon: pilarIcons[idx % pilarIcons.length],
+        }));
 
   const nilaiIcons = [faScroll, faSeedling, faUsers];
-  const nilaiItems = t.nilaiItems.map((item, idx) => ({
-    ...item,
-    icon: nilaiIcons[idx % nilaiIcons.length],
-  }));
+  const nilaiItems =
+    Array.isArray(aboutRow?.nilai_items) && aboutRow.nilai_items.length > 0
+      ? aboutRow.nilai_items.map((item, idx) => {
+          const fallback = t.nilaiItems[idx] || {
+            title: '',
+            desc: '',
+          };
+          return {
+            title: pickText(
+              lang,
+              item.title as string | undefined,
+              item.title_en as string | undefined,
+              fallback.title
+            ),
+            desc: pickText(
+              lang,
+              item.desc as string | undefined,
+              item.desc_en as string | undefined,
+              fallback.desc
+            ),
+            icon: nilaiIcons[idx % nilaiIcons.length],
+          };
+        })
+      : t.nilaiItems.map((item, idx) => ({
+          ...item,
+          icon: nilaiIcons[idx % nilaiIcons.length],
+        }));
 
   const heroChipIcons = [faCircleCheck, faLeaf, faStore];
 
@@ -293,21 +508,27 @@ export default function TentangKamiPage() {
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#4A0810]/25 shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-[#4A0810] shrink-0" />
                 <span className="text-xs font-semibold text-[#4A0810]">
-                  {t.subtitle}
+                  {subtitleText}
                 </span>
               </div>
 
               <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[28px] sm:text-[42px] lg:text-[46px] font-extrabold text-[#4A0810] tracking-tight leading-[1.15]">
-                {t.titlePart1}{' '}
-                <span className="font-bold text-[#4A0810]/80">
-                  {t.titlePart2}
-                </span>
+                {mainTitleText ? (
+                  mainTitleText
+                ) : (
+                  <>
+                    {t.titlePart1}{' '}
+                    <span className="font-bold text-[#4A0810]/80">
+                      {t.titlePart2}
+                    </span>
+                  </>
+                )}
               </h1>
             </div>
 
             <div className="space-y-4 max-w-md">
               <p className="text-xs sm:text-sm text-[#4A0810]/80 leading-relaxed">
-                {t.description}
+                {descriptionText}
               </p>
 
               <div className="flex flex-wrap gap-2">
@@ -328,7 +549,7 @@ export default function TentangKamiPage() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-            {t.stats.map((stat, idx) => (
+            {statsList.map((stat, idx) => (
               <div
                 key={idx}
                 className={`flex flex-col justify-between space-y-2 rounded-2xl p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 ${
@@ -373,15 +594,16 @@ export default function TentangKamiPage() {
                 src={aboutImage}
                 alt="Toko Surya Snack Banyuwangi"
                 fill
+                unoptimized={aboutImage.startsWith('http')}
                 sizes="(max-width: 1024px) 100vw, 40vw"
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
               <span className="absolute left-5 top-5 rounded-full bg-[#4A0810] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
-                {t.photoBadge}
+                {photoBadgeText}
               </span>
               <p className="absolute inset-x-5 bottom-5 text-sm italic leading-relaxed text-white sm:text-base">
-                &ldquo;{t.photoQuote}&rdquo;
+                &ldquo;{photoQuoteText}&rdquo;
               </p>
             </div>
 
@@ -401,7 +623,7 @@ export default function TentangKamiPage() {
                   aria-hidden="true"
                   className="absolute bottom-2 left-2.25 top-2 w-0.5 bg-[#4A0810]/20"
                 />
-                {t.timeline.map((item, idx) => (
+                {timelineList.map((item, idx) => (
                   <div key={idx} className="relative pl-10">
                     <span className="absolute left-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#4A0810] bg-white shadow-2xs">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#4A0810]" />
@@ -435,13 +657,13 @@ export default function TentangKamiPage() {
                 className="mx-auto h-5 w-5 text-white/60"
               />
               <blockquote className="font-['Plus_Jakarta_Sans',sans-serif] text-lg sm:text-2xl font-semibold leading-relaxed text-white">
-                &ldquo;{t.visionText}&rdquo;
+                &ldquo;{visionText}&rdquo;
               </blockquote>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {pilarMisi.map((item: any) => (
+            {pilarMisi.map((item) => (
               <div
                 key={item.num}
                 className="group relative flex flex-col justify-between space-y-4 overflow-hidden rounded-2xl border border-[#4A0810]/20 bg-white p-6 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#4A0810]/45 hover:shadow-md"
@@ -488,9 +710,9 @@ export default function TentangKamiPage() {
             </div>
 
             <div className="space-y-4 lg:col-span-8">
-              {nilaiItems.map((item: any, idx: number) => (
+              {nilaiItems.map((item, idx) => (
                 <div
-                  key={item.title}
+                  key={`${item.title}-${idx}`}
                   className="group flex items-start gap-4 sm:gap-5 p-5 rounded-xl border border-[#4A0810]/15 bg-white transition-all duration-300 hover:border-[#4A0810]/40 hover:shadow-2xs"
                 >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-[#4A0810] transition-colors duration-300 group-hover:bg-[#4A0810] group-hover:text-white">

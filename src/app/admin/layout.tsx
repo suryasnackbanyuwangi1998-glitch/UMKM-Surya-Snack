@@ -6,12 +6,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { supabase } from "@/lib/supabase";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
   weight: ["400", "500", "600", "700", "800"],
 });
+
+const AUTH_ROUTES = [
+  "/admin/login",
+  "/admin/lupa-sandi",
+  "/admin/reset-password",
+];
 
 function IconGrid({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -178,15 +185,22 @@ export default function AdminLayout({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
-  const isLoginPage = pathname === "/admin/login";
+  const isAuthPage = AUTH_ROUTES.some(
+    (route) => pathname === route || pathname?.startsWith(`${route}/`)
+  );
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsMoreOpen(false);
+    await supabase.auth.signOut();
     router.push("/admin/login");
   };
 
-  if (isLoginPage) {
-    return <>{children}</>;
+  if (isAuthPage) {
+    return (
+      <div className={`${jakarta.variable} ${jakarta.className}`}>
+        {children}
+      </div>
+    );
   }
 
   const menuItems = [
@@ -295,7 +309,7 @@ export default function AdminLayout({
             const active =
               pathname === item.href ||
               (item.href !== "/admin/dashboard" &&
-                pathname.startsWith(item.href));
+                pathname?.startsWith(item.href));
             const IconComponent = item.icon;
 
             return (
@@ -426,7 +440,7 @@ export default function AdminLayout({
             const active =
               pathname === item.href ||
               (item.href !== "/admin/dashboard" &&
-                pathname.startsWith(item.href));
+                pathname?.startsWith(item.href));
             const IconComponent = item.icon;
 
             return (
