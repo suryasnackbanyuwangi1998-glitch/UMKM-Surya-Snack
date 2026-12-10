@@ -22,7 +22,13 @@ const AUTH_ROUTES = [
 function normalizeSidebarLogoUrl(url?: string | null): string {
   const trimmed = (url || "").trim();
   if (!trimmed || trimmed === "/logo.jpeg") return "";
-  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed;
+  }
 
   const lh3Match = trimmed.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (lh3Match?.[1]) return `https://lh3.googleusercontent.com/d/${lh3Match[1]}`;
@@ -71,7 +77,6 @@ function SidebarBrandLogo({
     <img
       src={normalizedUrl}
       alt={alt}
-      referrerPolicy="no-referrer"
       onError={() => setImgError(true)}
       className={`${className} object-cover rounded-xl border border-[#E6D7BE]/50 bg-[#32040A] shrink-0`}
     />
@@ -258,7 +263,7 @@ export default function AdminLayout({
       try {
         const { data } = await supabase
           .from("store_settings")
-          .select("store_name, store_logo_url, logo_url")
+          .select("store_name, store_logo_url")
           .eq("id", "main")
           .maybeSingle();
 
@@ -268,7 +273,7 @@ export default function AdminLayout({
           setStoreName(data.store_name.trim());
         }
 
-        const rawLogo = data.store_logo_url || data.logo_url || "";
+        const rawLogo = data.store_logo_url || "";
         setStoreLogoUrl(normalizeSidebarLogoUrl(rawLogo));
       } catch (err) {
         console.error("Gagal memuat logo sidebar dari identitas toko:", err);
