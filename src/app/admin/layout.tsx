@@ -1,9 +1,8 @@
 // src/app/admin/layout.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { supabase } from "@/lib/supabase";
@@ -19,6 +18,65 @@ const AUTH_ROUTES = [
   "/admin/lupa-sandi",
   "/admin/reset-password",
 ];
+
+function normalizeSidebarLogoUrl(url?: string | null): string {
+  const trimmed = (url || "").trim();
+  if (!trimmed || trimmed === "/logo.jpeg") return "";
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
+
+  const lh3Match = trimmed.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3Match?.[1]) return `https://lh3.googleusercontent.com/d/${lh3Match[1]}`;
+
+  const fileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+
+  const queryMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (trimmed.includes("drive.google.com") && queryMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${queryMatch[1]}`;
+  }
+
+  return trimmed;
+}
+
+function SidebarBrandLogo({
+  logoUrl,
+  alt = "Surya Snack Logo",
+  className = "w-10 h-10",
+}: {
+  logoUrl?: string;
+  alt?: string;
+  className?: string;
+}) {
+  const [imgError, setImgError] = useState(false);
+  const normalizedUrl = normalizeSidebarLogoUrl(logoUrl);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [normalizedUrl]);
+
+  if (!normalizedUrl || imgError) {
+    return (
+      <div
+        aria-hidden="true"
+        className={`${className} rounded-xl border border-[#E6D7BE]/60 bg-linear-to-br from-[#6A101B] to-[#32040A] flex items-center justify-center shrink-0 shadow-xs`}
+      >
+        <span className="font-extrabold text-xs tracking-wider text-amber-200">
+          SS
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={normalizedUrl}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setImgError(true)}
+      className={`${className} object-cover rounded-xl border border-[#E6D7BE]/50 bg-[#32040A] shrink-0`}
+    />
+  );
+}
 
 function IconGrid({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -184,10 +242,59 @@ export default function AdminLayout({
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [storeLogoUrl, setStoreLogoUrl] = useState("");
+  const [storeName, setStoreName] = useState("Surya Snack");
 
   const isAuthPage = AUTH_ROUTES.some(
     (route) => pathname === route || pathname?.startsWith(`${route}/`)
   );
+
+  useEffect(() => {
+    if (isAuthPage) return;
+
+    let active = true;
+
+    async function loadStoreIdentity() {
+      try {
+        const { data } = await supabase
+          .from("store_settings")
+          .select("store_name, store_logo_url, logo_url")
+          .eq("id", "main")
+          .maybeSingle();
+
+        if (!active || !data) return;
+
+        if (typeof data.store_name === "string" && data.store_name.trim()) {
+          setStoreName(data.store_name.trim());
+        }
+
+        const rawLogo = data.store_logo_url || data.logo_url || "";
+        setStoreLogoUrl(normalizeSidebarLogoUrl(rawLogo));
+      } catch (err) {
+        console.error("Gagal memuat logo sidebar dari identitas toko:", err);
+      }
+    }
+
+    loadStoreIdentity();
+
+    const handleCustomUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ logoUrl?: string; storeName?: string }>)
+        ?.detail;
+      if (typeof detail?.logoUrl === "string") {
+        setStoreLogoUrl(normalizeSidebarLogoUrl(detail.logoUrl));
+      }
+      if (typeof detail?.storeName === "string" && detail.storeName.trim()) {
+        setStoreName(detail.storeName.trim());
+      }
+    };
+
+    window.addEventListener("store-identity-updated", handleCustomUpdate);
+
+    return () => {
+      active = false;
+      window.removeEventListener("store-identity-updated", handleCustomUpdate);
+    };
+  }, [isAuthPage, pathname]);
 
   const handleLogout = async () => {
     setIsMoreOpen(false);
@@ -255,13 +362,10 @@ export default function AdminLayout({
               title="Perluas Sidebar"
               className="group relative w-11 h-11 min-h-11 rounded-xl overflow-hidden border border-[#E6D7BE]/50 hover:border-amber-200 transition-all duration-300 cursor-pointer shrink-0 flex items-center justify-center bg-[#32040A]"
             >
-              <Image
-                src="/logo.jpeg"
-                alt="Perluas Sidebar Surya Snack"
-                width={44}
-                height={44}
-                className="w-full h-full object-cover transition-all duration-300 group-hover:opacity-0 group-hover:scale-90"
-                priority
+              <SidebarBrandLogo
+                logoUrl={storeLogoUrl}
+                alt={`${storeName} Logo`}
+                className="w-full h-full border-0 rounded-none transition-all duration-300 group-hover:opacity-0 group-hover:scale-90"
               />
               <span className="absolute inset-0 flex items-center justify-center text-amber-200 bg-[#F3ECE0]/15 opacity-0 scale-90 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100">
                 <IconSidebarToggle direction="right" className="w-5 h-5" />
@@ -270,20 +374,17 @@ export default function AdminLayout({
           ) : (
             <>
               <div className="flex items-center gap-3 overflow-hidden">
-                <Image
-                  src="/logo.jpeg"
-                  alt="Surya Snack Logo"
-                  width={40}
-                  height={40}
-                  className="w-10 h-10 object-cover rounded-xl border border-[#E6D7BE]/50 shrink-0"
-                  priority
+                <SidebarBrandLogo
+                  logoUrl={storeLogoUrl}
+                  alt={`${storeName} Logo`}
+                  className="w-10 h-10"
                 />
                 <div className="min-w-0">
                   <span className="inline-block text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/90 truncate">
                     Est. 1998
                   </span>
                   <h2 className="text-[17px] font-extrabold tracking-tight text-white leading-tight truncate">
-                    Surya Snack
+                    {storeName}
                   </h2>
                   <p className="text-[11px] font-medium text-[#FAF7F2]/75 truncate">
                     Etalase &amp; Katalog Admin

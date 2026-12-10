@@ -381,11 +381,21 @@ export default function AdminDashboardPage() {
     }
 
     const normalizedLogo = normalizeDriveImageUrl(resolvedLogo);
+    const resolvedStoreName = currentSnapshot.store_name || "Surya Snack";
 
     setStoreInfo((prev) => ({
       ...prev,
       store_logo_url: normalizedLogo,
     }));
+
+    window.dispatchEvent(
+      new CustomEvent("store-identity-updated", {
+        detail: {
+          logoUrl: normalizedLogo,
+          storeName: resolvedStoreName,
+        },
+      })
+    );
 
     setNotification("Identitas dan logo Surya Snack telah diperbarui.");
     setTimeout(() => setNotification(""), 3000);
@@ -394,7 +404,7 @@ export default function AdminDashboardPage() {
       try {
         const basePayload: Record<string, any> = {
           id: "main",
-          store_name: currentSnapshot.store_name || "Surya Snack",
+          store_name: resolvedStoreName,
           store_label: currentSnapshot.store_label,
         };
 
