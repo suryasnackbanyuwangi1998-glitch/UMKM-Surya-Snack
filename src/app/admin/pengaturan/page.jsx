@@ -6,7 +6,6 @@ import { supabase } from "@/lib/supabase";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faFloppyDisk,
-  faSpinner,
   faCheckCircle,
   faExclamationCircle,
 } from "@fortawesome/free-solid-svg-icons";
@@ -293,7 +292,6 @@ export default function AdminPengaturanPage() {
   const [activeTab, setActiveTab] = useState("login");
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState(null);
   const [statusMsg, setStatusMsg] = useState(null);
 
@@ -505,173 +503,191 @@ export default function AdminPengaturanPage() {
     }
   };
 
-  const handleSave = async (e) => {
+  // Simpan instan tanpa loading/spinner
+  const handleSave = (e) => {
     e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setStatusMsg(null);
 
-    try {
-      const nowIso = new Date().toISOString();
+    const snapshot = {
+      ...form,
+      stats_items: Array.isArray(form.stats_items)
+        ? form.stats_items.map((item) => ({ ...item }))
+        : form.stats_items,
+      timeline: Array.isArray(form.timeline)
+        ? form.timeline.map((item) => ({ ...item }))
+        : form.timeline,
+      pilar_misi: Array.isArray(form.pilar_misi)
+        ? form.pilar_misi.map((item) => ({ ...item }))
+        : form.pilar_misi,
+      nilai_items: Array.isArray(form.nilai_items)
+        ? form.nilai_items.map((item) => ({ ...item }))
+        : form.nilai_items,
+    };
 
-      const aboutPayload = {
-        id: "main",
-        subtitle: form.subtitle,
-        subtitle_en: form.subtitle_en,
-        title: form.title,
-        title_en: form.title_en,
-        description: form.description,
-        description_en: form.description_en,
-        vision_text: form.vision_text,
-        vision_text_en: form.vision_text_en,
-        about_image: form.about_image,
-        photo_badge: form.photo_badge,
-        photo_badge_en: form.photo_badge_en,
-        photo_quote: form.photo_quote,
-        photo_quote_en: form.photo_quote_en,
-        stats_items: form.stats_items,
-        timeline: form.timeline,
-        pilar_misi: form.pilar_misi,
-        nilai_items: form.nilai_items,
-        updated_at: nowIso,
-      };
+    setStatusMsg({
+      type: "success",
+      text: "Semua pengaturan berhasil disimpan dan langsung diperbarui!",
+    });
 
-      const storePayload = {
-        id: "main",
-        store_label: form.store_label,
-        store_label_en: form.store_label_en,
-        hero_title: form.hero_title,
-        hero_title_en: form.hero_title_en,
-        hero_desc: form.hero_desc,
-        hero_desc_en: form.hero_desc_en,
-        hero_image_url: form.hero_image_url,
-        quote_text: form.quote_text,
-        quote_text_en: form.quote_text_en,
-        quote_author: form.quote_author,
-        quote_author_en: form.quote_author_en,
-        heritage_subtitle: form.heritage_subtitle,
-        heritage_subtitle_en: form.heritage_subtitle_en,
-        heritage_title: form.heritage_title,
-        heritage_title_en: form.heritage_title_en,
-        heritage_desc: form.heritage_desc,
-        heritage_desc_en: form.heritage_desc_en,
-        heritage_image_url: form.heritage_image_url,
-        catalog_breadcrumb: form.catalog_breadcrumb,
-        catalog_breadcrumb_en: form.catalog_breadcrumb_en,
-        catalog_subtitle: form.catalog_subtitle,
-        catalog_subtitle_en: form.catalog_subtitle_en,
-        catalog_title: form.catalog_title,
-        catalog_title_en: form.catalog_title_en,
-        catalog_desc: form.catalog_desc,
-        catalog_desc_en: form.catalog_desc_en,
-        catalog_banner_url: form.catalog_banner_url,
-        catalog_search_title: form.catalog_search_title,
-        catalog_search_title_en: form.catalog_search_title_en,
-        catalog_search_placeholder: form.catalog_search_placeholder,
-        catalog_search_placeholder_en: form.catalog_search_placeholder_en,
-        catalog_category_title: form.catalog_category_title,
-        catalog_category_title_en: form.catalog_category_title_en,
-        catalog_all_label: form.catalog_all_label,
-        catalog_all_label_en: form.catalog_all_label_en,
-        catalog_food_label: form.catalog_food_label,
-        catalog_food_label_en: form.catalog_food_label_en,
-        catalog_beverage_label: form.catalog_beverage_label,
-        catalog_beverage_label_en: form.catalog_beverage_label_en,
-        catalog_detail_btn: form.catalog_detail_btn,
-        catalog_detail_btn_en: form.catalog_detail_btn_en,
-        catalog_next_btn: form.catalog_next_btn,
-        catalog_next_btn_en: form.catalog_next_btn_en,
-        catalog_cta_label: form.catalog_cta_label,
-        catalog_cta_label_en: form.catalog_cta_label_en,
-        catalog_cta_title: form.catalog_cta_title,
-        catalog_cta_title_en: form.catalog_cta_title_en,
-        catalog_cta_desc: form.catalog_cta_desc,
-        catalog_cta_desc_en: form.catalog_cta_desc_en,
-        catalog_back_home_btn: form.catalog_back_home_btn,
-        catalog_back_home_btn_en: form.catalog_back_home_btn_en,
-        catalog_wa_btn: form.catalog_wa_btn,
-        catalog_wa_btn_en: form.catalog_wa_btn_en,
-        catalog_empty_title: form.catalog_empty_title,
-        catalog_empty_title_en: form.catalog_empty_title_en,
-        catalog_empty_desc: form.catalog_empty_desc,
-        catalog_empty_desc_en: form.catalog_empty_desc_en,
-        catalog_empty_btn: form.catalog_empty_btn,
-        catalog_empty_btn_en: form.catalog_empty_btn_en,
-        store_name: form.store_name,
-        whatsapp_number: form.whatsapp_number,
-        whatsapp_number_2: form.whatsapp_number_2,
-        whatsapp_message: form.whatsapp_message,
-        tiktok_shop_url: form.tiktok_shop_url,
-        instagram_url: form.instagram_url,
-        email_address: form.email_address,
-        store_address: form.store_address,
-        open_hours: form.open_hours,
-        google_maps_embed: form.google_maps_embed,
-        login_bg_url: form.login_bg_url,
-        updated_at: nowIso,
-      };
+    (async () => {
+      try {
+        const nowIso = new Date().toISOString();
 
-      const contactPayload = {
-        id: "informasi_utama",
-        whatsapp1: form.whatsapp_number,
-        whatsapp2: form.whatsapp_number_2,
-        updated_at: nowIso,
-      };
+        const aboutPayload = {
+          id: "main",
+          subtitle: snapshot.subtitle,
+          subtitle_en: snapshot.subtitle_en,
+          title: snapshot.title,
+          title_en: snapshot.title_en,
+          description: snapshot.description,
+          description_en: snapshot.description_en,
+          vision_text: snapshot.vision_text,
+          vision_text_en: snapshot.vision_text_en,
+          about_image: snapshot.about_image,
+          photo_badge: snapshot.photo_badge,
+          photo_badge_en: snapshot.photo_badge_en,
+          photo_quote: snapshot.photo_quote,
+          photo_quote_en: snapshot.photo_quote_en,
+          stats_items: snapshot.stats_items,
+          timeline: snapshot.timeline,
+          pilar_misi: snapshot.pilar_misi,
+          nilai_items: snapshot.nilai_items,
+          updated_at: nowIso,
+        };
 
-      const [
-        { error: aboutErr, strippedEn: aboutStrippedEn },
-        { error: storeErr, strippedEn: storeStrippedEn },
-        { error: contactErr },
-      ] = await Promise.all([
-        upsertWithFallback("about_content", aboutPayload),
-        upsertWithFallback("store_settings", storePayload),
-        supabase.from("contacts").upsert(contactPayload),
-      ]);
+        const storePayload = {
+          id: "main",
+          store_label: snapshot.store_label,
+          store_label_en: snapshot.store_label_en,
+          hero_title: snapshot.hero_title,
+          hero_title_en: snapshot.hero_title_en,
+          hero_desc: snapshot.hero_desc,
+          hero_desc_en: snapshot.hero_desc_en,
+          hero_image_url: snapshot.hero_image_url,
+          quote_text: snapshot.quote_text,
+          quote_text_en: snapshot.quote_text_en,
+          quote_author: snapshot.quote_author,
+          quote_author_en: snapshot.quote_author_en,
+          heritage_subtitle: snapshot.heritage_subtitle,
+          heritage_subtitle_en: snapshot.heritage_subtitle_en,
+          heritage_title: snapshot.heritage_title,
+          heritage_title_en: snapshot.heritage_title_en,
+          heritage_desc: snapshot.heritage_desc,
+          heritage_desc_en: snapshot.heritage_desc_en,
+          heritage_image_url: snapshot.heritage_image_url,
+          catalog_breadcrumb: snapshot.catalog_breadcrumb,
+          catalog_breadcrumb_en: snapshot.catalog_breadcrumb_en,
+          catalog_subtitle: snapshot.catalog_subtitle,
+          catalog_subtitle_en: snapshot.catalog_subtitle_en,
+          catalog_title: snapshot.catalog_title,
+          catalog_title_en: snapshot.catalog_title_en,
+          catalog_desc: snapshot.catalog_desc,
+          catalog_desc_en: snapshot.catalog_desc_en,
+          catalog_banner_url: snapshot.catalog_banner_url,
+          catalog_search_title: snapshot.catalog_search_title,
+          catalog_search_title_en: snapshot.catalog_search_title_en,
+          catalog_search_placeholder: snapshot.catalog_search_placeholder,
+          catalog_search_placeholder_en: snapshot.catalog_search_placeholder_en,
+          catalog_category_title: snapshot.catalog_category_title,
+          catalog_category_title_en: snapshot.catalog_category_title_en,
+          catalog_all_label: snapshot.catalog_all_label,
+          catalog_all_label_en: snapshot.catalog_all_label_en,
+          catalog_food_label: snapshot.catalog_food_label,
+          catalog_food_label_en: snapshot.catalog_food_label_en,
+          catalog_beverage_label: snapshot.catalog_beverage_label,
+          catalog_beverage_label_en: snapshot.catalog_beverage_label_en,
+          catalog_detail_btn: snapshot.catalog_detail_btn,
+          catalog_detail_btn_en: snapshot.catalog_detail_btn_en,
+          catalog_next_btn: snapshot.catalog_next_btn,
+          catalog_next_btn_en: snapshot.catalog_next_btn_en,
+          catalog_cta_label: snapshot.catalog_cta_label,
+          catalog_cta_label_en: snapshot.catalog_cta_label_en,
+          catalog_cta_title: snapshot.catalog_cta_title,
+          catalog_cta_title_en: snapshot.catalog_cta_title_en,
+          catalog_cta_desc: snapshot.catalog_cta_desc,
+          catalog_cta_desc_en: snapshot.catalog_cta_desc_en,
+          catalog_back_home_btn: snapshot.catalog_back_home_btn,
+          catalog_back_home_btn_en: snapshot.catalog_back_home_btn_en,
+          catalog_wa_btn: snapshot.catalog_wa_btn,
+          catalog_wa_btn_en: snapshot.catalog_wa_btn_en,
+          catalog_empty_title: snapshot.catalog_empty_title,
+          catalog_empty_title_en: snapshot.catalog_empty_title_en,
+          catalog_empty_desc: snapshot.catalog_empty_desc,
+          catalog_empty_desc_en: snapshot.catalog_empty_desc_en,
+          catalog_empty_btn: snapshot.catalog_empty_btn,
+          catalog_empty_btn_en: snapshot.catalog_empty_btn_en,
+          store_name: snapshot.store_name,
+          whatsapp_number: snapshot.whatsapp_number,
+          whatsapp_number_2: snapshot.whatsapp_number_2,
+          whatsapp_message: snapshot.whatsapp_message,
+          tiktok_shop_url: snapshot.tiktok_shop_url,
+          instagram_url: snapshot.instagram_url,
+          email_address: snapshot.email_address,
+          store_address: snapshot.store_address,
+          open_hours: snapshot.open_hours,
+          google_maps_embed: snapshot.google_maps_embed,
+          login_bg_url: snapshot.login_bg_url,
+          updated_at: nowIso,
+        };
 
-      if (aboutErr) {
-        throw new Error(
-          aboutErr.message ||
-            aboutErr.details ||
-            aboutErr.hint ||
-            "Gagal menyimpan about_content"
-        );
+        const contactPayload = {
+          id: "informasi_utama",
+          whatsapp1: snapshot.whatsapp_number,
+          whatsapp2: snapshot.whatsapp_number_2,
+          updated_at: nowIso,
+        };
+
+        const [
+          { error: aboutErr, strippedEn: aboutStrippedEn },
+          { error: storeErr, strippedEn: storeStrippedEn },
+          { error: contactErr },
+        ] = await Promise.all([
+          upsertWithFallback("about_content", aboutPayload),
+          upsertWithFallback("store_settings", storePayload),
+          supabase.from("contacts").upsert(contactPayload),
+        ]);
+
+        if (aboutErr) {
+          throw new Error(
+            aboutErr.message ||
+              aboutErr.details ||
+              aboutErr.hint ||
+              "Gagal menyimpan about_content"
+          );
+        }
+
+        if (storeErr) {
+          throw new Error(
+            storeErr.message ||
+              storeErr.details ||
+              storeErr.hint ||
+              "Gagal menyimpan store_settings"
+          );
+        }
+
+        if (contactErr) {
+          throw new Error(
+            contactErr.message ||
+              contactErr.details ||
+              contactErr.hint ||
+              "Gagal menyimpan nomor WhatsApp ke tabel contacts"
+          );
+        }
+
+        const anyStrippedEn = Boolean(aboutStrippedEn || storeStrippedEn);
+        if (anyStrippedEn) {
+          setStatusMsg({
+            type: "success",
+            text: "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel Supabase, jadi teks bahasa Indonesia sudah tersimpan aman).",
+          });
+        }
+      } catch (err) {
+        console.error("Gagal menyimpan pengaturan:", err?.message || err);
+        setStatusMsg({
+          type: "error",
+          text: err?.message || "Terjadi kesalahan saat menyimpan pengaturan.",
+        });
       }
-
-      if (storeErr) {
-        throw new Error(
-          storeErr.message ||
-            storeErr.details ||
-            storeErr.hint ||
-            "Gagal menyimpan store_settings"
-        );
-      }
-
-      if (contactErr) {
-        throw new Error(
-          contactErr.message ||
-            contactErr.details ||
-            contactErr.hint ||
-            "Gagal menyimpan nomor WhatsApp ke tabel contacts"
-        );
-      }
-
-      const anyStrippedEn = Boolean(aboutStrippedEn || storeStrippedEn);
-
-      setStatusMsg({
-        type: "success",
-        text: anyStrippedEn
-          ? "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel Supabase, jadi teks bahasa Indonesia sudah tersimpan aman)."
-          : "Semua pengaturan berhasil disimpan dan langsung diperbarui!",
-      });
-    } catch (err) {
-      console.error("Gagal menyimpan pengaturan:", err?.message || err);
-      setStatusMsg({
-        type: "error",
-        text: err?.message || "Terjadi kesalahan saat menyimpan pengaturan.",
-      });
-    } finally {
-      setSaving(false);
-    }
+    })();
   };
 
   const tabs = [
@@ -709,21 +725,13 @@ export default function AdminPengaturanPage() {
           <button
             type="submit"
             form="store-settings-form"
-            disabled={saving}
-            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
+            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
           >
-            {saving ? (
-              <FontAwesomeIcon
-                icon={faSpinner}
-                className="w-3.5 h-3.5 animate-spin text-amber-200"
-              />
-            ) : (
-              <FontAwesomeIcon
-                icon={faFloppyDisk}
-                className="w-3.5 h-3.5 text-amber-200"
-              />
-            )}
-            <span>{saving ? "Menyimpan..." : "Simpan Perubahan"}</span>
+            <FontAwesomeIcon
+              icon={faFloppyDisk}
+              className="w-3.5 h-3.5 text-amber-200"
+            />
+            <span>Simpan Perubahan</span>
           </button>
         </div>
 
@@ -828,21 +836,13 @@ export default function AdminPengaturanPage() {
           <div className="pt-5 border-t border-[#E6D7BE] flex justify-stretch sm:justify-end">
             <button
               type="submit"
-              disabled={saving}
-              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer"
             >
-              {saving ? (
-                <FontAwesomeIcon
-                  icon={faSpinner}
-                  className="w-3.5 h-3.5 animate-spin text-amber-200"
-                />
-              ) : (
-                <FontAwesomeIcon
-                  icon={faFloppyDisk}
-                  className="w-3.5 h-3.5 text-amber-200"
-                />
-              )}
-              <span>{saving ? "Menyimpan..." : "Simpan Pengaturan"}</span>
+              <FontAwesomeIcon
+                icon={faFloppyDisk}
+                className="w-3.5 h-3.5 text-amber-200"
+              />
+              <span>Simpan Pengaturan</span>
             </button>
           </div>
         </form>

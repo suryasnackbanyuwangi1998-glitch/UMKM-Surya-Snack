@@ -41,7 +41,7 @@ interface ProductVariant {
   is_active?: boolean;
 }
 
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 15000;
 
 function sanitizeDigits(value: string): string {
   return value.replace(/\D/g, "");
@@ -58,6 +58,26 @@ function parseExactInteger(value: string | number | null | undefined): number {
   return 0;
 }
 
+function calculateTargetSize(
+  width: number,
+  height: number,
+  maxDimension: number
+): { width: number; height: number } {
+  if (width <= maxDimension && height <= maxDimension) {
+    return { width, height };
+  }
+  if (width >= height) {
+    return {
+      width: maxDimension,
+      height: Math.max(1, Math.round((height * maxDimension) / width)),
+    };
+  }
+  return {
+    width: Math.max(1, Math.round((width * maxDimension) / height)),
+    height: maxDimension,
+  };
+}
+
 async function compressImageBeforeUpload(file: File): Promise<File> {
   if (
     typeof window === "undefined" ||
@@ -68,42 +88,62 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
     return file;
   }
 
+  const maxDimension = 1080;
+  const baseName = file.name.replace(/\.[^/.]+$/, "");
+
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const target = calculateTargetSize(bitmap.width, bitmap.height, maxDimension);
+      const canvas = document.createElement("canvas");
+      canvas.width = target.width;
+      canvas.height = target.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        bitmap.close();
+        return file;
+      }
+      ctx.drawImage(bitmap, 0, 0, target.width, target.height);
+      bitmap.close();
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.78)
+      );
+      if (blob && blob.size < file.size) {
+        return new File([blob], `${baseName}.jpg`, {
+          type: "image/jpeg",
+          lastModified: Date.now(),
+        });
+      }
+      return file;
+    } catch {
+      // Lanjut ke fallback Image element
+    }
+  }
+
   return new Promise((resolve) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
 
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      const maxDimension = 1200;
-      let { width, height } = img;
-
-      if (width > maxDimension || height > maxDimension) {
-        if (width >= height) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-      }
-
+      const target = calculateTargetSize(img.width, img.height, maxDimension);
       const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = target.width;
+      canvas.height = target.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         resolve(file);
         return;
       }
 
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(img, 0, 0, target.width, target.height);
       canvas.toBlob(
         (blob) => {
           if (!blob || blob.size >= file.size) {
             resolve(file);
             return;
           }
-          const baseName = file.name.replace(/\.[^/.]+$/, "");
           resolve(
             new File([blob], `${baseName}.jpg`, {
               type: "image/jpeg",
@@ -112,7 +152,7 @@ async function compressImageBeforeUpload(file: File): Promise<File> {
           );
         },
         "image/jpeg",
-        0.8
+        0.78
       );
     };
 
@@ -157,11 +197,6 @@ export default function EditProdukPage() {
   const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
 
   const [loadingData, setLoadingData] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [togglingMain, setTogglingMain] = useState(false);
-  const [togglingVariantIndex, setTogglingVariantIndex] = useState<
-    number | null
-  >(null);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -191,8 +226,9 @@ export default function EditProdukPage() {
   const previewUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
+    const trackedUrls = previewUrlsRef.current;
     return () => {
-      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      trackedUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -302,74 +338,63 @@ export default function EditProdukPage() {
     setLoadingData(false);
   };
 
-  // Toggle tampil/sembunyi HANYA untuk produk utama ini saja
-  const handleToggleMainVisibility = async () => {
-    if (!id || togglingMain) return;
-    const nextActive = !isActive;
-    setTogglingMain(true);
-    try {
-      const { error } = await supabase
-        .from("products")
-        .update({
-          is_active: nextActive,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id);
+  // Toggle tampil/sembunyi HANYA untuk produk utama ini saja (instan tanpa loading)
+  const handleToggleMainVisibility = () => {
+    if (!id) return;
+    const previousActive = isActive;
+    const nextActive = !previousActive;
 
-      if (error) throw new Error(error.message);
+    setIsActive(nextActive);
+    setSuccessMsg(
+      nextActive
+        ? `Produk utama "${name || id}" kembali ditampilkan.`
+        : `Produk utama "${name || id}" disembunyikan dari katalog.`
+    );
+    setTimeout(() => setSuccessMsg(""), 3500);
 
-      setIsActive(nextActive);
-      setSuccessMsg(
-        nextActive
-          ? `Produk utama "${name || id}" kembali ditampilkan.`
-          : `Produk utama "${name || id}" disembunyikan dari katalog.`
-      );
-      setTimeout(() => setSuccessMsg(""), 3500);
-    } catch (err: any) {
-      alert(
-        "Gagal mengubah status produk utama: " +
-          (err?.message || "Terjadi kesalahan.")
-      );
-    } finally {
-      setTogglingMain(false);
-    }
+    supabase
+      .from("products")
+      .update({
+        is_active: nextActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .then(({ error }) => {
+        if (error) {
+          setIsActive(previousActive);
+          alert("Gagal mengubah status produk utama: " + error.message);
+        }
+      });
   };
 
-  // Toggle tampil/sembunyi HANYA untuk 1 varian yang dipilih
-  const handleToggleVariantVisibility = async (index: number) => {
+  // Toggle tampil/sembunyi HANYA untuk 1 varian yang dipilih (instan tanpa loading)
+  const handleToggleVariantVisibility = (index: number) => {
     const target = variants[index];
     if (!target) return;
 
     const currentVisible = target.is_active !== false;
     const nextActive = !currentVisible;
 
+    handleVariantChange(index, "is_active", nextActive);
+
     if (target.id !== undefined && target.id !== null) {
-      setTogglingVariantIndex(index);
-      try {
-        const { error } = await supabase
-          .from("variant_products")
-          .update({ is_active: nextActive })
-          .eq("id", target.id);
+      setSuccessMsg(
+        nextActive
+          ? `Varian "${target.name || `#${index + 1}`}" kembali ditampilkan.`
+          : `Varian "${target.name || `#${index + 1}`}" disembunyikan dari katalog.`
+      );
+      setTimeout(() => setSuccessMsg(""), 3500);
 
-        if (error) throw new Error(error.message);
-
-        handleVariantChange(index, "is_active", nextActive);
-        setSuccessMsg(
-          nextActive
-            ? `Varian "${target.name || `#${index + 1}`}" kembali ditampilkan.`
-            : `Varian "${target.name || `#${index + 1}`}" disembunyikan dari katalog.`
-        );
-        setTimeout(() => setSuccessMsg(""), 3500);
-      } catch (err: any) {
-        alert(
-          "Gagal mengubah status varian: " +
-            (err?.message || "Terjadi kesalahan.")
-        );
-      } finally {
-        setTogglingVariantIndex(null);
-      }
-    } else {
-      handleVariantChange(index, "is_active", nextActive);
+      supabase
+        .from("variant_products")
+        .update({ is_active: nextActive })
+        .eq("id", target.id)
+        .then(({ error }) => {
+          if (error) {
+            handleVariantChange(index, "is_active", currentVisible);
+            alert("Gagal mengubah status varian: " + error.message);
+          }
+        });
     }
   };
 
@@ -389,14 +414,14 @@ export default function EditProdukPage() {
     }
   };
 
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Langsung tampilkan pratinjau tanpa menunggu proses kompresi
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const rawFile = e.target.files[0];
-      const compressed = await compressImageBeforeUpload(rawFile);
-      const nextPreview = URL.createObjectURL(compressed);
+      const nextPreview = URL.createObjectURL(rawFile);
       previewUrlsRef.current.push(nextPreview);
 
-      setImageFile(compressed);
+      setImageFile(rawFile);
       setImagePreview(nextPreview);
     }
   };
@@ -442,20 +467,20 @@ export default function EditProdukPage() {
     setVariants(updated);
   };
 
-  const handleVariantImageChange = async (
+  // Langsung tampilkan pratinjau varian tanpa menunggu proses kompresi
+  const handleVariantImageChange = (
     index: number,
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     if (e.target.files && e.target.files[0]) {
       const rawFile = e.target.files[0];
-      const compressed = await compressImageBeforeUpload(rawFile);
-      const previewUrl = URL.createObjectURL(compressed);
+      const previewUrl = URL.createObjectURL(rawFile);
       previewUrlsRef.current.push(previewUrl);
 
       const updated = [...variants];
       updated[index] = {
         ...updated[index],
-        imageFile: compressed,
+        imageFile: rawFile,
         image_url: previewUrl,
       };
       setVariants(updated);
@@ -463,8 +488,9 @@ export default function EditProdukPage() {
   };
 
   const uploadToGoogleDrive = async (file: File) => {
+    const compressed = await compressImageBeforeUpload(file);
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", compressed);
 
     const res = await fetchWithTimeout("/api/upload", {
       method: "POST",
@@ -479,105 +505,125 @@ export default function EditProdukPage() {
     return data.imageUrl;
   };
 
-  const handleUpdateProduct = async (e: React.FormEvent) => {
+  const handleUpdateProduct = (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
 
-    try {
-      const exactMainPrice = parseExactInteger(price);
-      const exactMainStock = parseExactInteger(stock);
+    const snapshot = {
+      id,
+      name,
+      price: parseExactInteger(price),
+      category,
+      weight,
+      origin,
+      stock: parseExactInteger(stock),
+      badge: isBestSeller && !badge ? "Best Seller" : badge,
+      isBestSeller,
+      bestSellerReason: bestSellerReason.trim(),
+      description,
+      ingredients,
+      packagingStandard,
+      keyFeatures,
+      isPopular,
+      isActive,
+      mainFile: imageFile,
+      fallbackMainImageUrl: existingImageUrl || "",
+      variantList: variants.map((v) => ({ ...v })),
+    };
 
-      // Unggah gambar utama & gambar varian baru secara paralel agar jauh lebih cepat
-      const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
-        imageFile
-          ? uploadToGoogleDrive(imageFile)
-          : Promise.resolve(existingImageUrl || ""),
-        Promise.all(
-          variants.map((v) =>
-            v.imageFile ? uploadToGoogleDrive(v.imageFile) : Promise.resolve(null)
-          )
-        ),
-      ]);
+    setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
+    router.push("/admin/produk");
 
-      const processedVariants = variants.map((v, idx) => {
-        const uploadedUrl = uploadedVariantUrls[idx];
-        const fallbackUrl = v.image_url?.startsWith("blob:")
-          ? ""
-          : v.image_url || "";
-        const variantImgUrl = uploadedUrl || fallbackUrl;
+    (async () => {
+      try {
+        const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
+          snapshot.mainFile
+            ? uploadToGoogleDrive(snapshot.mainFile)
+            : Promise.resolve(snapshot.fallbackMainImageUrl),
+          Promise.all(
+            snapshot.variantList.map((v) =>
+              v.imageFile
+                ? uploadToGoogleDrive(v.imageFile)
+                : Promise.resolve(null)
+            )
+          ),
+        ]);
 
-        const variantBestSeller = Boolean(v.is_best_seller);
-        const variantReason = (v.best_seller_reason || "").trim();
-        const exactVariantPrice = parseExactInteger(v.price);
-        const exactVariantStock = parseExactInteger(v.stock);
-        const variantActive = v.is_active === false ? false : true;
+        const processedVariants = snapshot.variantList.map((v, idx) => {
+          const uploadedUrl = uploadedVariantUrls[idx];
+          const fallbackUrl = v.image_url?.startsWith("blob:")
+            ? ""
+            : v.image_url || "";
+          const variantImgUrl = uploadedUrl || fallbackUrl;
 
-        return {
-          ...(v.id !== undefined ? { id: v.id } : {}),
-          name: v.name,
-          price: exactVariantPrice,
-          stock: exactVariantStock,
-          weight: v.weight || "250 gram",
-          origin: v.origin || "Banyuwangi",
-          image_url: variantImgUrl,
-          description: v.description || "",
-          ingredients: v.ingredients || "",
-          key_features: v.key_features || "",
-          packaging_standard: v.packaging_standard || "",
-          is_popular: Boolean(v.is_popular),
-          is_best_seller: variantBestSeller,
-          isBestSeller: variantBestSeller,
-          best_seller_reason: variantReason,
-          bestSellerReason: variantReason,
-          is_active: variantActive,
-          isActive: variantActive,
-        };
-      });
+          const variantBestSeller = Boolean(v.is_best_seller);
+          const variantReason = (v.best_seller_reason || "").trim();
+          const exactVariantPrice = parseExactInteger(v.price);
+          const exactVariantStock = parseExactInteger(v.stock);
+          const variantActive = v.is_active === false ? false : true;
 
-      const finalBadge = isBestSeller && !badge ? "Best Seller" : badge;
-      const trimmedReason = bestSellerReason.trim();
+          return {
+            ...(v.id !== undefined ? { id: v.id } : {}),
+            name: v.name,
+            price: exactVariantPrice,
+            stock: exactVariantStock,
+            weight: v.weight || "250 gram",
+            origin: v.origin || "Banyuwangi",
+            image_url: variantImgUrl,
+            description: v.description || "",
+            ingredients: v.ingredients || "",
+            key_features: v.key_features || "",
+            packaging_standard: v.packaging_standard || "",
+            is_popular: Boolean(v.is_popular),
+            is_best_seller: variantBestSeller,
+            isBestSeller: variantBestSeller,
+            best_seller_reason: variantReason,
+            bestSellerReason: variantReason,
+            is_active: variantActive,
+            isActive: variantActive,
+          };
+        });
 
-      const formData = new FormData();
-      formData.append("id", id);
-      formData.append("name", name);
-      formData.append("price", String(exactMainPrice));
-      formData.append("category", category);
-      formData.append("weight", weight);
-      formData.append("origin", origin);
-      formData.append("stock", String(exactMainStock));
-      formData.append("badge", finalBadge);
-      formData.append("is_best_seller", String(isBestSeller));
-      formData.append("isBestSeller", String(isBestSeller));
-      formData.append("best_seller_reason", trimmedReason);
-      formData.append("bestSellerReason", trimmedReason);
-      formData.append("description", description);
-      formData.append("ingredients", ingredients);
-      formData.append("packaging_standard", packagingStandard);
-      formData.append("key_features", keyFeatures);
-      formData.append("is_popular", String(isPopular));
-      formData.append("isActive", String(isActive));
-      formData.append("is_active", String(isActive));
-      formData.append("image_url", finalImageUrl);
-      formData.append("variants", JSON.stringify(processedVariants));
+        const formData = new FormData();
+        formData.append("id", snapshot.id);
+        formData.append("name", snapshot.name);
+        formData.append("price", String(snapshot.price));
+        formData.append("category", snapshot.category);
+        formData.append("weight", snapshot.weight);
+        formData.append("origin", snapshot.origin);
+        formData.append("stock", String(snapshot.stock));
+        formData.append("badge", snapshot.badge);
+        formData.append("is_best_seller", String(snapshot.isBestSeller));
+        formData.append("isBestSeller", String(snapshot.isBestSeller));
+        formData.append("best_seller_reason", snapshot.bestSellerReason);
+        formData.append("bestSellerReason", snapshot.bestSellerReason);
+        formData.append("description", snapshot.description);
+        formData.append("ingredients", snapshot.ingredients);
+        formData.append("packaging_standard", snapshot.packagingStandard);
+        formData.append("key_features", snapshot.keyFeatures);
+        formData.append("is_popular", String(snapshot.isPopular));
+        formData.append("isActive", String(snapshot.isActive));
+        formData.append("is_active", String(snapshot.isActive));
+        formData.append("image_url", finalImageUrl);
+        formData.append("variants", JSON.stringify(processedVariants));
 
-      const res = await fetchWithTimeout("/api/products", {
-        method: "PUT",
-        body: formData,
-      });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || "Gagal memperbarui produk.");
+        const res = await fetchWithTimeout("/api/products", {
+          method: "PUT",
+          body: formData,
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.success) {
+          console.error(
+            "Gagal memperbarui produk:",
+            result.message || "Gagal memperbarui produk."
+          );
+        }
+      } catch (err: any) {
+        console.error(
+          "Kendala latar belakang saat memperbarui produk:",
+          err?.message || err
+        );
       }
-
-      setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
-      setTimeout(() => {
-        router.push("/admin/produk");
-      }, 350);
-    } catch (err: any) {
-      alert(err.message);
-      setSubmitting(false);
-    }
+    })();
   };
 
   if (loadingData) {
@@ -696,32 +742,22 @@ export default function EditProdukPage() {
 
           <button
             type="button"
-            disabled={togglingMain}
             onClick={handleToggleMainVisibility}
-            className={`w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border transition inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+            className={`w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold border transition inline-flex items-center justify-center gap-2 cursor-pointer ${
               isActive
                 ? "bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200"
                 : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
             }`}
           >
-            {togglingMain ? (
-              <FontAwesomeIcon
-                icon={faSpinner}
-                className="w-3.5 h-3.5 animate-spin"
-              />
-            ) : (
-              <>
-                <FontAwesomeIcon
-                  icon={isActive ? faEyeSlash : faEye}
-                  className="w-3.5 h-3.5 shrink-0"
-                />
-                <span>
-                  {isActive
-                    ? "Sembunyikan Produk Utama"
-                    : "Tampilkan Produk Utama"}
-                </span>
-              </>
-            )}
+            <FontAwesomeIcon
+              icon={isActive ? faEyeSlash : faEye}
+              className="w-3.5 h-3.5 shrink-0"
+            />
+            <span>
+              {isActive
+                ? "Sembunyikan Produk Utama"
+                : "Tampilkan Produk Utama"}
+            </span>
           </button>
         </div>
 
@@ -972,7 +1008,6 @@ export default function EditProdukPage() {
             <div className="space-y-4">
               {variants.map((variant, index) => {
                 const variantVisible = variant.is_active !== false;
-                const isTogglingThisVariant = togglingVariantIndex === index;
 
                 return (
                   <div
@@ -1008,32 +1043,22 @@ export default function EditProdukPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
-                          disabled={isTogglingThisVariant}
                           onClick={() => handleToggleVariantVisibility(index)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
                             variantVisible
                               ? "bg-amber-50 hover:bg-rose-50 text-[#6B5A4E] hover:text-rose-700 border-stone-200"
                               : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
                           }`}
                         >
-                          {isTogglingThisVariant ? (
-                            <FontAwesomeIcon
-                              icon={faSpinner}
-                              className="w-3 h-3 animate-spin"
-                            />
-                          ) : (
-                            <>
-                              <FontAwesomeIcon
-                                icon={variantVisible ? faEyeSlash : faEye}
-                                className="w-3 h-3"
-                              />
-                              <span>
-                                {variantVisible
-                                  ? "Sembunyikan Varian Ini"
-                                  : "Tampilkan Varian Ini"}
-                              </span>
-                            </>
-                          )}
+                          <FontAwesomeIcon
+                            icon={variantVisible ? faEyeSlash : faEye}
+                            className="w-3 h-3"
+                          />
+                          <span>
+                            {variantVisible
+                              ? "Sembunyikan Varian Ini"
+                              : "Tampilkan Varian Ini"}
+                          </span>
                         </button>
 
                         <button
@@ -1329,23 +1354,13 @@ export default function EditProdukPage() {
           </Link>
           <button
             type="submit"
-            disabled={submitting}
-            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
+            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer transition"
           >
-            {submitting ? (
-              <FontAwesomeIcon
-                icon={faSpinner}
-                className="w-4 h-4 animate-spin text-amber-300"
-              />
-            ) : (
-              <>
-                <FontAwesomeIcon
-                  icon={faFloppyDisk}
-                  className="w-4 h-4 text-amber-300"
-                />
-                <span>Perbarui Produk</span>
-              </>
-            )}
+            <FontAwesomeIcon
+              icon={faFloppyDisk}
+              className="w-4 h-4 text-amber-300"
+            />
+            <span>Perbarui Produk</span>
           </button>
         </div>
       </form>

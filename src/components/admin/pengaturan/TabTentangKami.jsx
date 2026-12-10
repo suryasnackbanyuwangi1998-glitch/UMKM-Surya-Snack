@@ -161,21 +161,6 @@ function IconTrashRemove({ className = "w-4 h-4" }) {
   );
 }
 
-function IconSpinnerRing({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={`${className} animate-spin`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
-
 function IconTranslate({ className = "w-4 h-4" }) {
   return (
     <svg
@@ -219,7 +204,6 @@ function extractTranslatedMap(result) {
 
 export default function TabTentangKami({
   form = {},
-  uploadingField,
   onChange,
   onBatchChange,
   onUpload,
@@ -228,7 +212,6 @@ export default function TabTentangKami({
   onRemoveArrayItem,
 }) {
   const [liveEnabled, setLiveEnabled] = useState(true);
-  const [translating, setTranslating] = useState(false);
   const [translateStatus, setTranslateStatus] = useState(null);
 
   const manualEnKeysRef = useRef(new Set());
@@ -258,7 +241,6 @@ export default function TabTentangKami({
   );
 
   const requestTranslations = useCallback(async (pairs) => {
-    // pairs: Array<{ idKey: string, enKey: string, text: string }>
     const results = new Map();
     const uncached = [];
 
@@ -371,7 +353,7 @@ export default function TabTentangKami({
       if (curStats.length > 0) {
         let statsChanged = false;
         const nextStats = curStats.map((stat, idx) => {
-          let nextStat = { ...stat };
+          const nextStat = { ...stat };
           [
             ["label", "label_en"],
             ["desc", "desc_en"],
@@ -398,7 +380,7 @@ export default function TabTentangKami({
       if (curTimeline.length > 0) {
         let timelineChanged = false;
         const nextTimeline = curTimeline.map((item, idx) => {
-          let nextItem = { ...item };
+          const nextItem = { ...item };
           [
             ["year", "year_en"],
             ["title", "title_en"],
@@ -426,7 +408,7 @@ export default function TabTentangKami({
       if (curPilar.length > 0) {
         let pilarChanged = false;
         const nextPilar = curPilar.map((pilar, idx) => {
-          let nextItem = { ...pilar };
+          const nextItem = { ...pilar };
           [
             ["title", "title_en"],
             ["desc", "desc_en"],
@@ -453,7 +435,7 @@ export default function TabTentangKami({
       if (curNilai.length > 0) {
         let nilaiChanged = false;
         const nextNilai = curNilai.map((nilai, idx) => {
-          let nextItem = { ...nilai };
+          const nextItem = { ...nilai };
           [
             ["title", "title_en"],
             ["desc", "desc_en"],
@@ -482,7 +464,7 @@ export default function TabTentangKami({
     []
   );
 
-  // Live auto-translate saat mengetik field Bahasa Indonesia
+  // Live auto-translate saat mengetik field Bahasa Indonesia (tanpa indikator loading)
   useEffect(() => {
     if (!liveEnabled) return;
 
@@ -548,7 +530,6 @@ export default function TabTentangKami({
     if (changedPairs.length === 0) return;
 
     const timer = setTimeout(async () => {
-      setTranslating(true);
       try {
         const map = await requestTranslations(changedPairs);
         const updates = buildTranslatedPayload(
@@ -568,8 +549,6 @@ export default function TabTentangKami({
             text: err?.message || "Gagal menerjemahkan otomatis saat mengetik.",
           });
         }
-      } finally {
-        setTranslating(false);
       }
     }, LIVE_DEBOUNCE_MS);
 
@@ -619,133 +598,130 @@ export default function TabTentangKami({
     }
   };
 
-  const handleTranslateAll = async () => {
-    if (translating) return;
+  const handleTranslateAll = () => {
     manualEnKeysRef.current.clear();
-    setTranslating(true);
     setTranslateStatus(null);
 
-    try {
-      const allPairs = [
-        {
-          idKey: "subtitle",
-          enKey: "subtitle_en",
-          text: form.subtitle || "",
-        },
-        {
-          idKey: "photo_badge",
-          enKey: "photo_badge_en",
-          text: form.photo_badge || "",
-        },
-        { idKey: "title", enKey: "title_en", text: form.title || "" },
-        {
-          idKey: "description",
-          enKey: "description_en",
-          text: form.description || "",
-        },
-        {
-          idKey: "vision_text",
-          enKey: "vision_text_en",
-          text: form.vision_text || "",
-        },
-        {
-          idKey: "photo_quote",
-          enKey: "photo_quote_en",
-          text: form.photo_quote || "",
-        },
-      ];
+    const allPairs = [
+      {
+        idKey: "subtitle",
+        enKey: "subtitle_en",
+        text: form.subtitle || "",
+      },
+      {
+        idKey: "photo_badge",
+        enKey: "photo_badge_en",
+        text: form.photo_badge || "",
+      },
+      { idKey: "title", enKey: "title_en", text: form.title || "" },
+      {
+        idKey: "description",
+        enKey: "description_en",
+        text: form.description || "",
+      },
+      {
+        idKey: "vision_text",
+        enKey: "vision_text_en",
+        text: form.vision_text || "",
+      },
+      {
+        idKey: "photo_quote",
+        enKey: "photo_quote_en",
+        text: form.photo_quote || "",
+      },
+    ];
 
-      statsItems.forEach((stat, idx) => {
-        allPairs.push({
-          idKey: `stats_${idx}_label`,
-          enKey: `stats_${idx}_label_en`,
-          text: stat?.label || "",
-        });
-        allPairs.push({
-          idKey: `stats_${idx}_desc`,
-          enKey: `stats_${idx}_desc_en`,
-          text: stat?.desc || "",
-        });
+    statsItems.forEach((stat, idx) => {
+      allPairs.push({
+        idKey: `stats_${idx}_label`,
+        enKey: `stats_${idx}_label_en`,
+        text: stat?.label || "",
       });
-
-      timelineItems.forEach((item, idx) => {
-        allPairs.push({
-          idKey: `timeline_${idx}_year`,
-          enKey: `timeline_${idx}_year_en`,
-          text: item?.year || "",
-        });
-        allPairs.push({
-          idKey: `timeline_${idx}_title`,
-          enKey: `timeline_${idx}_title_en`,
-          text: item?.title || "",
-        });
-        allPairs.push({
-          idKey: `timeline_${idx}_desc`,
-          enKey: `timeline_${idx}_desc_en`,
-          text: item?.desc || "",
-        });
+      allPairs.push({
+        idKey: `stats_${idx}_desc`,
+        enKey: `stats_${idx}_desc_en`,
+        text: stat?.desc || "",
       });
+    });
 
-      pilarItems.forEach((pilar, idx) => {
-        allPairs.push({
-          idKey: `pilar_${idx}_title`,
-          enKey: `pilar_${idx}_title_en`,
-          text: pilar?.title || "",
-        });
-        allPairs.push({
-          idKey: `pilar_${idx}_desc`,
-          enKey: `pilar_${idx}_desc_en`,
-          text: pilar?.desc || "",
-        });
+    timelineItems.forEach((item, idx) => {
+      allPairs.push({
+        idKey: `timeline_${idx}_year`,
+        enKey: `timeline_${idx}_year_en`,
+        text: item?.year || "",
       });
-
-      nilaiItems.forEach((nilai, idx) => {
-        allPairs.push({
-          idKey: `nilai_${idx}_title`,
-          enKey: `nilai_${idx}_title_en`,
-          text: nilai?.title || "",
-        });
-        allPairs.push({
-          idKey: `nilai_${idx}_desc`,
-          enKey: `nilai_${idx}_desc_en`,
-          text: nilai?.desc || "",
-        });
+      allPairs.push({
+        idKey: `timeline_${idx}_title`,
+        enKey: `timeline_${idx}_title_en`,
+        text: item?.title || "",
       });
-
-      const nonEmpty = allPairs.filter((p) => p.text.trim() !== "");
-      if (nonEmpty.length === 0) {
-        setTranslateStatus({
-          type: "error",
-          text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
-        });
-        return;
-      }
-
-      const map = await requestTranslations(nonEmpty);
-      const updates = buildTranslatedPayload(latestFormRef.current || {}, map, {
-        forceAll: true,
+      allPairs.push({
+        idKey: `timeline_${idx}_desc`,
+        enKey: `timeline_${idx}_desc_en`,
+        text: item?.desc || "",
       });
-      commitUpdates(updates);
+    });
 
+    pilarItems.forEach((pilar, idx) => {
+      allPairs.push({
+        idKey: `pilar_${idx}_title`,
+        enKey: `pilar_${idx}_title_en`,
+        text: pilar?.title || "",
+      });
+      allPairs.push({
+        idKey: `pilar_${idx}_desc`,
+        enKey: `pilar_${idx}_desc_en`,
+        text: pilar?.desc || "",
+      });
+    });
+
+    nilaiItems.forEach((nilai, idx) => {
+      allPairs.push({
+        idKey: `nilai_${idx}_title`,
+        enKey: `nilai_${idx}_title_en`,
+        text: nilai?.title || "",
+      });
+      allPairs.push({
+        idKey: `nilai_${idx}_desc`,
+        enKey: `nilai_${idx}_desc_en`,
+        text: nilai?.desc || "",
+      });
+    });
+
+    const nonEmpty = allPairs.filter((p) => p.text.trim() !== "");
+    if (nonEmpty.length === 0) {
       setTranslateStatus({
-        type: "success",
-        text: "Seluruh konten Tentang Kami berhasil diterjemahkan ulang ke bahasa Inggris! Klik Simpan Perubahan untuk menyimpan.",
+        type: "error",
+        text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
       });
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        setTranslateStatus({
-          type: "error",
-          text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
-        });
-      } else {
-        setTranslateStatus({
-          type: "error",
-          text: err?.message || "Terjadi kesalahan saat menerjemahkan.",
-        });
-      }
-    } finally {
-      setTranslating(false);
+      return;
     }
+
+    requestTranslations(nonEmpty)
+      .then((map) => {
+        const updates = buildTranslatedPayload(latestFormRef.current || {}, map, {
+          forceAll: true,
+        });
+        commitUpdates(updates);
+
+        setTranslateStatus({
+          type: "success",
+          text: "Seluruh konten Tentang Kami berhasil diterjemahkan ulang ke bahasa Inggris! Klik Simpan Perubahan untuk menyimpan.",
+        });
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") {
+          setTranslateStatus({
+            type: "error",
+            text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
+          });
+        } else {
+          setTranslateStatus({
+            type: "error",
+            text: err?.message || "Terjadi kesalahan saat menerjemahkan.",
+          });
+        }
+      });
   };
 
   return (
@@ -753,17 +729,9 @@ export default function TabTentangKami({
       {/* Toolbar Live Translate Bahasa Inggris */}
       <div className="bg-[#FAF7F2] border border-[#E6D7BE] rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
-              Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
-            </p>
-            {translating && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4A0810]">
-                <IconSpinnerRing className="w-3.5 h-3.5 text-[#B45309]" />
-                <span>Menerjemahkan...</span>
-              </span>
-            )}
-          </div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
+            Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
+          </p>
           <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
             Setiap kali kolom Bahasa Indonesia (kiri) diketik, kolom Bahasa Inggris (kanan) otomatis terisi setelah jeda ketik singkat.
           </p>
@@ -790,8 +758,7 @@ export default function TabTentangKami({
           <button
             type="button"
             onClick={handleTranslateAll}
-            disabled={translating}
-            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
+            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
           >
             <IconTranslate className="w-4 h-4 text-amber-200 shrink-0" />
             <span>Terjemah Ulang Semua</span>
@@ -825,7 +792,7 @@ export default function TabTentangKami({
           name="about_image"
           value={form.about_image}
           placeholder="/foto-depan.jpeg atau link gambar Google Drive"
-          uploadingField={uploadingField}
+          uploadingField={null}
           onChange={onChange}
           onUpload={onUpload}
         />

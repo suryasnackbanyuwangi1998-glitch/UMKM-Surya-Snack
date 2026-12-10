@@ -9,7 +9,6 @@ import {
   faPlus,
   faTrashCan,
   faCloudArrowUp,
-  faSpinner,
   faCheckCircle,
   faArrowLeft,
   faLayerGroup,
@@ -200,7 +199,6 @@ async function fetchWithTimeout(
 
 export default function TambahProdukPage() {
   const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -254,14 +252,13 @@ export default function TambahProdukPage() {
     }
   };
 
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const rawFile = e.target.files[0];
-      const compressed = await compressImageBeforeUpload(rawFile);
-      const nextPreview = URL.createObjectURL(compressed);
+      const nextPreview = URL.createObjectURL(rawFile);
       previewUrlsRef.current.push(nextPreview);
 
-      setImageFile(compressed);
+      setImageFile(rawFile);
       setImagePreview(nextPreview);
     }
   };
@@ -306,20 +303,19 @@ export default function TambahProdukPage() {
     setVariants(updated);
   };
 
-  const handleVariantImageChange = async (
+  const handleVariantImageChange = (
     index: number,
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     if (e.target.files && e.target.files[0]) {
       const rawFile = e.target.files[0];
-      const compressed = await compressImageBeforeUpload(rawFile);
-      const previewUrl = URL.createObjectURL(compressed);
+      const previewUrl = URL.createObjectURL(rawFile);
       previewUrlsRef.current.push(previewUrl);
 
       const updated = [...variants];
       updated[index] = {
         ...updated[index],
-        imageFile: compressed,
+        imageFile: rawFile,
         image_url: previewUrl,
       };
       setVariants(updated);
@@ -328,8 +324,9 @@ export default function TambahProdukPage() {
 
   // Fungsi Upload gambar ke Google Drive melalui API Route
   const uploadToGoogleDrive = async (file: File) => {
+    const compressed = await compressImageBeforeUpload(file);
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", compressed);
 
     const res = await fetchWithTimeout("/api/upload", {
       method: "POST",
@@ -344,94 +341,115 @@ export default function TambahProdukPage() {
     return data.imageUrl;
   };
 
-  const handleSaveProduct = async (e: React.FormEvent) => {
+  const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
 
-    try {
-      const exactMainPrice = parseExactInteger(price);
-      const exactMainStock = parseExactInteger(stock);
+    const snapshot = {
+      name,
+      price: parseExactInteger(price),
+      category,
+      weight,
+      origin,
+      stock: parseExactInteger(stock),
+      badge: isBestSeller && !badge ? "Best Seller" : badge,
+      isBestSeller,
+      bestSellerReason: bestSellerReason.trim(),
+      description,
+      ingredients,
+      packagingStandard,
+      keyFeatures,
+      isPopular,
+      mainFile: imageFile,
+      variantList: variants.map((v) => ({ ...v })),
+    };
 
-      // Unggah gambar utama & gambar varian baru secara paralel agar lebih cepat
-      const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
-        imageFile ? uploadToGoogleDrive(imageFile) : Promise.resolve(""),
-        Promise.all(
-          variants.map((v) =>
-            v.imageFile ? uploadToGoogleDrive(v.imageFile) : Promise.resolve(null)
-          )
-        ),
-      ]);
+    setSuccessMsg("Produk sedang diproses...");
+    router.push("/admin/produk");
 
-      const processedVariants = variants.map((v, idx) => {
-        const uploadedUrl = uploadedVariantUrls[idx];
-        const fallbackUrl = v.image_url?.startsWith("blob:")
-          ? ""
-          : v.image_url || "";
-        const variantImgUrl = uploadedUrl || fallbackUrl;
+    (async () => {
+      try {
+        const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
+          snapshot.mainFile
+            ? uploadToGoogleDrive(snapshot.mainFile)
+            : Promise.resolve(""),
+          Promise.all(
+            snapshot.variantList.map((v) =>
+              v.imageFile
+                ? uploadToGoogleDrive(v.imageFile)
+                : Promise.resolve(null)
+            )
+          ),
+        ]);
 
-        const variantBestSeller = Boolean(v.is_best_seller);
-        const variantReason = (v.best_seller_reason || "").trim();
-        const exactVariantPrice = parseExactInteger(v.price);
-        const exactVariantStock = parseExactInteger(v.stock);
+        const processedVariants = snapshot.variantList.map((v, idx) => {
+          const uploadedUrl = uploadedVariantUrls[idx];
+          const fallbackUrl = v.image_url?.startsWith("blob:")
+            ? ""
+            : v.image_url || "";
+          const variantImgUrl = uploadedUrl || fallbackUrl;
 
-        return {
-          name: v.name,
-          price: exactVariantPrice,
-          stock: exactVariantStock,
-          weight: v.weight || "250 gram",
-          origin: v.origin || "Banyuwangi",
-          image_url: variantImgUrl,
-          description: v.description || "",
-          ingredients: v.ingredients || "",
-          key_features: v.key_features || "",
-          packaging_standard: v.packaging_standard || "",
-          is_popular: Boolean(v.is_popular),
-          is_best_seller: variantBestSeller,
-          isBestSeller: variantBestSeller,
-          best_seller_reason: variantReason,
-          bestSellerReason: variantReason,
-        };
-      });
+          const variantBestSeller = Boolean(v.is_best_seller);
+          const variantReason = (v.best_seller_reason || "").trim();
+          const exactVariantPrice = parseExactInteger(v.price);
+          const exactVariantStock = parseExactInteger(v.stock);
 
-      const finalBadge = isBestSeller && !badge ? "Best Seller" : badge;
-      const trimmedReason = bestSellerReason.trim();
+          return {
+            name: v.name,
+            price: exactVariantPrice,
+            stock: exactVariantStock,
+            weight: v.weight || "250 gram",
+            origin: v.origin || "Banyuwangi",
+            image_url: variantImgUrl,
+            description: v.description || "",
+            ingredients: v.ingredients || "",
+            key_features: v.key_features || "",
+            packaging_standard: v.packaging_standard || "",
+            is_popular: Boolean(v.is_popular),
+            is_best_seller: variantBestSeller,
+            isBestSeller: variantBestSeller,
+            best_seller_reason: variantReason,
+            bestSellerReason: variantReason,
+          };
+        });
 
-      const formData = new FormData();
-      formData.append("name", name);
-      formData.append("price", String(exactMainPrice));
-      formData.append("category", category);
-      formData.append("weight", weight);
-      formData.append("origin", origin);
-      formData.append("stock", String(exactMainStock));
-      formData.append("badge", finalBadge);
-      formData.append("is_best_seller", String(isBestSeller));
-      formData.append("isBestSeller", String(isBestSeller));
-      formData.append("best_seller_reason", trimmedReason);
-      formData.append("bestSellerReason", trimmedReason);
-      formData.append("description", description);
-      formData.append("ingredients", ingredients);
-      formData.append("packaging_standard", packagingStandard);
-      formData.append("key_features", keyFeatures);
-      formData.append("is_popular", String(isPopular));
-      formData.append("image_url", finalImageUrl);
-      formData.append("variants", JSON.stringify(processedVariants));
+        const formData = new FormData();
+        formData.append("name", snapshot.name);
+        formData.append("price", String(snapshot.price));
+        formData.append("category", snapshot.category);
+        formData.append("weight", snapshot.weight);
+        formData.append("origin", snapshot.origin);
+        formData.append("stock", String(snapshot.stock));
+        formData.append("badge", snapshot.badge);
+        formData.append("is_best_seller", String(snapshot.isBestSeller));
+        formData.append("isBestSeller", String(snapshot.isBestSeller));
+        formData.append("best_seller_reason", snapshot.bestSellerReason);
+        formData.append("bestSellerReason", snapshot.bestSellerReason);
+        formData.append("description", snapshot.description);
+        formData.append("ingredients", snapshot.ingredients);
+        formData.append("packaging_standard", snapshot.packagingStandard);
+        formData.append("key_features", snapshot.keyFeatures);
+        formData.append("is_popular", String(snapshot.isPopular));
+        formData.append("image_url", finalImageUrl);
+        formData.append("variants", JSON.stringify(processedVariants));
 
-      const res = await fetchWithTimeout("/api/products", {
-        method: "POST",
-        body: formData,
-      });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || "Gagal menyimpan produk.");
+        const res = await fetchWithTimeout("/api/products", {
+          method: "POST",
+          body: formData,
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.success) {
+          console.error(
+            "Gagal menyimpan produk baru:",
+            result.message || "Gagal menyimpan produk."
+          );
+        }
+      } catch (err: any) {
+        console.error(
+          "Kendala latar belakang saat menyimpan produk:",
+          err?.message || err
+        );
       }
-
-      setSuccessMsg("Produk berhasil ditambahkan!");
-      router.push("/admin/produk");
-    } catch (err: any) {
-      alert(err.message);
-      setSubmitting(false);
-    }
+    })();
   };
 
   return (
@@ -1013,23 +1031,13 @@ export default function TambahProdukPage() {
           </Link>
           <button
             type="submit"
-            disabled={submitting}
-            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
+            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer transition"
           >
-            {submitting ? (
-              <FontAwesomeIcon
-                icon={faSpinner}
-                className="w-4 h-4 animate-spin text-amber-300"
-              />
-            ) : (
-              <>
-                <FontAwesomeIcon
-                  icon={faFloppyDisk}
-                  className="w-4 h-4 text-amber-300"
-                />
-                <span>Simpan Produk Baru</span>
-              </>
-            )}
+            <FontAwesomeIcon
+              icon={faFloppyDisk}
+              className="w-4 h-4 text-amber-300"
+            />
+            <span>Simpan Produk Baru</span>
           </button>
         </div>
       </form>

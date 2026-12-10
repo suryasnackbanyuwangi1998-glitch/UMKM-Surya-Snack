@@ -1,7 +1,7 @@
 // src/components/admin/pengaturan/TabLogin.jsx
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 const DEFAULT_LOGIN_BG =
   "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1920";
@@ -71,36 +71,45 @@ function IconCloudUploadSoft({ className = "w-3.5 h-3.5" }) {
   );
 }
 
-function IconSpinnerRing({ className = "w-3.5 h-3.5" }) {
-  return (
-    <svg
-      className={`${className} animate-spin`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
-
 export default function TabLogin({
   form,
-  uploadingField,
   onChange,
   onBatchChange,
   onUpload,
 }) {
-  const isUploading = uploadingField === "login_bg_url";
   const previewSrc = form.login_bg_url?.trim() || DEFAULT_LOGIN_BG;
+  const blobUrlsRef = useRef([]);
+
+  useEffect(() => {
+    const tracked = blobUrlsRef.current;
+    return () => {
+      tracked.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   const handleResetDefault = () => {
     if (!confirm("Kembalikan background halaman login ke gambar bawaan?")) return;
     if (onBatchChange) {
       onBatchChange({ login_bg_url: "" });
     }
+  };
+
+  const handleInstantFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const localPreviewUrl = URL.createObjectURL(file);
+    blobUrlsRef.current.push(localPreviewUrl);
+
+    if (onBatchChange) {
+      onBatchChange({ login_bg_url: localPreviewUrl });
+    }
+
+    if (onUpload) {
+      onUpload("login_bg_url", file);
+    }
+
+    e.target.value = "";
   };
 
   return (
@@ -167,29 +176,20 @@ export default function TabLogin({
           />
 
           <label className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors shrink-0">
-            {isUploading ? (
-              <IconSpinnerRing className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-            ) : (
-              <IconCloudUploadSoft className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-            )}
-            <span>{isUploading ? "Mengunggah..." : "Upload ke Drive"}</span>
+            <IconCloudUploadSoft className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+            <span>Upload ke Drive</span>
             <input
               type="file"
               accept="image/*"
               className="hidden"
-              disabled={isUploading}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUpload("login_bg_url", file);
-                e.target.value = "";
-              }}
+              onChange={handleInstantFileSelect}
             />
           </label>
         </div>
 
         <p className="text-xs leading-relaxed text-[#6E5E53]">
           Gambar akan otomatis masuk ke folder{" "}
-          <strong className="font-semibold text-[#231914]">login</strong> di Google Drive. Setelah selesai mengunggah, klik tombol{" "}
+          <strong className="font-semibold text-[#231914]">login</strong> di Google Drive. Setelah itu, klik tombol{" "}
           <strong className="font-semibold text-[#231914]">Simpan Perubahan</strong> di bagian atas atau bawah halaman.
         </p>
       </div>

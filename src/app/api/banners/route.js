@@ -6,7 +6,9 @@ import { Readable } from "stream";
 
 export const dynamic = "force-dynamic";
 
-async function uploadBannerToDrive(buffer, fileName, mimeType) {
+let cachedBannerFolderId = null;
+
+function getDriveClient() {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
@@ -18,46 +20,55 @@ async function uploadBannerToDrive(buffer, fileName, mimeType) {
   }
 
   const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
-  oauth2Client.setCredentials({
-    refresh_token: refreshToken,
-  });
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
 
-  await oauth2Client.getAccessToken();
+  return google.drive({ version: "v3", auth: oauth2Client });
+}
 
-  const drive = google.drive({ version: "v3", auth: oauth2Client });
+async function resolveBannerFolderId(drive) {
+  if (cachedBannerFolderId) return cachedBannerFolderId;
+
   const parentFolderId = process.env.GOOGLE_FOLDER_ID?.trim();
+  if (!parentFolderId) return undefined;
 
-  let bannerFolderId = parentFolderId;
-  if (parentFolderId) {
-    try {
-      const searchResponse = await drive.files.list({
-        q: `name='banner' and mimeType='application/vnd.google-apps.folder' and '${parentFolderId}' in parents and trashed=false`,
-        fields: "files(id, name)",
-      });
+  try {
+    const searchResponse = await drive.files.list({
+      q: `name='banner' and mimeType='application/vnd.google-apps.folder' and '${parentFolderId}' in parents and trashed=false`,
+      fields: "files(id)",
+      pageSize: 1,
+    });
 
-      if (searchResponse.data.files && searchResponse.data.files.length > 0) {
-        bannerFolderId = searchResponse.data.files[0].id;
-      } else {
-        const createFolderResponse = await drive.files.create({
-          requestBody: {
-            name: "banner",
-            mimeType: "application/vnd.google-apps.folder",
-            parents: [parentFolderId],
-          },
-          fields: "id",
-        });
-        bannerFolderId = createFolderResponse.data.id;
-      }
-    } catch (folderError) {
-      console.error("Gagal membuat/mencari folder banner:", folderError);
+    if (searchResponse.data.files && searchResponse.data.files.length > 0) {
+      cachedBannerFolderId = searchResponse.data.files[0].id;
+      return cachedBannerFolderId;
     }
+
+    const createFolderResponse = await drive.files.create({
+      requestBody: {
+        name: "banner",
+        mimeType: "application/vnd.google-apps.folder",
+        parents: [parentFolderId],
+      },
+      fields: "id",
+    });
+
+    cachedBannerFolderId = createFolderResponse.data.id;
+    return cachedBannerFolderId;
+  } catch (folderError) {
+    console.error("Gagal membuat/mencari folder banner:", folderError);
+    return parentFolderId;
   }
+}
 
-  const stream = new Readable();
-  stream.push(buffer);
-  stream.push(null);
+async function uploadBannerToDrive(buffer, fileName, mimeType) {
+  const drive = getDriveClient();
+  const bannerFolderId = await resolveBannerFolderId(drive);
 
-  const safeFileName = (fileName || "banner.png").replace(/[^a-zA-Z0-9._-]/g, "_");
+  const stream = Readable.from(buffer);
+  const safeFileName = (fileName || "banner.jpg").replace(
+    /[^a-zA-Z0-9._-]/g,
+    "_"
+  );
 
   const response = await drive.files.create({
     requestBody: {
@@ -65,28 +76,27 @@ async function uploadBannerToDrive(buffer, fileName, mimeType) {
       ...(bannerFolderId ? { parents: [bannerFolderId] } : {}),
     },
     media: {
-      mimeType: mimeType || "image/png",
+      mimeType: mimeType || "image/jpeg",
       body: stream,
     },
     fields: "id",
   });
 
   const fileId = response.data.id;
-
   if (!fileId) {
     throw new Error("Gagal mendapatkan ID file dari Google Drive.");
   }
 
-  try {
-    await drive.permissions.create({
+  // Set izin publik di latar belakang tanpa menahan response simpan
+  drive.permissions
+    .create({
       fileId,
       requestBody: { role: "reader", type: "anyone" },
-    });
-  } catch (e) {
-    console.error("Gagal set permission:", e);
-  }
+    })
+    .catch((e) => console.warn("Info permission Drive:", e?.message));
 
-  return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
+  // Gunakan proxy internal /api/images/[id] agar gambar selalu akurat dan anti-blokir
+  return `/api/images/${fileId}`;
 }
 
 export async function GET() {

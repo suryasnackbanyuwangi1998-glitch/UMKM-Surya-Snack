@@ -16,13 +16,15 @@ interface StoreInfo {
 type AdminProduct = Product & Record<string, any>;
 type ActiveTab = "overview" | "identity" | "banners";
 
-const DEFAULT_LOGO_PREVIEW = "/logo.jpeg";
+const DEFAULT_LOGO_PREVIEW = "";
+const FALLBACK_LOGO_DATA_URI =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='24' fill='%23F3ECE0'/%3E%3Ctext x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='700' fill='%234A0810'%3ESurya Snack%3C/text%3E%3Ctext x='50%25' y='60%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='12' font-weight='600' fill='%23B45309'%3ELogo Belum Diatur%3C/text%3E%3C/svg%3E";
 const UPLOAD_TIMEOUT_MS = 12000;
 
 function normalizeDriveImageUrl(url?: string | null): string {
   const trimmed = (url || "").trim();
-  if (!trimmed) return DEFAULT_LOGO_PREVIEW;
-  if (trimmed.startsWith("blob:")) return trimmed;
+  if (!trimmed || trimmed === "/logo.jpeg") return DEFAULT_LOGO_PREVIEW;
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
 
   const lh3Match = trimmed.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (lh3Match?.[1]) return `https://lh3.googleusercontent.com/d/${lh3Match[1]}`;
@@ -118,6 +120,16 @@ async function compressLogoImage(file: File): Promise<File> {
   });
 }
 
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
+
 function IconArrowRight({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
     <svg
@@ -171,21 +183,6 @@ function IconUpload({ className = "w-3.5 h-3.5" }: { className?: string }) {
   );
 }
 
-function IconSpinner({ className = "w-3.5 h-3.5" }: { className?: string }) {
-  return (
-    <svg
-      className={`${className} animate-spin`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
-
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [featuredProducts, setFeaturedProducts] = useState<AdminProduct[]>([]);
@@ -193,8 +190,6 @@ export default function AdminDashboardPage() {
   const [totalCategories, setTotalCategories] = useState<number>(0);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [savingStore, setSavingStore] = useState<boolean>(false);
-  const [uploadingLogo, setUploadingLogo] = useState<boolean>(false);
   const [notification, setNotification] = useState<string>("");
 
   const blobPreviewRef = useRef<string | null>(null);
@@ -283,7 +278,7 @@ export default function AdminDashboardPage() {
       setNotification(
         `"${product.name}" telah dilepas dari kurasi unggulan beranda.`
       );
-      setTimeout(() => setNotification(""), 3500);
+      setTimeout(() => setNotification(""), 3000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       alert("Maaf, pembaruan kurasi unggulan belum berhasil: " + msg);
@@ -306,7 +301,9 @@ export default function AdminDashboardPage() {
       ...prev,
       store_logo_url: instantBlobUrl,
     }));
-    setUploadingLogo(true);
+
+    setNotification("Logo dipilih. Mengunggah di latar belakang...");
+    setTimeout(() => setNotification(""), 3000);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
@@ -345,9 +342,9 @@ export default function AdminDashboardPage() {
       }));
 
       setNotification(
-        "Logo pilihan sudah terunggah. Silakan klik Simpan Perubahan agar tampil di etalase."
+        "Logo pilihan sudah terunggah. Klik Simpan Perubahan agar tampil di etalase."
       );
-      setTimeout(() => setNotification(""), 4000);
+      setTimeout(() => setNotification(""), 3500);
     } catch (err: unknown) {
       if (blobPreviewRef.current) {
         URL.revokeObjectURL(blobPreviewRef.current);
@@ -363,62 +360,61 @@ export default function AdminDashboardPage() {
         errObj?.name === "AbortError"
           ? "Unggahan melebihi batas waktu. Coba kompres gambar atau tempel tautan Google Drive secara langsung."
           : errObj?.message || String(err);
-      alert("Maaf, logo gagal diunggah: " + message);
+      console.error("Gagal mengunggah logo:", message);
     } finally {
       clearTimeout(timeoutId);
-      setUploadingLogo(false);
     }
   };
 
   const handleSaveStore = async () => {
-    if (storeInfo.store_logo_url.startsWith("blob:")) {
-      alert("Mohon tunggu hingga proses unggah logo selesai terlebih dahulu.");
-      return;
-    }
+    const currentSnapshot: StoreInfo = { ...storeInfo };
 
-    setSavingStore(true);
-    try {
-      const normalizedLogo = normalizeDriveImageUrl(
-        storeInfo.store_logo_url || DEFAULT_LOGO_PREVIEW
+    let resolvedLogo = currentSnapshot.store_logo_url || DEFAULT_LOGO_PREVIEW;
+    if (resolvedLogo.startsWith("blob:")) {
+      const dataUrl = await fileToDataUrl(
+        await fetch(resolvedLogo)
+          .then((r) => r.blob())
+          .then((b) => new File([b], "logo.jpg", { type: b.type || "image/jpeg" }))
+          .catch(() => new File([], "logo.jpg"))
       );
-
-      const basePayload: Record<string, any> = {
-        id: "main",
-        store_name: storeInfo.store_name || "Surya Snack",
-        store_label: storeInfo.store_label,
-      };
-
-      let { error } = await supabase
-        .from("store_settings")
-        .upsert({ ...basePayload, store_logo_url: normalizedLogo });
-
-      if (error && error.message?.toLowerCase().includes("column")) {
-        const retry = await supabase.from("store_settings").upsert(basePayload);
-        error = retry.error;
-        if (!error) {
-          alert(
-            "Nama dan label brand sudah tersimpan, namun kolom 'store_logo_url' belum tersedia pada tabel store_settings."
-          );
-        }
-      }
-
-      if (error) {
-        throw new Error(`${error.message} (${error.code || "400"})`);
-      }
-
-      setStoreInfo((prev) => ({
-        ...prev,
-        store_logo_url: normalizedLogo,
-      }));
-
-      setNotification("Identitas dan logo Surya Snack telah diperbarui.");
-      setTimeout(() => setNotification(""), 4000);
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      alert("Maaf, perubahan belum dapat disimpan: " + msg);
-    } finally {
-      setSavingStore(false);
+      resolvedLogo = dataUrl || DEFAULT_LOGO_PREVIEW;
     }
+
+    const normalizedLogo = normalizeDriveImageUrl(resolvedLogo);
+
+    setStoreInfo((prev) => ({
+      ...prev,
+      store_logo_url: normalizedLogo,
+    }));
+
+    setNotification("Identitas dan logo Surya Snack telah diperbarui.");
+    setTimeout(() => setNotification(""), 3000);
+
+    (async () => {
+      try {
+        const basePayload: Record<string, any> = {
+          id: "main",
+          store_name: currentSnapshot.store_name || "Surya Snack",
+          store_label: currentSnapshot.store_label,
+        };
+
+        let { error } = await supabase
+          .from("store_settings")
+          .upsert({ ...basePayload, store_logo_url: normalizedLogo });
+
+        if (error && error.message?.toLowerCase().includes("column")) {
+          const retry = await supabase.from("store_settings").upsert(basePayload);
+          error = retry.error;
+        }
+
+        if (error) {
+          console.error("Gagal menyimpan pengaturan toko:", error.message);
+        }
+      } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.error("Kendala latar belakang saat menyimpan pengaturan:", msg);
+      }
+    })();
   };
 
   const tabs: { id: ActiveTab; label: string; badge?: string }[] = [
@@ -430,6 +426,9 @@ export default function AdminDashboardPage() {
     { id: "identity", label: "Identitas & Logo" },
     { id: "banners", label: "Banner Promosi" },
   ];
+
+  const previewLogoSrc =
+    normalizeDriveImageUrl(storeInfo.store_logo_url) || FALLBACK_LOGO_DATA_URI;
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-290 mx-auto space-y-5 bg-[#FAF7F2] min-h-full text-[#231914] font-['Plus_Jakarta_Sans',sans-serif] transition-all duration-500 ease-out">
@@ -480,11 +479,11 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Navigasi Tab Halaman */}
+        {/* Navigasi Tab Halaman — tetap sejajar ke samping di mode HP */}
         <div
           role="tablist"
           aria-label="Halaman Buku Etalase"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#E6D7BE]"
+          className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#E6D7BE]"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -495,16 +494,16 @@ export default function AdminDashboardPage() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-300 cursor-pointer border ${
+                className={`inline-flex items-center justify-center gap-1 sm:gap-2 min-h-10 sm:min-h-11 px-2 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold leading-tight text-center transition-all duration-300 cursor-pointer border min-w-0 ${
                   isActive
                     ? "bg-[#4A0810] text-white border-[#4A0810]"
                     : "bg-[#F3ECE0] text-[#4A0810] border-[#E6D7BE] hover:bg-[#E6D7BE]/60"
                 }`}
               >
-                <span className="truncate">{tab.label}</span>
+                <span className="line-clamp-2 sm:line-clamp-1">{tab.label}</span>
                 {tab.badge !== undefined && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    className={`px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold shrink-0 ${
                       isActive
                         ? "bg-[#B45309] text-white"
                         : "bg-[#FFFFFF] text-[#4A0810] border border-[#E6D7BE]"
@@ -644,11 +643,10 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleSaveStore}
-              disabled={savingStore || uploadingLogo}
-              className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer w-full sm:w-auto"
             >
-              {savingStore ? <IconSpinner /> : <IconSave />}
-              <span>{savingStore ? "Menyimpan..." : "Simpan Perubahan"}</span>
+              <IconSave />
+              <span>Simpan Perubahan</span>
             </button>
           </div>
 
@@ -656,11 +654,13 @@ export default function AdminDashboardPage() {
             <div className="md:col-span-5 p-3 rounded-xl bg-[#F3ECE0] border border-[#E6D7BE] space-y-2">
               <div className="aspect-4/3 w-full rounded-xl overflow-hidden bg-[#FFFFFF] border border-[#E6D7BE]">
                 <img
-                  src={normalizeDriveImageUrl(storeInfo.store_logo_url)}
+                  src={previewLogoSrc}
                   alt="Pratinjau Logo Surya Snack"
                   referrerPolicy="no-referrer"
                   onError={(e) => {
-                    e.currentTarget.src = DEFAULT_LOGO_PREVIEW;
+                    if (e.currentTarget.src !== FALLBACK_LOGO_DATA_URI) {
+                      e.currentTarget.src = FALLBACK_LOGO_DATA_URI;
+                    }
                   }}
                   className="w-full h-full object-cover"
                 />
@@ -718,17 +718,16 @@ export default function AdminDashboardPage() {
                         store_logo_url: e.target.value,
                       })
                     }
-                    placeholder="/logo.jpeg atau tautan Google Drive"
+                    placeholder="URL logo atau tautan Google Drive"
                     className="flex-1 min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3 py-2 text-xs text-[#231914] focus:outline-none focus:border-[#4A0810]"
                   />
                   <label className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] font-semibold px-3.5 py-2 rounded-xl text-xs cursor-pointer transition-colors shrink-0">
-                    {uploadingLogo ? <IconSpinner /> : <IconUpload />}
-                    <span>{uploadingLogo ? "Mengunggah..." : "Unggah Logo"}</span>
+                    <IconUpload />
+                    <span>Unggah Logo</span>
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      disabled={uploadingLogo}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) handleUploadLogo(file);

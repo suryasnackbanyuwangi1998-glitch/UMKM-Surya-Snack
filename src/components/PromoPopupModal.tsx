@@ -17,6 +17,27 @@ interface PromoBanner {
 
 const FALLBACK_BANNER_IMAGE = "/logo.jpeg";
 
+function extractDriveId(url: string): string | null {
+  const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) return fileMatch[1];
+
+  const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3Match?.[1]) return lh3Match[1];
+
+  const apiMatch = url.match(/\/api\/images\/([a-zA-Z0-9_-]+)/);
+  if (apiMatch?.[1]) return apiMatch[1];
+
+  const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (
+    (url.includes("drive.google.com") || url.includes("googleusercontent.com")) &&
+    idParamMatch?.[1]
+  ) {
+    return idParamMatch[1];
+  }
+
+  return null;
+}
+
 function resolveBannerImageUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string") {
     return FALLBACK_BANNER_IMAGE;
@@ -27,14 +48,9 @@ function resolveBannerImageUrl(rawUrl?: string | null): string {
     return FALLBACK_BANNER_IMAGE;
   }
 
-  const driveFileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (driveFileMatch && driveFileMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
-  }
-
-  const driveOpenMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (trimmed.includes("drive.google.com") && driveOpenMatch && driveOpenMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveOpenMatch[1]}`;
+  const driveId = extractDriveId(trimmed);
+  if (driveId) {
+    return `/api/images/${driveId}`;
   }
 
   if (
@@ -109,7 +125,6 @@ export default function PromoPopupModal() {
   return (
     <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
       <div className="relative bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl overflow-hidden border border-amber-900/20">
-        
         <button
           type="button"
           onClick={handleClose}
@@ -137,7 +152,6 @@ export default function PromoPopupModal() {
         <div className="text-center mt-3 text-xs text-gray-400 font-sans">
           Banner {currentIndex + 1} dari {banners.length}
         </div>
-
       </div>
     </div>
   );

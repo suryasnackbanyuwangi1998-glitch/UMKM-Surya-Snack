@@ -5,17 +5,71 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faArrowLeft,
-  faImage,
-  faSpinner,
-  faCheckCircle,
-} from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faImage } from "@fortawesome/free-solid-svg-icons";
+
+async function compressImageForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 600 * 1024) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxWidth = 1600;
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const width = Math.round(img.width * scale);
+      const height = Math.round(img.height * scale);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, "");
+          resolve(
+            new File([blob], `${baseName}.webp`, { type: "image/webp" })
+          );
+        },
+        "image/webp",
+        0.85
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function TambahBannerPage() {
   const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
-  const [successMsg, setSuccessMsg] = useState("");
 
   const [bannerNumber, setBannerNumber] = useState("1");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -50,34 +104,46 @@ export default function TambahBannerPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const formData = new FormData();
-      formData.append("imageFile", imageFile);
-      formData.append("banner_number", bannerNumber);
+    const optimizedFile = await compressImageForUpload(imageFile);
+    const instantDataUrl = await fileToDataUrl(optimizedFile);
 
-      const res = await fetch("/api/banners", {
-        method: "POST",
-        body: formData,
+    if (typeof window !== "undefined" && instantDataUrl) {
+      try {
+        window.sessionStorage.setItem(
+          "surya_snack_pending_banner",
+          JSON.stringify({
+            banner_number: parseInt(bannerNumber, 10) || 1,
+            title: "Banner Promosi",
+            previewUrl: instantDataUrl,
+            createdAt: Date.now(),
+          })
+        );
+      } catch {
+        // Abaikan jika sessionStorage penuh
+      }
+    }
+
+    const formData = new FormData();
+    formData.append("imageFile", optimizedFile);
+    formData.append("banner_number", bannerNumber);
+
+    // Jalankan upload ke Google Drive & database di latar belakang tanpa menahan UI
+    fetch("/api/banners", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((result) => {
+        if (!result.success) {
+          console.error("Gagal menyimpan banner ke Drive:", result.message);
+        }
+      })
+      .catch((err) => {
+        console.error("Kendala jaringan saat menyimpan banner:", err);
       });
 
-      const result = await res.json();
-      if (!result.success) {
-        throw new Error(result.message || "Maaf, banner belum berhasil disimpan.");
-      }
-
-      setSuccessMsg(
-        "Banner pilihan telah tersimpan ke Google Drive dan siap tampil di etalase Surya Snack."
-      );
-      setTimeout(() => {
-        router.push("/admin/dashboard");
-      }, 1500);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      alert("Maaf, terjadi kendala saat menyimpan banner: " + message);
-    } finally {
-      setSubmitting(false);
-    }
+    router.replace("/admin/dashboard");
+    router.refresh();
   };
 
   return (
@@ -104,16 +170,6 @@ export default function TambahBannerPage() {
           <span>Kembali ke Etalase</span>
         </Link>
       </div>
-
-      {successMsg && (
-        <div className="bg-[#FFFFFF] border border-[#B45309] text-[#231914] px-4 py-3 rounded-xl shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] text-xs font-semibold flex items-center gap-2.5">
-          <FontAwesomeIcon
-            icon={faCheckCircle}
-            className="w-4 h-4 text-[#15803D] shrink-0"
-          />
-          <span>{successMsg}</span>
-        </div>
-      )}
 
       {/* ================= FORM & PANEL TINDAKAN ================= */}
       <form
@@ -199,20 +255,9 @@ export default function TambahBannerPage() {
 
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {submitting ? (
-                <>
-                  <FontAwesomeIcon
-                    icon={faSpinner}
-                    className="w-4 h-4 animate-spin text-amber-200"
-                  />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <span>Simpan ke Drive</span>
-              )}
+              <span>Simpan ke Drive</span>
             </button>
 
             <Link

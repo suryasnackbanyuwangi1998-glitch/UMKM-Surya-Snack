@@ -75,21 +75,6 @@ function IconTranslate({ className = "w-4 h-4" }) {
   );
 }
 
-function IconSpinnerRing({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={`${className} animate-spin`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
-
 function IconHeroBanner({ className = "w-5 h-5" }) {
   return (
     <svg
@@ -305,13 +290,11 @@ async function compressImageBeforeUpload(file) {
 
 export default function TabBeranda({
   form = {},
-  uploadingField,
   onChange,
   onBatchChange,
   onUpload,
 }) {
   const [liveEnabled, setLiveEnabled] = useState(true);
-  const [translating, setTranslating] = useState(false);
   const [translateMsg, setTranslateMsg] = useState(null);
 
   const manualEnKeysRef = useRef(new Set());
@@ -347,7 +330,6 @@ export default function TabBeranda({
   );
 
   const requestTranslations = useCallback(async (pairs) => {
-    // pairs: Array<{ trackId: string, trackEn: string, text: string }>
     const results = new Map();
     const uncached = [];
 
@@ -438,7 +420,7 @@ export default function TabBeranda({
 
       let featuresChanged = false;
       const nextFeatures = baseFeatures.map((item, idx) => {
-        let nextItem = { ...item };
+        const nextItem = { ...item };
 
         [
           ["title", "title_en"],
@@ -515,7 +497,6 @@ export default function TabBeranda({
     if (changedPairs.length === 0) return;
 
     const timer = setTimeout(async () => {
-      setTranslating(true);
       try {
         const map = await requestTranslations(changedPairs);
         const updates = buildUpdatesFromMap(
@@ -536,8 +517,6 @@ export default function TabBeranda({
             text: err?.message || "Gagal menerjemahkan otomatis saat mengetik.",
           });
         }
-      } finally {
-        setTranslating(false);
       }
     }, LIVE_DEBOUNCE_MS);
 
@@ -566,10 +545,11 @@ export default function TabBeranda({
     };
   }, []);
 
-  const handleFastUpload = async (fieldName, file) => {
+  const handleFastUpload = (fieldName, file) => {
     if (!file || typeof onUpload !== "function") return;
-    const optimizedFile = await compressImageBeforeUpload(file);
-    return onUpload(fieldName, optimizedFile);
+    compressImageBeforeUpload(file)
+      .then((optimizedFile) => onUpload(fieldName, optimizedFile))
+      .catch(() => onUpload(fieldName, file));
   };
 
   const handleFeatureFieldChange = (index, key, value) => {
@@ -596,77 +576,74 @@ export default function TabBeranda({
     handleFeatureFieldChange(index, key, value);
   };
 
-  const handleAutoTranslate = async () => {
-    if (translating) return;
+  const handleAutoTranslate = () => {
     manualEnKeysRef.current.clear();
-    setTranslating(true);
     setTranslateMsg(null);
 
-    try {
-      const currentForm = latestFormRef.current || {};
-      const currentFeatures = latestFeaturesRef.current || [];
-      const pairs = [];
+    const currentForm = latestFormRef.current || {};
+    const currentFeatures = latestFeaturesRef.current || [];
+    const pairs = [];
 
-      BERANDA_DIRECT_PAIRS.forEach(([idKey, enKey]) => {
-        pairs.push({
-          trackId: idKey,
-          trackEn: enKey,
-          text:
-            typeof currentForm[idKey] === "string" ? currentForm[idKey] : "",
-        });
+    BERANDA_DIRECT_PAIRS.forEach(([idKey, enKey]) => {
+      pairs.push({
+        trackId: idKey,
+        trackEn: enKey,
+        text:
+          typeof currentForm[idKey] === "string" ? currentForm[idKey] : "",
       });
+    });
 
-      currentFeatures.forEach((item, idx) => {
-        pairs.push({
-          trackId: `feature_${idx}_title`,
-          trackEn: `feature_${idx}_title_en`,
-          text: typeof item?.title === "string" ? item.title : "",
-        });
-        pairs.push({
-          trackId: `feature_${idx}_desc`,
-          trackEn: `feature_${idx}_desc_en`,
-          text: typeof item?.desc === "string" ? item.desc : "",
-        });
+    currentFeatures.forEach((item, idx) => {
+      pairs.push({
+        trackId: `feature_${idx}_title`,
+        trackEn: `feature_${idx}_title_en`,
+        text: typeof item?.title === "string" ? item.title : "",
       });
+      pairs.push({
+        trackId: `feature_${idx}_desc`,
+        trackEn: `feature_${idx}_desc_en`,
+        text: typeof item?.desc === "string" ? item.desc : "",
+      });
+    });
 
-      const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
-      if (nonEmpty.length === 0) {
-        setTranslateMsg({
-          type: "error",
-          text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
-        });
-        return;
-      }
-
-      const map = await requestTranslations(nonEmpty);
-      const updates = buildUpdatesFromMap(
-        currentForm,
-        currentFeatures,
-        map,
-        { forceAll: true }
-      );
-      commitUpdates(updates);
-
+    const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
+    if (nonEmpty.length === 0) {
       setTranslateMsg({
-        type: "success",
-        text: "Semua kolom English (termasuk 4 Pilar Komitmen) berhasil diterjemahkan ulang! Klik Simpan Perubahan untuk menyimpan.",
+        type: "error",
+        text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
       });
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        setTranslateMsg({
-          type: "error",
-          text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
-        });
-      } else {
-        console.error("Gagal auto-translate:", err);
-        setTranslateMsg({
-          type: "error",
-          text: err?.message || "Gagal menerjemahkan otomatis.",
-        });
-      }
-    } finally {
-      setTranslating(false);
+      return;
     }
+
+    requestTranslations(nonEmpty)
+      .then((map) => {
+        const updates = buildUpdatesFromMap(
+          currentForm,
+          currentFeatures,
+          map,
+          { forceAll: true }
+        );
+        commitUpdates(updates);
+
+        setTranslateMsg({
+          type: "success",
+          text: "Semua kolom English (termasuk 4 Pilar Komitmen) berhasil diterjemahkan ulang! Klik Simpan Perubahan untuk menyimpan.",
+        });
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") {
+          setTranslateMsg({
+            type: "error",
+            text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
+          });
+        } else {
+          console.error("Gagal auto-translate:", err);
+          setTranslateMsg({
+            type: "error",
+            text: err?.message || "Gagal menerjemahkan otomatis.",
+          });
+        }
+      });
   };
 
   return (
@@ -674,17 +651,9 @@ export default function TabBeranda({
       {/* Bar Live Translate Bahasa Inggris */}
       <div className="bg-[#FAF7F2] border border-[#E6D7BE] rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
-              Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
-            </p>
-            {translating && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4A0810]">
-                <IconSpinnerRing className="w-3.5 h-3.5 text-[#B45309]" />
-                <span>Menerjemahkan...</span>
-              </span>
-            )}
-          </div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
+            Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
+          </p>
           <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
             Setiap kali kolom Bahasa Indonesia (kiri) diketik, kolom Bahasa Inggris (kanan) otomatis terisi setelah jeda ketik singkat.
           </p>
@@ -711,8 +680,7 @@ export default function TabBeranda({
           <button
             type="button"
             onClick={handleAutoTranslate}
-            disabled={translating}
-            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
+            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
           >
             <IconTranslate className="w-4 h-4 text-amber-200 shrink-0" />
             <span>Terjemah Ulang Semua</span>
@@ -746,7 +714,7 @@ export default function TabBeranda({
           name="hero_image_url"
           value={form.hero_image_url}
           placeholder="/hero-background.jpg atau link gambar Google Drive"
-          uploadingField={uploadingField}
+          uploadingField={null}
           onChange={onChange}
           onUpload={handleFastUpload}
         />
@@ -851,7 +819,7 @@ export default function TabBeranda({
           name="heritage_image_url"
           value={form.heritage_image_url}
           placeholder="Tempel link foto atau unggah dari galeri / Google Drive"
-          uploadingField={uploadingField}
+          uploadingField={null}
           onChange={onChange}
           onUpload={handleFastUpload}
         />

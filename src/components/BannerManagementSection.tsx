@@ -10,7 +10,6 @@ import {
   faPen,
   faTrashCan,
   faXmark,
-  faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface Banner {
@@ -20,7 +19,28 @@ interface Banner {
   image_url: string;
 }
 
-const FALLBACK_BANNER_IMAGE = "/hero-background.jpg";
+const FALLBACK_BANNER_IMAGE = "/logo.jpeg";
+
+function extractDriveId(url: string): string | null {
+  const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch?.[1]) return fileMatch[1];
+
+  const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (lh3Match?.[1]) return lh3Match[1];
+
+  const apiMatch = url.match(/\/api\/images\/([a-zA-Z0-9_-]+)/);
+  if (apiMatch?.[1]) return apiMatch[1];
+
+  const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (
+    (url.includes("drive.google.com") || url.includes("googleusercontent.com")) &&
+    idParamMatch?.[1]
+  ) {
+    return idParamMatch[1];
+  }
+
+  return null;
+}
 
 function resolveBannerImageUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string") {
@@ -32,25 +52,83 @@ function resolveBannerImageUrl(rawUrl?: string | null): string {
     return FALLBACK_BANNER_IMAGE;
   }
 
-  const driveFileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (driveFileMatch && driveFileMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
-  }
-
-  const driveOpenMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (trimmed.includes("drive.google.com") && driveOpenMatch && driveOpenMatch[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveOpenMatch[1]}`;
+  const driveId = extractDriveId(trimmed);
+  if (driveId) {
+    return `/api/images/${driveId}`;
   }
 
   if (
     trimmed.startsWith("http://") ||
     trimmed.startsWith("https://") ||
-    trimmed.startsWith("/")
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:")
   ) {
     return trimmed;
   }
 
   return `/${trimmed}`;
+}
+
+async function compressImageForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 600 * 1024) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxWidth = 1600;
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const width = Math.round(img.width * scale);
+      const height = Math.round(img.height * scale);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, "");
+          resolve(
+            new File([blob], `${baseName}.webp`, { type: "image/webp" })
+          );
+        },
+        "image/webp",
+        0.85
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function BannerManagementSection() {
@@ -61,8 +139,9 @@ export default function BannerManagementSection() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedBanner, setSelectedBanner] = useState<Banner | null>(null);
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
-  const [editPreviewUrl, setEditPreviewUrl] = useState<string>(FALLBACK_BANNER_IMAGE);
-  const [updatingBanner, setUpdatingBanner] = useState(false);
+  const [editPreviewUrl, setEditPreviewUrl] = useState<string>(
+    FALLBACK_BANNER_IMAGE
+  );
 
   useEffect(() => {
     fetchBanners();
@@ -105,12 +184,15 @@ export default function BannerManagementSection() {
     if (!confirm("Apakah Anda yakin ingin menghapus banner ini?")) return;
 
     try {
-      const { error } = await supabase.from("store_banners").delete().eq("id", id);
+      const { error } = await supabase
+        .from("store_banners")
+        .delete()
+        .eq("id", id);
       if (error) throw error;
 
       setBanners((prev) => prev.filter((b) => b.id !== id));
       setNotification("Banner berhasil dihapus.");
-      setTimeout(() => setNotification(""), 4000);
+      setTimeout(() => setNotification(""), 3000);
     } catch (error: any) {
       alert("Gagal menghapus banner: " + error.message);
     }
@@ -133,42 +215,83 @@ export default function BannerManagementSection() {
     e.preventDefault();
     if (!selectedBanner) return;
 
-    setUpdatingBanner(true);
-    try {
-      const formData = new FormData();
-      formData.append("id", selectedBanner.id.toString());
-      formData.append("banner_number", selectedBanner.banner_number.toString());
-      formData.append("title", selectedBanner.title);
+    const targetBanner = { ...selectedBanner };
+    const fileToUpload = newImageFile;
 
-      if (newImageFile) {
-        formData.append("imageFile", newImageFile);
-      }
-
-      const res = await fetch("/api/banners", {
-        method: "PUT",
-        body: formData,
-      });
-
-      const result = await res.json();
-      if (!result.success) throw new Error(result.message || "Gagal mengupdate banner.");
-
-      handleCloseEditModal();
-      setNotification("Banner berhasil diperbarui!");
-      setTimeout(() => setNotification(""), 4000);
-      await fetchBanners();
-    } catch (error: any) {
-      alert("Gagal mengupdate banner: " + error.message);
-    } finally {
-      setUpdatingBanner(false);
+    let optimisticUrl = targetBanner.image_url;
+    if (fileToUpload) {
+      optimisticUrl = await fileToDataUrl(fileToUpload);
     }
+
+    // Perbarui UI dan tutup modal langsung tanpa menunggu proses upload Drive
+    setBanners((prev) =>
+      prev
+        .map((item) =>
+          item.id === targetBanner.id
+            ? {
+                ...item,
+                title: targetBanner.title,
+                banner_number: targetBanner.banner_number,
+                image_url: optimisticUrl || item.image_url,
+              }
+            : item
+        )
+        .sort((a, b) => a.banner_number - b.banner_number)
+    );
+
+    handleCloseEditModal();
+    setNotification("Perubahan banner disimpan.");
+    setTimeout(() => setNotification(""), 3000);
+
+    // Proses kompresi & penyimpanan ke Drive + Supabase berjalan di latar belakang
+    (async () => {
+      try {
+        const formData = new FormData();
+        formData.append("id", targetBanner.id.toString());
+        formData.append("banner_number", targetBanner.banner_number.toString());
+        formData.append("title", targetBanner.title);
+
+        if (fileToUpload) {
+          const optimizedFile = await compressImageForUpload(fileToUpload);
+          formData.append("imageFile", optimizedFile);
+        }
+
+        const res = await fetch("/api/banners", {
+          method: "PUT",
+          body: formData,
+        });
+
+        const result = await res.json();
+        if (!result.success) {
+          console.error("Gagal mengupdate banner:", result.message);
+          return;
+        }
+
+        if (result.data) {
+          setBanners((prev) =>
+            prev
+              .map((item) =>
+                item.id === result.data.id ? result.data : item
+              )
+              .sort((a, b) => a.banner_number - b.banner_number)
+          );
+        }
+      } catch (error) {
+        console.error("Kendala latar belakang saat update banner:", error);
+      }
+    })();
   };
 
   return (
     <div className="bg-white border border-amber-900/15 p-6 md:p-8 rounded-3xl shadow-sm space-y-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-lg font-serif font-bold text-[#3b0912]">Banner Promosi</h2>
-          <p className="text-xs text-gray-500">Kelola banner promosi toko Anda.</p>
+          <h2 className="text-lg font-serif font-bold text-[#3b0912]">
+            Banner Promosi
+          </h2>
+          <p className="text-xs text-gray-500">
+            Kelola banner promosi toko Anda.
+          </p>
         </div>
         <Link
           href="/admin/banner/tambah"
@@ -186,7 +309,9 @@ export default function BannerManagementSection() {
       )}
 
       {loading ? (
-        <div className="text-center py-8 text-gray-400 text-xs">Memuat banner...</div>
+        <div className="text-center py-8 text-gray-400 text-xs">
+          Memuat banner...
+        </div>
       ) : banners.length === 0 ? (
         <div className="text-center py-8 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-gray-400 text-xs">
           Belum ada banner promosi.
@@ -198,7 +323,7 @@ export default function BannerManagementSection() {
 
             return (
               <div
-                key={banner.id}
+                key={`${banner.id}-${banner.image_url}`}
                 className="border border-amber-900/15 rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col justify-between"
               >
                 <div className="relative h-44 bg-[#3b0912]/5 flex items-center justify-center p-2">
@@ -208,14 +333,17 @@ export default function BannerManagementSection() {
                     loading="eager"
                     onError={(e) => {
                       const imgEl = e.currentTarget;
-                      if (imgEl.src !== window.location.origin + FALLBACK_BANNER_IMAGE) {
+                      if (
+                        imgEl.src !==
+                        window.location.origin + FALLBACK_BANNER_IMAGE
+                      ) {
                         imgEl.src = FALLBACK_BANNER_IMAGE;
                       }
                     }}
                     className="w-full h-full object-contain rounded-lg"
                   />
                   <div className="absolute top-3 left-3 bg-[#3b0912] text-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider shadow z-10">
-                    Banner {index + 1}
+                    Banner {banner.banner_number || index + 1}
                   </div>
                 </div>
 
@@ -238,7 +366,8 @@ export default function BannerManagementSection() {
                     onClick={() => handleDeleteBanner(banner.id)}
                     className="flex-1 bg-rose-500 hover:bg-rose-600 text-white py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                   >
-                    <FontAwesomeIcon icon={faTrashCan} className="w-3 h-3" /> Hapus
+                    <FontAwesomeIcon icon={faTrashCan} className="w-3 h-3" />{" "}
+                    Hapus
                   </button>
                 </div>
               </div>
@@ -252,7 +381,9 @@ export default function BannerManagementSection() {
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <h3 className="text-lg font-serif font-bold text-[#3b0912]">Edit Banner Promosi</h3>
+              <h3 className="text-lg font-serif font-bold text-[#3b0912]">
+                Edit Banner Promosi
+              </h3>
               <button
                 type="button"
                 onClick={handleCloseEditModal}
@@ -271,7 +402,31 @@ export default function BannerManagementSection() {
                   type="text"
                   required
                   value={selectedBanner.title}
-                  onChange={(e) => setSelectedBanner({ ...selectedBanner, title: e.target.value })}
+                  onChange={(e) =>
+                    setSelectedBanner({
+                      ...selectedBanner,
+                      title: e.target.value,
+                    })
+                  }
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-xs text-gray-800 focus:outline-none focus:border-[#3b0912]"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-gray-600 mb-1 block">
+                  Nomor Urut Tampil
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={selectedBanner.banner_number}
+                  onChange={(e) =>
+                    setSelectedBanner({
+                      ...selectedBanner,
+                      banner_number: parseInt(e.target.value, 10) || 1,
+                    })
+                  }
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-xs text-gray-800 focus:outline-none focus:border-[#3b0912]"
                 />
               </div>
@@ -287,7 +442,10 @@ export default function BannerManagementSection() {
                       alt="Current"
                       onError={(e) => {
                         const imgEl = e.currentTarget;
-                        if (imgEl.src !== window.location.origin + FALLBACK_BANNER_IMAGE) {
+                        if (
+                          imgEl.src !==
+                          window.location.origin + FALLBACK_BANNER_IMAGE
+                        ) {
                           imgEl.src = FALLBACK_BANNER_IMAGE;
                         }
                       }}
@@ -317,10 +475,8 @@ export default function BannerManagementSection() {
                 </button>
                 <button
                   type="submit"
-                  disabled={updatingBanner}
-                  className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="bg-[#3b0912] hover:bg-[#5c0f1c] text-amber-200 px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-md cursor-pointer"
                 >
-                  {updatingBanner && <FontAwesomeIcon icon={faSpinner} className="animate-spin" />}
                   Simpan Perubahan
                 </button>
               </div>

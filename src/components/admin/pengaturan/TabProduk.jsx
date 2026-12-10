@@ -48,21 +48,6 @@ function IconTranslate({ className = "w-4 h-4" }) {
   );
 }
 
-function IconSpinnerRing({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={`${className} animate-spin`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
-
 function IconCatalogShowcase({ className = "w-5 h-5" }) {
   return (
     <svg
@@ -189,7 +174,6 @@ function extractTranslatedMap(result) {
 
 export default function TabProduk({ form = {}, onChange, onBatchChange }) {
   const [liveEnabled, setLiveEnabled] = useState(true);
-  const [translating, setTranslating] = useState(false);
   const [translateMsg, setTranslateMsg] = useState(null);
 
   const manualEnKeysRef = useRef(new Set());
@@ -309,7 +293,7 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
     []
   );
 
-  // Live auto-translate saat mengetik field Bahasa Indonesia
+  // Live auto-translate saat mengetik field Bahasa Indonesia (tanpa indikator loading)
   useEffect(() => {
     if (!liveEnabled) return;
 
@@ -328,7 +312,6 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
     if (changedPairs.length === 0) return;
 
     const timer = setTimeout(async () => {
-      setTranslating(true);
       try {
         const map = await requestTranslations(changedPairs);
         const updates = buildUpdatesFromMap(
@@ -348,8 +331,6 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
             text: err?.message || "Gagal menerjemahkan otomatis saat mengetik.",
           });
         }
-      } finally {
-        setTranslating(false);
       }
     }, LIVE_DEBOUNCE_MS);
 
@@ -393,52 +374,52 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
     }
   };
 
-  const handleAutoTranslate = async () => {
-    if (translating) return;
+  // Terjemah ulang instan tanpa loading/spinner/disabled
+  const handleAutoTranslate = () => {
     manualEnKeysRef.current.clear();
-    setTranslating(true);
     setTranslateMsg(null);
 
-    try {
-      const currentForm = latestFormRef.current || {};
-      const pairs = PRODUCT_FIELD_PAIRS.map(([idKey, enKey]) => ({
-        idKey,
-        enKey,
-        text: typeof currentForm[idKey] === "string" ? currentForm[idKey] : "",
-      }));
+    const currentForm = latestFormRef.current || {};
+    const pairs = PRODUCT_FIELD_PAIRS.map(([idKey, enKey]) => ({
+      idKey,
+      enKey,
+      text: typeof currentForm[idKey] === "string" ? currentForm[idKey] : "",
+    }));
 
-      const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
-      if (nonEmpty.length === 0) {
-        setTranslateMsg({
-          type: "error",
-          text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
-        });
-        return;
-      }
-
-      const map = await requestTranslations(nonEmpty);
-      const updates = buildUpdatesFromMap(currentForm, map, { forceAll: true });
-      commitUpdates(updates);
-
+    const nonEmpty = pairs.filter((p) => p.text.trim() !== "");
+    if (nonEmpty.length === 0) {
       setTranslateMsg({
-        type: "success",
-        text: "Seluruh teks halaman katalog versi English berhasil diterjemahkan ulang! Klik Simpan Perubahan untuk menyimpan.",
+        type: "error",
+        text: "Tidak ada teks bahasa Indonesia yang bisa diterjemahkan.",
       });
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        setTranslateMsg({
-          type: "error",
-          text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
-        });
-      } else {
-        setTranslateMsg({
-          type: "error",
-          text: err?.message || "Gagal menerjemahkan otomatis.",
-        });
-      }
-    } finally {
-      setTranslating(false);
+      return;
     }
+
+    requestTranslations(nonEmpty)
+      .then((map) => {
+        const updates = buildUpdatesFromMap(currentForm, map, {
+          forceAll: true,
+        });
+        commitUpdates(updates);
+
+        setTranslateMsg({
+          type: "success",
+          text: "Seluruh teks halaman katalog versi English berhasil diterjemahkan ulang! Klik Simpan Perubahan untuk menyimpan.",
+        });
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") {
+          setTranslateMsg({
+            type: "error",
+            text: "Terjemahan terlalu lama (timeout). Silakan coba lagi.",
+          });
+        } else {
+          setTranslateMsg({
+            type: "error",
+            text: err?.message || "Gagal menerjemahkan otomatis.",
+          });
+        }
+      });
   };
 
   return (
@@ -446,17 +427,9 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
       {/* Bar Live Translate Bahasa Inggris */}
       <div className="bg-[#FAF7F2] border border-[#E6D7BE] rounded-[20px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)]">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
-              Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
-            </p>
-            {translating && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4A0810]">
-                <IconSpinnerRing className="w-3.5 h-3.5 text-[#B45309]" />
-                <span>Menerjemahkan...</span>
-              </span>
-            )}
-          </div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
+            Live Auto-Translate (ID → EN) • Surya Snack Banyuwangi
+          </p>
           <p className="text-xs sm:text-[13px] leading-relaxed text-[#6E5E53]">
             Setiap kali kolom Bahasa Indonesia (kiri) diketik, kolom Bahasa Inggris (kanan) otomatis terisi setelah jeda ketik singkat.
           </p>
@@ -483,8 +456,7 @@ export default function TabProduk({ form = {}, onChange, onBatchChange }) {
           <button
             type="button"
             onClick={handleAutoTranslate}
-            disabled={translating}
-            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
+            className="inline-flex items-center justify-center gap-2 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap transition-colors cursor-pointer flex-1 sm:flex-initial"
           >
             <IconTranslate className="w-4 h-4 text-amber-200 shrink-0" />
             <span>Terjemah Ulang Semua</span>

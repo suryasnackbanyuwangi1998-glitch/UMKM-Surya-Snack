@@ -20,7 +20,6 @@ import {
   faAward,
   faEye,
   faEyeSlash,
-  faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
 import type { Product } from "@/types";
 
@@ -206,7 +205,6 @@ export default function AdminProdukPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -269,48 +267,46 @@ export default function AdminProdukPage() {
     router.push(`/admin/produk/edit/${item.id}`);
   };
 
-  const handleToggleVisibility = async (item: any) => {
-    if (!item?.id || togglingId) return;
+  const handleToggleVisibility = (item: any) => {
+    if (!item?.id) return;
     const currentlyVisible = isProductVisible(item);
     const nextActive = !currentlyVisible;
 
-    setTogglingId(String(item.id));
-    try {
-      const { error } = await supabase
-        .from("products")
-        .update({
-          is_active: nextActive,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", item.id);
+    // Optimistic UI update tanpa loading
+    setProducts((prev) =>
+      prev.map((p: any) =>
+        p.id === item.id ? { ...p, is_active: nextActive } : p
+      )
+    );
 
-      if (error) {
-        throw new Error(error.message);
-      }
+    setSuccessMsg(
+      nextActive
+        ? `Produk "${item.name}" kembali ditampilkan di katalog.`
+        : `Produk "${item.name}" disembunyikan dari katalog pengunjung.`
+    );
+    setTimeout(() => setSuccessMsg(""), 3500);
 
-      setProducts((prev) =>
-        prev.map((p: any) =>
-          p.id === item.id ? { ...p, is_active: nextActive } : p
-        )
-      );
-
-      setSuccessMsg(
-        nextActive
-          ? `Produk "${item.name}" kembali ditampilkan di katalog.`
-          : `Produk "${item.name}" disembunyikan dari katalog pengunjung.`
-      );
-      setTimeout(() => setSuccessMsg(""), 3500);
-    } catch (err: any) {
-      alert(
-        "Gagal mengubah status tampil produk: " +
-          (err?.message || "Terjadi kesalahan.")
-      );
-    } finally {
-      setTogglingId(null);
-    }
+    supabase
+      .from("products")
+      .update({
+        is_active: nextActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", item.id)
+      .then(({ error }) => {
+        if (error) {
+          // Rollback jika gagal
+          setProducts((prev) =>
+            prev.map((p: any) =>
+              p.id === item.id ? { ...p, is_active: currentlyVisible } : p
+            )
+          );
+          alert("Gagal mengubah status tampil produk: " + error.message);
+        }
+      });
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (!id) {
       alert("ID produk tidak valid.");
       return;
@@ -323,22 +319,24 @@ export default function AdminProdukPage() {
       return;
     }
 
-    try {
-      const res = await fetch(
-        `/api/products?id=${encodeURIComponent(id)}`,
-        { method: "DELETE" }
-      );
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || "Gagal menghapus produk.");
-      }
+    const previousProducts = products;
 
-      setSuccessMsg(`Produk (${id}) telah dihapus dari katalog etalase.`);
-      setTimeout(() => setSuccessMsg(""), 3500);
-      fetchProducts();
-    } catch (err: any) {
-      alert("Maaf, produk belum berhasil dihapus: " + err.message);
-    }
+    // Optimistic UI delete tanpa loading
+    setProducts((prev) => prev.filter((p: any) => String(p.id) !== String(id)));
+    setSuccessMsg(`Produk (${id}) telah dihapus dari katalog etalase.`);
+    setTimeout(() => setSuccessMsg(""), 3500);
+
+    fetch(`/api/products?id=${encodeURIComponent(id)}`, { method: "DELETE" })
+      .then(async (res) => {
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || "Gagal menghapus produk.");
+        }
+      })
+      .catch((err: any) => {
+        setProducts(previousProducts);
+        alert("Maaf, produk belum berhasil dihapus: " + err.message);
+      });
   };
 
   const hiddenCount = products.filter(
@@ -593,7 +591,6 @@ export default function AdminProdukPage() {
             <div className="md:hidden divide-y divide-[#E6D7BE]">
               {currentProducts.map((item: any) => {
                 const visible = isProductVisible(item);
-                const isToggling = togglingId === String(item.id);
                 const variantStats = getVariantStats(item);
                 const bestSeller = isProductBestSeller(item);
                 const bestSellerReason = getBestSellerReason(item);
@@ -712,28 +709,18 @@ export default function AdminProdukPage() {
                     <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={isToggling}
                         onClick={() => handleToggleVisibility(item)}
-                        className={`min-h-11 px-2.5 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                        className={`min-h-11 px-2.5 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                           visible
                             ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
                             : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
                         }`}
                       >
-                        {isToggling ? (
-                          <FontAwesomeIcon
-                            icon={faSpinner}
-                            className="w-3.5 h-3.5 animate-spin"
-                          />
-                        ) : (
-                          <>
-                            <FontAwesomeIcon
-                              icon={visible ? faEyeSlash : faEye}
-                              className="w-3.5 h-3.5 shrink-0"
-                            />
-                            <span>{visible ? "Sembunyi" : "Tampil"}</span>
-                          </>
-                        )}
+                        <FontAwesomeIcon
+                          icon={visible ? faEyeSlash : faEye}
+                          className="w-3.5 h-3.5 shrink-0"
+                        />
+                        <span>{visible ? "Sembunyi" : "Tampil"}</span>
                       </button>
                       <button
                         type="button"
@@ -781,7 +768,6 @@ export default function AdminProdukPage() {
                 <tbody className="divide-y divide-[#E6D7BE]/70 text-xs sm:text-sm">
                   {currentProducts.map((item: any) => {
                     const visible = isProductVisible(item);
-                    const isToggling = togglingId === String(item.id);
                     const variantStats = getVariantStats(item);
                     const bestSeller = isProductBestSeller(item);
                     const bestSellerReason = getBestSellerReason(item);
@@ -915,35 +901,25 @@ export default function AdminProdukPage() {
                           <div className="inline-flex items-center justify-center gap-2 flex-wrap">
                             <button
                               type="button"
-                              disabled={isToggling}
                               onClick={() => handleToggleVisibility(item)}
                               title={
                                 visible
                                   ? "Sembunyikan produk utama ini dari katalog"
                                   : "Tampilkan kembali produk utama ini di katalog"
                               }
-                              className={`min-h-11 px-3 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                              className={`min-h-11 px-3 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
                                 visible
                                   ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
                                   : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
                               }`}
                             >
-                              {isToggling ? (
-                                <FontAwesomeIcon
-                                  icon={faSpinner}
-                                  className="w-3.5 h-3.5 animate-spin"
-                                />
-                              ) : (
-                                <>
-                                  <FontAwesomeIcon
-                                    icon={visible ? faEyeSlash : faEye}
-                                    className="w-3.5 h-3.5 shrink-0"
-                                  />
-                                  <span>
-                                    {visible ? "Sembunyikan" : "Tampilkan"}
-                                  </span>
-                                </>
-                              )}
+                              <FontAwesomeIcon
+                                icon={visible ? faEyeSlash : faEye}
+                                className="w-3.5 h-3.5 shrink-0"
+                              />
+                              <span>
+                                {visible ? "Sembunyikan" : "Tampilkan"}
+                              </span>
                             </button>
                             <button
                               type="button"

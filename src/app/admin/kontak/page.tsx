@@ -471,7 +471,6 @@ export default function AdminKontakPage() {
   const [extraContacts, setExtraContacts] = useState<ExtraContact[]>([]);
   const [faqItems, setFaqItems] = useState<FaqItem[]>(DEFAULT_FAQ_ITEMS);
   const [loading, setLoading] = useState<boolean>(true);
-  const [savingSection, setSavingSection] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<StatusMessage>({
     type: "",
     text: "",
@@ -798,48 +797,44 @@ export default function AdminKontakPage() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSaveSection = async (
+  // Simpan instan tanpa loading/spinner
+  const handleSaveSection = (
     sectionName: string,
     payload: Record<string, unknown>
   ) => {
-    setSavingSection(sectionName);
-    setStatusMsg({ type: "", text: "" });
+    setStatusMsg({
+      type: "success",
+      text: `Data ${sectionName} berhasil disimpan!`,
+    });
 
-    try {
-      const { error } = await supabase.from("contacts").upsert({
+    supabase
+      .from("contacts")
+      .upsert({
         id: "informasi_utama",
         ...payload,
         updated_at: new Date().toISOString(),
+      })
+      .then(({ error }) => {
+        if (error) {
+          setStatusMsg({
+            type: "error",
+            text: error.message || `Gagal menyimpan data ${sectionName}.`,
+          });
+        }
       });
-
-      if (error) throw error;
-
-      setStatusMsg({
-        type: "success",
-        text: `Data ${sectionName} berhasil disimpan!`,
-      });
-    } catch (err: unknown) {
-      setStatusMsg({
-        type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : `Gagal menyimpan data ${sectionName}.`,
-      });
-    } finally {
-      setSavingSection("");
-    }
   };
 
-  const handleClearSection = async (
+  // Hapus/kosongkan instan tanpa loading/spinner
+  const handleClearSection = (
     sectionName: string,
     emptyFields: Partial<ContactForm>
   ) => {
     if (!confirm(`Kosongkan data ${sectionName}?`)) return;
     setForm((prev) => ({ ...prev, ...emptyFields }));
-    await handleSaveSection(sectionName, emptyFields);
+    handleSaveSection(sectionName, emptyFields);
   };
 
+  // Tambah kontak instan
   const handleAddContactCard = (e?: React.MouseEvent<HTMLButtonElement>) => {
     e?.preventDefault();
     setStatusMsg({ type: "", text: "" });
@@ -864,7 +859,8 @@ export default function AdminKontakPage() {
     );
   };
 
-  const handleSaveExtraContact = async (item: ExtraContact) => {
+  // Simpan kontak tambahan instan tanpa loading/spinner
+  const handleSaveExtraContact = (item: ExtraContact) => {
     const nextList: ExtraContact[] = extraContacts.map((entry) =>
       entry.id === item.id
         ? {
@@ -877,7 +873,7 @@ export default function AdminKontakPage() {
         : entry
     );
     setExtraContacts(nextList);
-    await handleSaveSection(
+    handleSaveSection(
       `Kontak (${(item.label || "").trim() || "Tambahan"})`,
       {
         extra_contacts: nextList,
@@ -885,11 +881,12 @@ export default function AdminKontakPage() {
     );
   };
 
-  const handleRemoveExtraContact = async (id: string) => {
+  // Hapus kontak tambahan instan tanpa loading/spinner
+  const handleRemoveExtraContact = (id: string) => {
     if (!confirm("Hapus kartu kontak tambahan ini?")) return;
     const nextList = extraContacts.filter((item) => item.id !== id);
     setExtraContacts(nextList);
-    await handleSaveSection("Kontak Tambahan", {
+    handleSaveSection("Kontak Tambahan", {
       extra_contacts: nextList,
     });
   };
@@ -910,6 +907,7 @@ export default function AdminKontakPage() {
     );
   };
 
+  // Tambah pertanyaan baru instan
   const handleAddFaq = () => {
     setFaqItems((prev) => [
       ...prev,
@@ -917,51 +915,50 @@ export default function AdminKontakPage() {
     ]);
   };
 
+  // Hapus pertanyaan instan
   const handleRemoveFaq = (index: number) => {
     setFaqItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSaveAllFaqs = async () => {
-    setSavingSection("FAQ");
-    setStatusMsg({ type: "", text: "" });
+  // Simpan seluruh perubahan FAQ instan tanpa loading/spinner
+  const handleSaveAllFaqs = () => {
+    const cleanedFaqs = faqItems.filter(
+      (item) => item.question.trim() !== "" || item.answer.trim() !== ""
+    );
 
-    try {
-      const cleanedFaqs = faqItems.filter(
-        (item) => item.question.trim() !== "" || item.answer.trim() !== ""
-      );
+    setStatusMsg({
+      type: "success",
+      text: "Seluruh perubahan FAQ berhasil disimpan!",
+    });
 
-      await supabase
-        .from("faqs")
-        .delete()
-        .neq("id", "00000000-0000-0000-0000-000000000000");
+    (async () => {
+      try {
+        await supabase
+          .from("faqs")
+          .delete()
+          .neq("id", "00000000-0000-0000-0000-000000000000");
 
-      if (cleanedFaqs.length > 0) {
-        const { error } = await supabase.from("faqs").insert(
-          cleanedFaqs.map((item) => ({
-            question: item.question.trim(),
-            question_en: (item.question_en || "").trim(),
-            answer: item.answer.trim(),
-            answer_en: (item.answer_en || "").trim(),
-          }))
-        );
-        if (error) throw error;
+        if (cleanedFaqs.length > 0) {
+          const { error } = await supabase.from("faqs").insert(
+            cleanedFaqs.map((item) => ({
+              question: item.question.trim(),
+              question_en: (item.question_en || "").trim(),
+              answer: item.answer.trim(),
+              answer_en: (item.answer_en || "").trim(),
+            }))
+          );
+          if (error) throw error;
+        }
+      } catch (err: unknown) {
+        setStatusMsg({
+          type: "error",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Gagal menyimpan daftar FAQ.",
+        });
       }
-
-      setStatusMsg({
-        type: "success",
-        text: "Seluruh perubahan FAQ berhasil disimpan!",
-      });
-    } catch (err: unknown) {
-      setStatusMsg({
-        type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Gagal menyimpan daftar FAQ.",
-      });
-    } finally {
-      setSavingSection("");
-    }
+    })();
   };
 
   if (loading) {
@@ -1072,20 +1069,15 @@ export default function AdminKontakPage() {
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={savingSection === "WhatsApp"}
                 onClick={() =>
                   handleSaveSection("WhatsApp", {
                     whatsapp1: form.whatsapp1,
                     whatsapp2: form.whatsapp2,
                   })
                 }
-                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors"
               >
-                {savingSection === "WhatsApp" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                )}
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 <span>Simpan</span>
               </button>
 
@@ -1133,19 +1125,14 @@ export default function AdminKontakPage() {
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={savingSection === "Instagram"}
                 onClick={() =>
                   handleSaveSection("Instagram", {
                     instagram: form.instagram,
                   })
                 }
-                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors"
               >
-                {savingSection === "Instagram" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                )}
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 <span>Simpan</span>
               </button>
 
@@ -1190,19 +1177,14 @@ export default function AdminKontakPage() {
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={savingSection === "TikTok Shop"}
                 onClick={() =>
                   handleSaveSection("TikTok Shop", {
                     tiktok: form.tiktok,
                   })
                 }
-                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors"
               >
-                {savingSection === "TikTok Shop" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                )}
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 <span>Simpan</span>
               </button>
 
@@ -1263,7 +1245,6 @@ export default function AdminKontakPage() {
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={savingSection === "Jam Operasional"}
                 onClick={() =>
                   handleSaveSection("Jam Operasional", {
                     jam_operasional_senin_sabtu:
@@ -1271,13 +1252,9 @@ export default function AdminKontakPage() {
                     jam_operasional_minggu: form.jam_operasional_minggu,
                   })
                 }
-                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors"
               >
-                {savingSection === "Jam Operasional" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                )}
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 <span>Simpan</span>
               </button>
 
@@ -1299,7 +1276,6 @@ export default function AdminKontakPage() {
 
           {/* CARD KONTAK TAMBAHAN KOSONG / BARU */}
           {extraContacts.map((item) => {
-            const saveKey = `Kontak (${(item.label || "").trim() || "Tambahan"})`;
             return (
               <div
                 key={item.id}
@@ -1340,15 +1316,10 @@ export default function AdminKontakPage() {
                 <div className="flex items-center gap-2.5 pt-2">
                   <button
                     type="button"
-                    disabled={savingSection === saveKey}
                     onClick={() => handleSaveExtraContact(item)}
-                    className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+                    className="flex-1 min-w-0 min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] py-2.5 px-4 rounded-xl text-[11px] cursor-pointer transition-colors"
                   >
-                    {savingSection === saveKey ? (
-                      <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                    ) : (
-                      <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                    )}
+                    <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                     <span>Simpan</span>
                   </button>
 
@@ -1388,19 +1359,14 @@ export default function AdminKontakPage() {
             <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
               <button
                 type="button"
-                disabled={savingSection === "Alamat"}
                 onClick={() =>
                   handleSaveSection("Alamat", {
                     alamat: form.alamat,
                   })
                 }
-                className="flex-1 sm:flex-initial min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-5 sm:px-6 py-3 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50"
+                className="flex-1 sm:flex-initial min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-5 sm:px-6 py-3 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors"
               >
-                {savingSection === "Alamat" ? (
-                  <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-                ) : (
-                  <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                )}
+                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
                 <span>Simpan Alamat</span>
               </button>
 
@@ -1568,20 +1534,11 @@ export default function AdminKontakPage() {
           <div className="pt-2 flex justify-stretch sm:justify-end">
             <button
               type="button"
-              disabled={savingSection === "FAQ"}
               onClick={handleSaveAllFaqs}
-              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] cursor-pointer transition-colors disabled:opacity-50"
+              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] cursor-pointer transition-colors"
             >
-              {savingSection === "FAQ" ? (
-                <IconSpinnerRing className="w-4 h-4 text-amber-200 shrink-0" />
-              ) : (
-                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-              )}
-              <span>
-                {savingSection === "FAQ"
-                  ? "Menyimpan..."
-                  : "Simpan Seluruh Perubahan FAQ"}
-              </span>
+              <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
+              <span>Simpan Seluruh Perubahan FAQ</span>
             </button>
           </div>
         </div>

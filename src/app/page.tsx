@@ -91,7 +91,6 @@ function cleanText(val: unknown, fallback: string): string {
 function readCachedStoreSettings(): StoreSettingsRecord | null {
   if (typeof window === "undefined") return null;
   try {
-    // Hapus cache v1 lama yang menyimpan path 404
     window.localStorage.removeItem("surya_snack_store_settings_v1");
     const raw = window.localStorage.getItem(STORE_SETTINGS_CACHE_KEY);
     if (!raw) return null;
@@ -118,6 +117,9 @@ function extractDriveFileId(url: string): string | null {
   const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (lh3Match?.[1]) return lh3Match[1];
 
+  const apiMatch = url.match(/\/api\/images\/([a-zA-Z0-9_-]+)/);
+  if (apiMatch?.[1]) return apiMatch[1];
+
   const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (
     (url.includes("drive.google.com") || url.includes("googleusercontent.com")) &&
@@ -140,12 +142,11 @@ function buildImageCandidates(
     if (trimmed) {
       const driveId = extractDriveFileId(trimmed);
       if (driveId) {
-        // Urutan URL Google Drive yang paling stabil ditampilkan di <img>
+        candidates.push(`/api/images/${driveId}`);
         candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
         candidates.push(
           `https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`
         );
-        candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
       } else if (
         trimmed.startsWith("http://") ||
         trimmed.startsWith("https://") ||
@@ -153,7 +154,6 @@ function buildImageCandidates(
       ) {
         candidates.push(trimmed);
       } else if (trimmed.startsWith("/")) {
-        // Hindari path lama yang sudah diketahui 404
         if (
           !trimmed.endsWith("/hero-branding.jpg") &&
           !trimmed.endsWith("/heritage-branding.jpg")
