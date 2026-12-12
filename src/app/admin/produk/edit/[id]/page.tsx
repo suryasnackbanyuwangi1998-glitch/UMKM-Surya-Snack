@@ -197,6 +197,7 @@ export default function EditProdukPage() {
   const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
 
   const [loadingData, setLoadingData] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -465,6 +466,10 @@ export default function EditProdukPage() {
         : value;
     updated[index] = { ...updated[index], [field]: nextValue };
     setVariants(updated);
+
+    if (field === "is_popular" && Boolean(value)) {
+      setIsPopular(true);
+    }
   };
 
   // Langsung tampilkan pratinjau varian tanpa menunggu proses kompresi
@@ -505,8 +510,14 @@ export default function EditProdukPage() {
     return data.imageUrl;
   };
 
-  const handleUpdateProduct = (e: React.FormEvent) => {
+  const handleUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
+    setSaving(true);
+
+    const resolvedPopular =
+      Boolean(isPopular) || variants.some((v) => Boolean(v.is_popular));
 
     const snapshot = {
       id,
@@ -523,107 +534,101 @@ export default function EditProdukPage() {
       ingredients,
       packagingStandard,
       keyFeatures,
-      isPopular,
+      isPopular: resolvedPopular,
       isActive,
       mainFile: imageFile,
       fallbackMainImageUrl: existingImageUrl || "",
       variantList: variants.map((v) => ({ ...v })),
     };
 
-    setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
-    router.push("/admin/produk");
+    try {
+      const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
+        snapshot.mainFile
+          ? uploadToGoogleDrive(snapshot.mainFile)
+          : Promise.resolve(snapshot.fallbackMainImageUrl),
+        Promise.all(
+          snapshot.variantList.map((v) =>
+            v.imageFile
+              ? uploadToGoogleDrive(v.imageFile)
+              : Promise.resolve(null)
+          )
+        ),
+      ]);
 
-    (async () => {
-      try {
-        const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
-          snapshot.mainFile
-            ? uploadToGoogleDrive(snapshot.mainFile)
-            : Promise.resolve(snapshot.fallbackMainImageUrl),
-          Promise.all(
-            snapshot.variantList.map((v) =>
-              v.imageFile
-                ? uploadToGoogleDrive(v.imageFile)
-                : Promise.resolve(null)
-            )
-          ),
-        ]);
+      const processedVariants = snapshot.variantList.map((v, idx) => {
+        const uploadedUrl = uploadedVariantUrls[idx];
+        const fallbackUrl = v.image_url?.startsWith("blob:")
+          ? ""
+          : v.image_url || "";
+        const variantImgUrl = uploadedUrl || fallbackUrl;
 
-        const processedVariants = snapshot.variantList.map((v, idx) => {
-          const uploadedUrl = uploadedVariantUrls[idx];
-          const fallbackUrl = v.image_url?.startsWith("blob:")
-            ? ""
-            : v.image_url || "";
-          const variantImgUrl = uploadedUrl || fallbackUrl;
+        const variantBestSeller = Boolean(v.is_best_seller);
+        const variantReason = (v.best_seller_reason || "").trim();
+        const exactVariantPrice = parseExactInteger(v.price);
+        const exactVariantStock = parseExactInteger(v.stock);
+        const variantActive = v.is_active === false ? false : true;
 
-          const variantBestSeller = Boolean(v.is_best_seller);
-          const variantReason = (v.best_seller_reason || "").trim();
-          const exactVariantPrice = parseExactInteger(v.price);
-          const exactVariantStock = parseExactInteger(v.stock);
-          const variantActive = v.is_active === false ? false : true;
+        return {
+          ...(v.id !== undefined ? { id: v.id } : {}),
+          name: v.name,
+          price: exactVariantPrice,
+          stock: exactVariantStock,
+          weight: v.weight || "250 gram",
+          origin: v.origin || "Banyuwangi",
+          image_url: variantImgUrl,
+          description: v.description || "",
+          ingredients: v.ingredients || "",
+          key_features: v.key_features || "",
+          packaging_standard: v.packaging_standard || "",
+          is_popular: Boolean(v.is_popular),
+          is_best_seller: variantBestSeller,
+          isBestSeller: variantBestSeller,
+          best_seller_reason: variantReason,
+          bestSellerReason: variantReason,
+          is_active: variantActive,
+          isActive: variantActive,
+        };
+      });
 
-          return {
-            ...(v.id !== undefined ? { id: v.id } : {}),
-            name: v.name,
-            price: exactVariantPrice,
-            stock: exactVariantStock,
-            weight: v.weight || "250 gram",
-            origin: v.origin || "Banyuwangi",
-            image_url: variantImgUrl,
-            description: v.description || "",
-            ingredients: v.ingredients || "",
-            key_features: v.key_features || "",
-            packaging_standard: v.packaging_standard || "",
-            is_popular: Boolean(v.is_popular),
-            is_best_seller: variantBestSeller,
-            isBestSeller: variantBestSeller,
-            best_seller_reason: variantReason,
-            bestSellerReason: variantReason,
-            is_active: variantActive,
-            isActive: variantActive,
-          };
-        });
+      const formData = new FormData();
+      formData.append("id", snapshot.id);
+      formData.append("name", snapshot.name);
+      formData.append("price", String(snapshot.price));
+      formData.append("category", snapshot.category);
+      formData.append("weight", snapshot.weight);
+      formData.append("origin", snapshot.origin);
+      formData.append("stock", String(snapshot.stock));
+      formData.append("badge", snapshot.badge);
+      formData.append("is_best_seller", String(snapshot.isBestSeller));
+      formData.append("isBestSeller", String(snapshot.isBestSeller));
+      formData.append("best_seller_reason", snapshot.bestSellerReason);
+      formData.append("bestSellerReason", snapshot.bestSellerReason);
+      formData.append("description", snapshot.description);
+      formData.append("ingredients", snapshot.ingredients);
+      formData.append("packaging_standard", snapshot.packagingStandard);
+      formData.append("key_features", snapshot.keyFeatures);
+      formData.append("is_popular", String(snapshot.isPopular));
+      formData.append("isActive", String(snapshot.isActive));
+      formData.append("is_active", String(snapshot.isActive));
+      formData.append("image_url", finalImageUrl);
+      formData.append("variants", JSON.stringify(processedVariants));
 
-        const formData = new FormData();
-        formData.append("id", snapshot.id);
-        formData.append("name", snapshot.name);
-        formData.append("price", String(snapshot.price));
-        formData.append("category", snapshot.category);
-        formData.append("weight", snapshot.weight);
-        formData.append("origin", snapshot.origin);
-        formData.append("stock", String(snapshot.stock));
-        formData.append("badge", snapshot.badge);
-        formData.append("is_best_seller", String(snapshot.isBestSeller));
-        formData.append("isBestSeller", String(snapshot.isBestSeller));
-        formData.append("best_seller_reason", snapshot.bestSellerReason);
-        formData.append("bestSellerReason", snapshot.bestSellerReason);
-        formData.append("description", snapshot.description);
-        formData.append("ingredients", snapshot.ingredients);
-        formData.append("packaging_standard", snapshot.packagingStandard);
-        formData.append("key_features", snapshot.keyFeatures);
-        formData.append("is_popular", String(snapshot.isPopular));
-        formData.append("isActive", String(snapshot.isActive));
-        formData.append("is_active", String(snapshot.isActive));
-        formData.append("image_url", finalImageUrl);
-        formData.append("variants", JSON.stringify(processedVariants));
-
-        const res = await fetchWithTimeout("/api/products", {
-          method: "PUT",
-          body: formData,
-        });
-        const result = await res.json().catch(() => ({}));
-        if (!res.ok || !result.success) {
-          console.error(
-            "Gagal memperbarui produk:",
-            result.message || "Gagal memperbarui produk."
-          );
-        }
-      } catch (err: any) {
-        console.error(
-          "Kendala latar belakang saat memperbarui produk:",
-          err?.message || err
-        );
+      const res = await fetchWithTimeout("/api/products", {
+        method: "PUT",
+        body: formData,
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Gagal memperbarui produk.");
       }
-    })();
+
+      setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
+      router.push("/admin/produk");
+    } catch (err: any) {
+      alert("Gagal memperbarui produk: " + (err?.message || err));
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loadingData) {
@@ -1354,13 +1359,14 @@ export default function EditProdukPage() {
           </Link>
           <button
             type="submit"
-            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer transition"
+            disabled={saving}
+            className="flex-1 bg-[#4A0810] hover:bg-[#36050B] text-amber-100 font-bold py-3.5 rounded-xl text-xs uppercase tracking-[0.12em] shadow-sm border border-amber-300/20 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
           >
             <FontAwesomeIcon
               icon={faFloppyDisk}
               className="w-4 h-4 text-amber-300"
             />
-            <span>Perbarui Produk</span>
+            <span>{saving ? "Menyimpan..." : "Perbarui Produk"}</span>
           </button>
         </div>
       </form>

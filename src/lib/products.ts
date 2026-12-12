@@ -29,12 +29,13 @@ export async function getAllProducts(): Promise<Product[]> {
 }
 
 // Ambil produk unggulan untuk halaman utama (featured products) beserta variannya
-export async function getFeaturedProducts(limit: number = 4): Promise<Product[]> {
+export async function getFeaturedProducts(limit: number = 8): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
     .select("*, variants:variant_products(*)")
     .eq("is_active", true)
-    .eq("is_popular", true) // Memfilter produk yang dicentang sebagai unggulan di admin
+    .eq("is_popular", true)
+    .order("created_at", { ascending: false })
     .limit(limit);
 
   if (error) {
@@ -42,7 +43,14 @@ export async function getFeaturedProducts(limit: number = 4): Promise<Product[]>
     return [];
   }
 
-  return data || [];
+  return (data || []).map((item: any) => ({
+    ...item,
+    variants: Array.isArray(item.variants)
+      ? item.variants.filter(
+          (v: any) => v && v.is_active !== false && v.isActive !== false
+        )
+      : [],
+  }));
 }
 
 // Ambil detail produk berdasarkan slug beserta variannya
@@ -51,7 +59,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     .from("products")
     .select("*, variants:variant_products(*)")
     .eq("slug", slug)
-    .maybeSingle(); // Aman dari error "Cannot coerce the result to a single JSON object"[cite: 3]
+    .maybeSingle();
 
   if (error) {
     console.error("Gagal mengambil detail produk:", error.message);

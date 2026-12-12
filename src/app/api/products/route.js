@@ -109,7 +109,11 @@ function formatProductForClient(row) {
     (typeof row.badge === "string" &&
       row.badge.trim().toLowerCase() === "best seller");
 
-  const isFeatured = Boolean(row.is_popular) || Boolean(row.isFeatured);
+  const hasPopularVariant = Array.isArray(row.variants)
+    ? row.variants.some((v) => Boolean(v?.is_popular))
+    : false;
+  const isFeatured =
+    Boolean(row.is_popular) || Boolean(row.isFeatured) || hasPopularVariant;
   const bestSellerReason =
     row.best_seller_reason || row.bestSellerReason || "";
 
@@ -225,22 +229,24 @@ export async function POST(request) {
       formData.get("key_features") ?? formData.get("keyFeatures");
     const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
 
-    const is_popular =
-      formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true";
-    const is_active = parseIsActive(formData);
-
-    const image_url =
-      (formData.get("image_url") || formData.get("image") || "")
-        .toString()
-        .trim() || null;
-
     const variantsRaw = formData.get("variants");
     let variants = [];
     if (variantsRaw) {
       const parsed = JSON.parse(variantsRaw.toString());
       variants = Array.isArray(parsed) ? parsed : [];
     }
+
+    const hasPopularVariant = variants.some((v) => Boolean(v?.is_popular));
+    const is_popular =
+      formData.get("is_popular") === "true" ||
+      formData.get("isFeatured") === "true" ||
+      hasPopularVariant;
+    const is_active = parseIsActive(formData);
+
+    const image_url =
+      (formData.get("image_url") || formData.get("image") || "")
+        .toString()
+        .trim() || null;
 
     const { data: productData, error: productError } = await supabase
       .from("products")
@@ -346,22 +352,24 @@ export async function PUT(request) {
       formData.get("key_features") ?? formData.get("keyFeatures");
     const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
 
-    const is_popular =
-      formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true";
-    const is_active = parseIsActive(formData);
-
-    const image_url =
-      (formData.get("image_url") || formData.get("image") || "")
-        .toString()
-        .trim() || null;
-
     const variantsRaw = formData.get("variants");
     let variants = [];
     if (variantsRaw) {
       const parsed = JSON.parse(variantsRaw.toString());
       variants = Array.isArray(parsed) ? parsed : [];
     }
+
+    const hasPopularVariant = variants.some((v) => Boolean(v?.is_popular));
+    const is_popular =
+      formData.get("is_popular") === "true" ||
+      formData.get("isFeatured") === "true" ||
+      hasPopularVariant;
+    const is_active = parseIsActive(formData);
+
+    const image_url =
+      (formData.get("image_url") || formData.get("image") || "")
+        .toString()
+        .trim() || null;
 
     const newId = await getUniqueProductId(name, oldId);
 
