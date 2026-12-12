@@ -29,28 +29,70 @@ export async function getAllProducts(): Promise<Product[]> {
 }
 
 // Ambil produk unggulan untuk halaman utama (featured products) beserta variannya
-export async function getFeaturedProducts(limit: number = 8): Promise<Product[]> {
+export async function getFeaturedProducts(limit: number = 12): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
     .select("*, variants:variant_products(*)")
     .eq("is_active", true)
-    .eq("is_popular", true)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+    .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Gagal mengambil produk unggulan:", error.message);
     return [];
   }
 
-  return (data || []).map((item: any) => ({
-    ...item,
-    variants: Array.isArray(item.variants)
+  const featuredItems: any[] = [];
+
+  (data || []).forEach((item: any) => {
+    const activeVariants = Array.isArray(item.variants)
       ? item.variants.filter(
           (v: any) => v && v.is_active !== false && v.isActive !== false
         )
-      : [],
-  }));
+      : [];
+
+    if (Boolean(item.is_popular)) {
+      featuredItems.push({
+        ...item,
+        variants: activeVariants,
+      });
+    }
+
+    activeVariants.forEach((variant: any) => {
+      if (Boolean(variant.is_popular)) {
+        const variantName = (variant.name || "").trim();
+        const combinedName = variantName
+          ? `${item.name} - ${variantName}`
+          : item.name;
+
+        featuredItems.push({
+          ...item,
+          id: `${item.id}?variant=${encodeURIComponent(String(variant.id ?? variantName))}`,
+          name: combinedName,
+          price:
+            variant.price !== null && variant.price !== undefined
+              ? variant.price
+              : item.price,
+          stock:
+            variant.stock !== null && variant.stock !== undefined
+              ? variant.stock
+              : item.stock,
+          weight: variant.weight || item.weight,
+          origin: variant.origin || item.origin,
+          image_url: variant.image_url || item.image_url,
+          description: variant.description || item.description,
+          ingredients: variant.ingredients || item.ingredients,
+          key_features: variant.key_features || item.key_features,
+          packaging_standard:
+            variant.packaging_standard || item.packaging_standard,
+          is_popular: true,
+          variants: activeVariants,
+          featuredVariant: variant,
+        });
+      }
+    });
+  });
+
+  return featuredItems.slice(0, limit);
 }
 
 // Ambil detail produk berdasarkan slug beserta variannya

@@ -109,11 +109,7 @@ function formatProductForClient(row) {
     (typeof row.badge === "string" &&
       row.badge.trim().toLowerCase() === "best seller");
 
-  const hasPopularVariant = Array.isArray(row.variants)
-    ? row.variants.some((v) => Boolean(v?.is_popular))
-    : false;
-  const isFeatured =
-    Boolean(row.is_popular) || Boolean(row.isFeatured) || hasPopularVariant;
+  const isFeatured = Boolean(row.is_popular) || Boolean(row.isFeatured);
   const bestSellerReason =
     row.best_seller_reason || row.bestSellerReason || "";
 
@@ -236,11 +232,9 @@ export async function POST(request) {
       variants = Array.isArray(parsed) ? parsed : [];
     }
 
-    const hasPopularVariant = variants.some((v) => Boolean(v?.is_popular));
     const is_popular =
       formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true" ||
-      hasPopularVariant;
+      formData.get("isFeatured") === "true";
     const is_active = parseIsActive(formData);
 
     const image_url =
@@ -359,11 +353,9 @@ export async function PUT(request) {
       variants = Array.isArray(parsed) ? parsed : [];
     }
 
-    const hasPopularVariant = variants.some((v) => Boolean(v?.is_popular));
     const is_popular =
       formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true" ||
-      hasPopularVariant;
+      formData.get("isFeatured") === "true";
     const is_active = parseIsActive(formData);
 
     const image_url =

@@ -215,7 +215,7 @@ export default function AdminDashboardPage() {
 
         const { data: productData } = await supabase
           .from("products")
-          .select("*")
+          .select("*, variants:variant_products(*)")
           .order("created_at", { ascending: false });
 
         if (productData) {
@@ -228,10 +228,45 @@ export default function AdminDashboardPage() {
           );
           setTotalCategories(uniqueCategories.size);
 
-          const onlyFeatured = typedProducts.filter((item) =>
-            Boolean(item.is_popular)
-          );
-          setFeaturedProducts(onlyFeatured);
+          const featuredEntries: AdminProduct[] = [];
+
+          typedProducts.forEach((item) => {
+            if (Boolean(item.is_popular)) {
+              featuredEntries.push({
+                ...item,
+                _entryKey: `product-${item.id}`,
+                _isVariantEntry: false,
+              });
+            }
+
+            if (Array.isArray(item.variants)) {
+              item.variants.forEach((variant: any, vIdx: number) => {
+                if (Boolean(variant?.is_popular)) {
+                  const variantLabel = (variant.name || "").trim();
+                  const displayName = variantLabel
+                    ? `${item.name} - ${variantLabel}`
+                    : item.name;
+
+                  featuredEntries.push({
+                    ...item,
+                    _entryKey: `variant-${variant.id ?? `${item.id}-${vIdx}`}`,
+                    _isVariantEntry: true,
+                    _variantId: variant.id,
+                    _parentProductId: item.id,
+                    name: displayName,
+                    price:
+                      variant.price !== null && variant.price !== undefined
+                        ? variant.price
+                        : item.price,
+                    weight: variant.weight || item.weight,
+                    image_url: variant.image_url || item.image_url,
+                  });
+                }
+              });
+            }
+          });
+
+          setFeaturedProducts(featuredEntries);
         }
 
         const { data: storeData } = await supabase
@@ -260,19 +295,30 @@ export default function AdminDashboardPage() {
   }, []);
 
   const handleRemoveFeatured = async (product: AdminProduct) => {
-    if (!product?.id) return;
-    setRemovingId(String(product.id));
+    const entryKey = String(product._entryKey || product.id || "");
+    if (!entryKey) return;
+    setRemovingId(entryKey);
 
     try {
-      const { error } = await supabase
-        .from("products")
-        .update({ is_popular: false })
-        .eq("id", product.id);
+      if (product._isVariantEntry && product._variantId !== undefined) {
+        const { error } = await supabase
+          .from("variant_products")
+          .update({ is_popular: false })
+          .eq("id", product._variantId);
 
-      if (error) throw error;
+        if (error) throw error;
+      } else {
+        const targetProductId = product._parentProductId || product.id;
+        const { error } = await supabase
+          .from("products")
+          .update({ is_popular: false })
+          .eq("id", targetProductId);
+
+        if (error) throw error;
+      }
 
       setFeaturedProducts((prev) =>
-        prev.filter((item) => item.id !== product.id)
+        prev.filter((item) => String(item._entryKey || item.id) !== entryKey)
       );
 
       setNotification(
@@ -578,7 +624,8 @@ export default function AdminDashboardPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {featuredProducts.map((item) => {
-                const isBusy = removingId === String(item.id);
+                const entryKey = String(item._entryKey || item.id);
+                const isBusy = removingId === entryKey;
                 const imgSrc =
                   item.image_url ||
                   "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
@@ -587,7 +634,7 @@ export default function AdminDashboardPage() {
 
                 return (
                   <div
-                    key={item.id}
+                    key={entryKey}
                     className="p-3 rounded-xl border border-[#E6D7BE] bg-[#FAF7F2] flex items-center justify-between gap-2.5 min-w-0"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">

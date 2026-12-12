@@ -466,10 +466,6 @@ export default function EditProdukPage() {
         : value;
     updated[index] = { ...updated[index], [field]: nextValue };
     setVariants(updated);
-
-    if (field === "is_popular" && Boolean(value)) {
-      setIsPopular(true);
-    }
   };
 
   // Langsung tampilkan pratinjau varian tanpa menunggu proses kompresi
@@ -516,9 +512,6 @@ export default function EditProdukPage() {
 
     setSaving(true);
 
-    const resolvedPopular =
-      Boolean(isPopular) || variants.some((v) => Boolean(v.is_popular));
-
     const snapshot = {
       id,
       name,
@@ -534,7 +527,7 @@ export default function EditProdukPage() {
       ingredients,
       packagingStandard,
       keyFeatures,
-      isPopular: resolvedPopular,
+      isPopular: Boolean(isPopular),
       isActive,
       mainFile: imageFile,
       fallbackMainImageUrl: existingImageUrl || "",
