@@ -242,10 +242,7 @@ export default function AdminDashboardPage() {
             if (Array.isArray(item.variants)) {
               item.variants.forEach((variant: any, vIdx: number) => {
                 if (Boolean(variant?.is_popular)) {
-                  const variantLabel = (variant.name || "").trim();
-                  const displayName = variantLabel
-                    ? `${item.name} - ${variantLabel}`
-                    : item.name;
+                  const variantLabel = (variant.name || "").trim() || item.name;
 
                   featuredEntries.push({
                     ...item,
@@ -253,7 +250,7 @@ export default function AdminDashboardPage() {
                     _isVariantEntry: true,
                     _variantId: variant.id,
                     _parentProductId: item.id,
-                    name: displayName,
+                    name: variantLabel,
                     price:
                       variant.price !== null && variant.price !== undefined
                         ? variant.price

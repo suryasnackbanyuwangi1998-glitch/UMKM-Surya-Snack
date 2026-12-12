@@ -59,15 +59,12 @@ export async function getFeaturedProducts(limit: number = 12): Promise<Product[]
 
     activeVariants.forEach((variant: any) => {
       if (Boolean(variant.is_popular)) {
-        const variantName = (variant.name || "").trim();
-        const combinedName = variantName
-          ? `${item.name} - ${variantName}`
-          : item.name;
+        const variantName = (variant.name || "").trim() || item.name;
 
         featuredItems.push({
           ...item,
           id: `${item.id}?variant=${encodeURIComponent(String(variant.id ?? variantName))}`,
-          name: combinedName,
+          name: variantName,
           price:
             variant.price !== null && variant.price !== undefined
               ? variant.price
