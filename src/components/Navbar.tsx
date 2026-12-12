@@ -12,9 +12,13 @@ import { useStoreContact } from '@/context/ContactProvider';
 import LanguageToggle from '@/components/LanguageToggle';
 import { useLanguage } from '@/context/LanguageContext';
 
-const DEFAULT_LOGO_URL = '/logo.jpeg';
+const DEFAULT_LOGO_URL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='60' fill='%234A0810'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='38' font-weight='800' fill='%23FDE68A'%3ESS%3C/text%3E%3C/svg%3E";
 
 function extractDriveId(url: string): string | null {
+  const apiImageMatch = url.match(/\/api\/images\/([a-zA-Z0-9_-]+)/);
+  if (apiImageMatch?.[1]) return apiImageMatch[1];
+
   const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
   if (lh3Match?.[1]) return lh3Match[1];
 
@@ -35,7 +39,11 @@ function extractDriveId(url: string): string | null {
 function normalizeLogoUrl(url?: string | null): string {
   if (!url || typeof url !== 'string') return DEFAULT_LOGO_URL;
   const trimmed = url.trim();
-  if (!trimmed) return DEFAULT_LOGO_URL;
+  if (!trimmed || trimmed === '/logo.jpeg') return DEFAULT_LOGO_URL;
+
+  if (trimmed.startsWith('/api/images/')) {
+    return trimmed;
+  }
 
   const driveId = extractDriveId(trimmed);
   if (driveId) {
@@ -45,7 +53,8 @@ function normalizeLogoUrl(url?: string | null): string {
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
-    trimmed.startsWith('/')
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('data:')
   ) {
     return trimmed;
   }
@@ -176,7 +185,7 @@ export default function Navbar(): React.ReactElement {
       return;
     }
 
-    if (img.src !== window.location.origin + DEFAULT_LOGO_URL) {
+    if (img.src !== DEFAULT_LOGO_URL) {
       img.src = DEFAULT_LOGO_URL;
     }
   };

@@ -13,10 +13,56 @@ oauth2Client.setCredentials({
 
 const drive = google.drive({ version: "v3", auth: oauth2Client });
 
-export async function uploadFileToDrive(fileBuffer, fileName, mimeType) {
+function escapeDriveQueryValue(value = "") {
+  return String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
+async function resolveTargetFolderId(folderName = "") {
+  const baseFolderId = process.env.GOOGLE_FOLDER_ID?.trim() || "";
+  const cleanSubfolder = String(folderName || "").trim();
+
+  if (!cleanSubfolder) {
+    return baseFolderId || undefined;
+  }
+
+  const escapedName = escapeDriveQueryValue(cleanSubfolder);
+  const parentClause = baseFolderId
+    ? `'${escapeDriveQueryValue(baseFolderId)}' in parents and `
+    : "";
+
+  const searchRes = await drive.files.list({
+    q: `${parentClause}name = '${escapedName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: "files(id, name)",
+    spaces: "drive",
+    pageSize: 1,
+  });
+
+  const existingFolderId = searchRes.data.files?.[0]?.id;
+  if (existingFolderId) {
+    return existingFolderId;
+  }
+
+  const createRes = await drive.files.create({
+    requestBody: {
+      name: cleanSubfolder,
+      mimeType: "application/vnd.google-apps.folder",
+      parents: baseFolderId ? [baseFolderId] : undefined,
+    },
+    fields: "id",
+  });
+
+  return createRes.data.id || baseFolderId || undefined;
+}
+
+export async function uploadFileToDrive(
+  fileBuffer,
+  fileName,
+  mimeType,
+  folderName = ""
+) {
   try {
     const bufferStream = Readable.from(fileBuffer);
-    const targetFolderId = process.env.GOOGLE_FOLDER_ID?.trim();
+    const targetFolderId = await resolveTargetFolderId(folderName);
 
     const response = await drive.files.create({
       requestBody: {
