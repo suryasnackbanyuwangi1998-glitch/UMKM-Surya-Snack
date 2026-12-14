@@ -39,6 +39,11 @@ export interface ProductVariantItem {
   key_features_en?: string | string[] | null;
   packaging_standard?: string | null;
   packaging_standard_en?: string | null;
+  is_best_seller?: boolean | null;
+  isBestSeller?: boolean | null;
+  best_seller_reason?: string | null;
+  bestSellerReason?: string | null;
+  best_seller_reason_en?: string | null;
 }
 
 export interface ProductDetailData {
@@ -545,28 +550,49 @@ export default function ProductDetailClient({
 
   const t = labels[lang as 'id' | 'en'] || labels.id;
 
-  const isBestSeller =
+  const baseProductName = resolveExactName(product.name, product.name_en);
+
+  const getVariantDisplayName = (variant: ProductVariantItem): string =>
+    resolveExactName(variant.name, variant.name_en);
+
+  const activeVariantDisplayName = activeVariant
+    ? getVariantDisplayName(activeVariant)
+    : '';
+
+  // Nama pada judul utama mengikuti varian yang dipilih di semua produk
+  const activeProductName = activeVariant
+    ? activeVariantDisplayName
+    : baseProductName;
+
+  const isProductBestSeller =
     Boolean(product.is_best_seller) ||
     Boolean(product.isBestSeller) ||
     (typeof product.badge === 'string' &&
       product.badge.trim().toLowerCase() === 'best seller');
 
+  const isVariantBestSeller = Boolean(
+    activeVariant?.is_best_seller ?? activeVariant?.isBestSeller
+  );
+
+  const isBestSeller = activeVariant
+    ? isVariantBestSeller || isProductBestSeller
+    : isProductBestSeller;
+
   const rawBestSellerReason =
-    product.best_seller_reason || product.bestSellerReason || '';
+    (activeVariant?.best_seller_reason || activeVariant?.bestSellerReason) ||
+    (product.best_seller_reason || product.bestSellerReason || '');
+
+  const rawBestSellerReasonEn =
+    activeVariant?.best_seller_reason_en || product.best_seller_reason_en;
 
   const activeBestSellerReason = isBestSeller
     ? resolveParagraphBlock(
         rawBestSellerReason,
-        product.best_seller_reason_en,
+        rawBestSellerReasonEn,
         '',
         ''
       )
     : '';
-
-  const getVariantDisplayName = (variant: ProductVariantItem): string =>
-    resolveExactName(variant.name, variant.name_en);
-
-  const activeProductName = resolveExactName(product.name, product.name_en);
 
   const activeBadge = resolveText(
     product.badge || (isBestSeller ? 'Best Seller' : ''),
@@ -574,10 +600,6 @@ export default function ProductDetailClient({
     isBestSeller ? 'Best Seller' : '',
     isBestSeller ? 'Best Seller' : ''
   );
-
-  const activeVariantDisplayName = activeVariant
-    ? getVariantDisplayName(activeVariant)
-    : '';
 
   const getTranslatedCategory = (cat?: string | null): string => {
     if (!cat) return '';
@@ -725,9 +747,10 @@ export default function ProductDetailClient({
 
   const handleAskWhatsApp = (targetPhone: string) => {
     const cleanPhone = formatWaNumber(targetPhone || waNumbers.wa1);
-    const variantInfo = activeVariant
-      ? ` (${t.variantLabel} ${activeVariantDisplayName})`
-      : '';
+    const variantInfo =
+      activeVariant && activeVariantDisplayName !== baseProductName
+        ? ` (${t.variantLabel} ${activeVariantDisplayName})`
+        : '';
     const text =
       lang === 'en'
         ? `Hello Admin Surya Snack, I would like to ask about *${activeProductName}${variantInfo}* (${formatRupiah(currentPrice)}). Thank you!`
