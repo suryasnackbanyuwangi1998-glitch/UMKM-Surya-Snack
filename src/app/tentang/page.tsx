@@ -19,6 +19,8 @@ import {
   faQuoteLeft,
   faCircleCheck,
   faStore,
+  faMagnifyingGlassPlus,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { supabase } from '@/lib/supabase';
 import { getWaLink } from '@/lib/contacts';
@@ -60,12 +62,31 @@ function pickText(
   return cleanId || cleanEn || fallback;
 }
 
+function normalizeImageSrc(raw?: unknown): string {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  const clean = raw.trim();
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    return clean;
+  }
+  return clean.startsWith('/') ? clean : `/${clean}`;
+}
+
 export default function TentangKamiPage() {
   const { lang } = useLanguage();
   const [contactData, setContactData] = useState<{ whatsapp1?: string } | null>(
     null
   );
   const [aboutRow, setAboutRow] = useState<AboutRow | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    src: string;
+    title: string;
+  } | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+
+  const markImageBroken = (src: string) => {
+    if (!src) return;
+    setBrokenImages((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -116,6 +137,20 @@ export default function TentangKamiPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!previewDoc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewDoc(null);
+    };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [previewDoc]);
+
   const waHref = getWaLink(
     contactData?.whatsapp1,
     lang === 'en'
@@ -135,6 +170,7 @@ export default function TentangKamiPage() {
         'Konsistensi rasa otentik adalah resep utama kami bertahan hingga hari ini.',
       timelineHeader: 'Perjalanan Waktu',
       timelineTitle: 'Jejak Langkah Surya Snack',
+      viewDocLabel: 'Lihat Sertifikat / Foto',
       visionBadge: 'Visi Utama',
       visionText:
         'Menjadi pusat oleh-oleh khas Banyuwangi terdepan dan terpercaya dengan menjunjung tinggi kualitas rasa tradisional serta kearifan lokal.',
@@ -179,16 +215,19 @@ export default function TentangKamiPage() {
           year: '1998',
           title: 'Awal yang Sederhana',
           desc: 'Surya Snack dirintis sebagai usaha rumahan berskala kecil di bagian belakang rumah.',
+          image_url: '',
         },
         {
           year: '2000',
           title: 'Toko Resmi di Depan Rumah',
           desc: 'Langkah besar diambil dengan membuka toko di bagian depan rumah agar pelanggan lebih mudah datang dan memilih produk secara langsung.',
+          image_url: '',
         },
         {
           year: 'SEKARANG',
           title: 'Tumbuh di Era Digital',
           desc: 'Kini Surya Snack hadir lebih dekat melalui katalog digital, TikTok Shop, dan WhatsApp.',
+          image_url: '',
         },
       ],
       pilarMisi: [
@@ -244,6 +283,7 @@ export default function TentangKamiPage() {
         'Authentic taste consistency is our main recipe for surviving until today.',
       timelineHeader: 'Timeline',
       timelineTitle: 'The Journey of Surya Snack',
+      viewDocLabel: 'View Certificate / Photo',
       visionBadge: 'Core Vision',
       visionText:
         'To be the leading and trusted Banyuwangi souvenir center by upholding traditional taste quality and local wisdom.',
@@ -288,16 +328,19 @@ export default function TentangKamiPage() {
           year: '1998',
           title: 'A Humble Beginning',
           desc: 'Surya Snack started as a small-scale home business in the backyard.',
+          image_url: '',
         },
         {
           year: '2000',
           title: 'Front-House Storefront',
           desc: 'A big step taken by opening a store in front of the house so visitors can browse and shop directly.',
+          image_url: '',
         },
         {
           year: 'NOW',
           title: 'Growing in the Digital Era',
           desc: 'Now Surya Snack is closer through our digital catalog, TikTok Shop, and WhatsApp.',
+          image_url: '',
         },
       ],
       pilarMisi: [
@@ -386,15 +429,11 @@ export default function TentangKamiPage() {
     t.visionText
   );
 
-  const rawImage =
-    typeof aboutRow?.about_image === 'string' && aboutRow.about_image.trim()
-      ? aboutRow.about_image.trim()
+  const rawAboutImage = normalizeImageSrc(aboutRow?.about_image);
+  const aboutImage =
+    rawAboutImage && !brokenImages[rawAboutImage]
+      ? rawAboutImage
       : DEFAULT_ABOUT_IMAGE;
-  const aboutImage = rawImage.startsWith('http')
-    ? rawImage
-    : rawImage.startsWith('/')
-      ? rawImage
-      : `/${rawImage}`;
 
   const tones = ['dark', 'light', 'light', 'amber'];
   const statsList =
@@ -438,7 +477,11 @@ export default function TentangKamiPage() {
             year: '',
             title: '',
             desc: '',
+            image_url: '',
           };
+          const rawTimelineImg =
+            item.image_url ?? item.certificate_image ?? fallback.image_url;
+          const normalized = normalizeImageSrc(rawTimelineImg);
           return {
             year: pickText(
               lang,
@@ -458,9 +501,18 @@ export default function TentangKamiPage() {
               item.desc_en as string | undefined,
               fallback.desc
             ),
+            imageUrl:
+              normalized && !brokenImages[normalized] ? normalized : '',
           };
         })
-      : t.timeline;
+      : t.timeline.map((item) => {
+          const normalized = normalizeImageSrc(item.image_url);
+          return {
+            ...item,
+            imageUrl:
+              normalized && !brokenImages[normalized] ? normalized : '',
+          };
+        });
 
   const pilarIcons = [faLeaf, faAward, faHandshake, faHeart];
   const pilarMisi =
@@ -625,6 +677,9 @@ export default function TentangKamiPage() {
                 fill
                 unoptimized
                 sizes="(max-width: 1024px) 100vw, 40vw"
+                onError={() => {
+                  if (rawAboutImage) markImageBroken(rawAboutImage);
+                }}
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
@@ -666,6 +721,37 @@ export default function TentangKamiPage() {
                     <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#4A0810]/80">
                       {item.desc}
                     </p>
+
+                    {item.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewDoc({
+                            src: item.imageUrl,
+                            title: `${item.year} — ${item.title}`,
+                          })
+                        }
+                        className="group mt-3 inline-flex items-center gap-3 rounded-xl border border-[#4A0810]/20 bg-stone-50/90 p-2 pr-3.5 text-left transition-all hover:border-[#4A0810]/45 hover:bg-white cursor-pointer"
+                      >
+                        <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-[#4A0810]/15 bg-white">
+                          <Image
+                            src={item.imageUrl}
+                            alt={`${item.year} ${item.title}`}
+                            fill
+                            unoptimized
+                            onError={() => markImageBroken(item.imageUrl)}
+                            className="object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4A0810]">
+                          <FontAwesomeIcon
+                            icon={faMagnifyingGlassPlus}
+                            className="h-3.5 w-3.5 text-[#4A0810]/75"
+                          />
+                          <span>{t.viewDocLabel}</span>
+                        </span>
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -803,6 +889,47 @@ export default function TentangKamiPage() {
           </div>
         </section>
       </div>
+
+      {/* LIGHTBOX SERTIFIKAT / FOTO TIMELINE */}
+      {previewDoc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewDoc.title}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs sm:p-8"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <button
+            type="button"
+            aria-label="Tutup pratinjau"
+            onClick={() => setPreviewDoc(null)}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer transition"
+          >
+            <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
+          </button>
+          <div
+            className="relative flex h-[75vh] w-full max-w-4xl flex-col items-center justify-center gap-3"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          >
+            <div className="relative h-full w-full">
+              <Image
+                src={previewDoc.src}
+                alt={previewDoc.title}
+                fill
+                unoptimized
+                onError={() => {
+                  markImageBroken(previewDoc.src);
+                  setPreviewDoc(null);
+                }}
+                className="object-contain"
+              />
+            </div>
+            <p className="text-xs sm:text-sm font-medium text-white/90 text-center">
+              {previewDoc.title}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

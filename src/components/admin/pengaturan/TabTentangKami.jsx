@@ -204,6 +204,7 @@ function extractTranslatedMap(result) {
 
 export default function TabTentangKami({
   form = {},
+  uploadingField = null,
   onChange,
   onBatchChange,
   onUpload,
@@ -791,8 +792,8 @@ export default function TabTentangKami({
           label="Foto Utama Tentang Kami"
           name="about_image"
           value={form.about_image}
-          placeholder="/foto-depan.jpeg atau link gambar Google Drive"
-          uploadingField={null}
+          placeholder="/api/images/... atau link gambar Google Drive"
+          uploadingField={uploadingField}
           onChange={onChange}
           onUpload={onUpload}
         />
@@ -1100,6 +1101,7 @@ export default function TabTentangKami({
                   title_en: "New Milestone",
                   desc: "Deskripsi perjalanan usaha.",
                   desc_en: "Business journey description.",
+                  image_url: "",
                 })
               }
               className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-4 py-2.5 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors w-full sm:w-auto shrink-0"
@@ -1226,6 +1228,21 @@ export default function TabTentangKami({
                     className={CARD_TEXTAREA_EN_CLASS}
                   />
                 </div>
+              </div>
+
+              {/* Foto Sertifikat / Dokumen Pendukung (Opsional, misal Tahun 2000) */}
+              <div className="min-w-0 pt-1">
+                <SettingsImageField
+                  label="Foto Sertifikat / Dokumen Pendukung (Opsional)"
+                  name={`timeline_${idx}_image_url`}
+                  value={item.image_url || ""}
+                  placeholder="/api/images/... atau link gambar sertifikat"
+                  uploadingField={uploadingField}
+                  onChange={(e) =>
+                    onArrayChange("timeline", idx, "image_url", e.target.value)
+                  }
+                  onUpload={onUpload}
+                />
               </div>
             </div>
           ))}

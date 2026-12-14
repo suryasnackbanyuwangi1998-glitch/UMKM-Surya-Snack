@@ -104,7 +104,7 @@ const INITIAL_FORM = {
     "Menjadi pusat oleh-oleh khas Banyuwangi terdepan dan terpercaya dengan menjunjung tinggi kualitas rasa tradisional serta kearifan lokal.",
   vision_text_en:
     "To become the leading and most trusted Banyuwangi souvenir center by upholding traditional taste quality and local wisdom.",
-  about_image: "/foto-depan.jpeg",
+  about_image: "/api/images/1hae_PtfzFIcbUqYvuBW1BPQ3hEGTH8Zs",
   photo_badge: "SEJAK 1998",
   photo_badge_en: "SINCE 1998",
   photo_quote:
@@ -153,6 +153,7 @@ const INITIAL_FORM = {
       title_en: "A Humble Beginning",
       desc: "Surya Snack dirintis sebagai usaha rumahan berskala kecil di bagian belakang rumah.",
       desc_en: "Surya Snack started as a small-scale home business at the back of the house.",
+      image_url: "",
     },
     {
       year: "2000",
@@ -161,6 +162,7 @@ const INITIAL_FORM = {
       title_en: "Official Store & Complete Permits",
       desc: "Langkah besar diambil dengan membuka toko di bagian depan rumah.",
       desc_en: "A major step was taken by opening a shop at the front of the house.",
+      image_url: "",
     },
     {
       year: "SEKARANG",
@@ -169,6 +171,7 @@ const INITIAL_FORM = {
       title_en: "Growing in the Digital Era",
       desc: "Kini Surya Snack melayani pemesanan online dan pengiriman ke berbagai kota.",
       desc_en: "Today Surya Snack serves online orders and shipping to various cities.",
+      image_url: "",
     },
   ],
   pilar_misi: [
@@ -240,11 +243,19 @@ const INITIAL_FORM = {
   login_bg_url: "",
 };
 
+function parseTimelineField(fieldName) {
+  const match = /^timeline_(\d+)_image_url$/.exec(fieldName);
+  if (!match) return null;
+  return Number(match[1]);
+}
+
 const getFolderNameByField = (fieldName) => {
   if (fieldName === "hero_image_url") return "beranda";
   if (fieldName === "heritage_image_url") return "heritage";
   if (fieldName === "catalog_banner_url") return "produk";
-  if (fieldName === "about_image") return "tentang";
+  if (fieldName === "about_image" || parseTimelineField(fieldName) !== null) {
+    return "tentang";
+  }
   if (fieldName === "login_bg_url") return "login";
   return "pengaturan";
 };
@@ -292,7 +303,7 @@ export default function AdminPengaturanPage() {
   const [activeTab, setActiveTab] = useState("login");
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
-  const [uploadingField, setUploadingField] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
 
   useEffect(() => {
@@ -387,7 +398,15 @@ export default function AdminPengaturanPage() {
               Array.isArray(aboutData.timeline) &&
               aboutData.timeline.length > 0
             ) {
-              merged.timeline = aboutData.timeline;
+              merged.timeline = aboutData.timeline.map((item) => ({
+                ...item,
+                image_url:
+                  typeof item?.image_url === "string"
+                    ? item.image_url
+                    : typeof item?.certificate_image === "string"
+                    ? item.certificate_image
+                    : "",
+              }));
             }
             if (
               Array.isArray(aboutData.pilar_misi) &&
@@ -458,10 +477,9 @@ export default function AdminPengaturanPage() {
     });
   }, []);
 
-  const handleImageUpload = async (fieldName, file) => {
+  const handleImageUpload = useCallback(async (fieldName, file) => {
     if (!file) return;
 
-    setUploadingField(fieldName);
     setStatusMsg(null);
 
     try {
@@ -483,14 +501,27 @@ export default function AdminPengaturanPage() {
         );
       }
 
-      setForm((prev) => ({
-        ...prev,
-        [fieldName]: result.imageUrl,
-      }));
+      const timelineIdx = parseTimelineField(fieldName);
+      if (timelineIdx !== null) {
+        setForm((prev) => {
+          const list = Array.isArray(prev.timeline) ? [...prev.timeline] : [];
+          if (!list[timelineIdx]) return prev;
+          list[timelineIdx] = {
+            ...list[timelineIdx],
+            image_url: result.imageUrl,
+          };
+          return { ...prev, timeline: list };
+        });
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          [fieldName]: result.imageUrl,
+        }));
+      }
 
       setStatusMsg({
         type: "success",
-        text: `Gambar berhasil diunggah ke folder Google Drive "${folderName}"! Jangan lupa klik Simpan Perubahan.`,
+        text: `Gambar berhasil diunggah ke folder Google Drive "${folderName}"! Klik Simpan Perubahan untuk menyimpan.`,
       });
     } catch (err) {
       console.error("Upload gambar ke Google Drive gagal:", err);
@@ -498,37 +529,33 @@ export default function AdminPengaturanPage() {
         type: "error",
         text: err?.message || "Gagal mengunggah gambar ke Google Drive.",
       });
-    } finally {
-      setUploadingField(null);
     }
-  };
+  }, []);
 
-  // Simpan instan tanpa loading/spinner
-  const handleSave = (e) => {
-    e.preventDefault();
+  const handleSave = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (saving) return;
 
-    const snapshot = {
-      ...form,
-      stats_items: Array.isArray(form.stats_items)
-        ? form.stats_items.map((item) => ({ ...item }))
-        : form.stats_items,
-      timeline: Array.isArray(form.timeline)
-        ? form.timeline.map((item) => ({ ...item }))
-        : form.timeline,
-      pilar_misi: Array.isArray(form.pilar_misi)
-        ? form.pilar_misi.map((item) => ({ ...item }))
-        : form.pilar_misi,
-      nilai_items: Array.isArray(form.nilai_items)
-        ? form.nilai_items.map((item) => ({ ...item }))
-        : form.nilai_items,
-    };
+      setSaving(true);
+      setStatusMsg(null);
 
-    setStatusMsg({
-      type: "success",
-      text: "Semua pengaturan berhasil disimpan dan langsung diperbarui!",
-    });
+      const snapshot = {
+        ...form,
+        stats_items: Array.isArray(form.stats_items)
+          ? form.stats_items.map((item) => ({ ...item }))
+          : form.stats_items,
+        timeline: Array.isArray(form.timeline)
+          ? form.timeline.map((item) => ({ ...item }))
+          : form.timeline,
+        pilar_misi: Array.isArray(form.pilar_misi)
+          ? form.pilar_misi.map((item) => ({ ...item }))
+          : form.pilar_misi,
+        nilai_items: Array.isArray(form.nilai_items)
+          ? form.nilai_items.map((item) => ({ ...item }))
+          : form.nilai_items,
+      };
 
-    (async () => {
       try {
         const nowIso = new Date().toISOString();
 
@@ -674,21 +701,24 @@ export default function AdminPengaturanPage() {
         }
 
         const anyStrippedEn = Boolean(aboutStrippedEn || storeStrippedEn);
-        if (anyStrippedEn) {
-          setStatusMsg({
-            type: "success",
-            text: "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel Supabase, jadi teks bahasa Indonesia sudah tersimpan aman).",
-          });
-        }
+        setStatusMsg({
+          type: "success",
+          text: anyStrippedEn
+            ? "Tulisan berhasil disimpan! (Catatan: sebagian kolom *_en belum ada di tabel Supabase, jadi teks bahasa Indonesia sudah tersimpan aman)."
+            : "Semua pengaturan berhasil disimpan dan langsung diperbarui!",
+        });
       } catch (err) {
         console.error("Gagal menyimpan pengaturan:", err?.message || err);
         setStatusMsg({
           type: "error",
           text: err?.message || "Terjadi kesalahan saat menyimpan pengaturan.",
         });
+      } finally {
+        setSaving(false);
       }
-    })();
-  };
+    },
+    [form, saving]
+  );
 
   const tabs = [
     { key: "login", label: "Halaman Login" },
@@ -725,13 +755,14 @@ export default function AdminPengaturanPage() {
           <button
             type="submit"
             form="store-settings-form"
-            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
+            disabled={saving}
+            className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer shrink-0"
           >
             <FontAwesomeIcon
               icon={faFloppyDisk}
               className="w-3.5 h-3.5 text-amber-200"
             />
-            <span>Simpan Perubahan</span>
+            <span>{saving ? "Menyimpan..." : "Simpan Perubahan"}</span>
           </button>
         </div>
 
@@ -785,7 +816,7 @@ export default function AdminPengaturanPage() {
           {activeTab === "login" && (
             <TabLogin
               form={form}
-              uploadingField={uploadingField}
+              uploadingField={null}
               onChange={handleChange}
               onBatchChange={handleBatchChange}
               onUpload={handleImageUpload}
@@ -795,7 +826,7 @@ export default function AdminPengaturanPage() {
           {activeTab === "beranda" && (
             <TabBeranda
               form={form}
-              uploadingField={uploadingField}
+              uploadingField={null}
               onChange={handleChange}
               onBatchChange={handleBatchChange}
               onUpload={handleImageUpload}
@@ -805,7 +836,7 @@ export default function AdminPengaturanPage() {
           {activeTab === "produk" && (
             <TabProduk
               form={form}
-              uploadingField={uploadingField}
+              uploadingField={null}
               onChange={handleChange}
               onBatchChange={handleBatchChange}
               onUpload={handleImageUpload}
@@ -815,7 +846,7 @@ export default function AdminPengaturanPage() {
           {activeTab === "tentang" && (
             <TabTentangKami
               form={form}
-              uploadingField={uploadingField}
+              uploadingField={null}
               onChange={handleChange}
               onBatchChange={handleBatchChange}
               onUpload={handleImageUpload}
@@ -836,13 +867,14 @@ export default function AdminPengaturanPage() {
           <div className="pt-5 border-t border-[#E6D7BE] flex justify-stretch sm:justify-end">
             <button
               type="submit"
-              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer"
+              disabled={saving}
+              className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] disabled:opacity-60 text-white font-semibold uppercase tracking-[0.12em] px-6 py-3 rounded-xl text-[11px] transition-colors cursor-pointer"
             >
               <FontAwesomeIcon
                 icon={faFloppyDisk}
                 className="w-3.5 h-3.5 text-amber-200"
               />
-              <span>Simpan Pengaturan</span>
+              <span>{saving ? "Menyimpan..." : "Simpan Pengaturan"}</span>
             </button>
           </div>
         </form>
