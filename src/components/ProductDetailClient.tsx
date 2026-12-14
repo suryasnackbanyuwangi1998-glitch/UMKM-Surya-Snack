@@ -559,7 +559,6 @@ export default function ProductDetailClient({
     ? getVariantDisplayName(activeVariant)
     : '';
 
-  // Nama pada judul utama mengikuti varian yang dipilih di semua produk
   const activeProductName = activeVariant
     ? activeVariantDisplayName
     : baseProductName;
@@ -574,18 +573,37 @@ export default function ProductDetailClient({
     activeVariant?.is_best_seller ?? activeVariant?.isBestSeller
   );
 
-  const isBestSeller = activeVariant
-    ? isVariantBestSeller || isProductBestSeller
-    : isProductBestSeller;
+  const variantReasonRaw = activeVariant
+    ? activeVariant.best_seller_reason || activeVariant.bestSellerReason || ''
+    : '';
 
-  const rawBestSellerReason =
-    (activeVariant?.best_seller_reason || activeVariant?.bestSellerReason) ||
-    (product.best_seller_reason || product.bestSellerReason || '');
+  const productReasonRaw =
+    product.best_seller_reason || product.bestSellerReason || '';
 
-  const rawBestSellerReasonEn =
-    activeVariant?.best_seller_reason_en || product.best_seller_reason_en;
+  const hasVariantSpecificReason =
+    Boolean(activeVariant) && variantReasonRaw.trim() !== '';
 
-  const activeBestSellerReason = isBestSeller
+  const showBestSellerBox = activeVariant
+    ? isVariantBestSeller || hasVariantSpecificReason
+    : isProductBestSeller && productReasonRaw.trim() !== '';
+
+  const rawBestSellerReason = activeVariant
+    ? hasVariantSpecificReason
+      ? variantReasonRaw
+      : isVariantBestSeller
+      ? productReasonRaw
+      : ''
+    : productReasonRaw;
+
+  const rawBestSellerReasonEn = activeVariant
+    ? hasVariantSpecificReason
+      ? activeVariant.best_seller_reason_en
+      : isVariantBestSeller
+      ? product.best_seller_reason_en
+      : ''
+    : product.best_seller_reason_en;
+
+  const activeBestSellerReason = showBestSellerBox
     ? resolveParagraphBlock(
         rawBestSellerReason,
         rawBestSellerReasonEn,
@@ -595,10 +613,10 @@ export default function ProductDetailClient({
     : '';
 
   const activeBadge = resolveText(
-    product.badge || (isBestSeller ? 'Best Seller' : ''),
+    product.badge || (isProductBestSeller ? 'Best Seller' : ''),
     product.badge_en,
-    isBestSeller ? 'Best Seller' : '',
-    isBestSeller ? 'Best Seller' : ''
+    isProductBestSeller ? 'Best Seller' : '',
+    isProductBestSeller ? 'Best Seller' : ''
   );
 
   const getTranslatedCategory = (cat?: string | null): string => {
@@ -904,7 +922,7 @@ export default function ProductDetailClient({
                 {activeProductName}
               </h1>
 
-              {isBestSeller && activeBestSellerReason && (
+              {showBestSellerBox && activeBestSellerReason && (
                 <div className="bg-white border border-[#4A0810]/25 rounded-xl p-3.5 sm:p-4 space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#4A0810]">
                     <FontAwesomeIcon
