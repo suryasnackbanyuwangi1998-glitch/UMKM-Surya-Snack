@@ -200,7 +200,7 @@ export default function ProductDetailClient({
   const currentPrice = activeVariant ? activeVariant.price : product.price;
   const currentStock = activeVariant ? activeVariant.stock : product.stock;
 
-  const storageKey = `surya_snack_tr_${lang}_v6`;
+  const storageKey = `surya_snack_tr_${lang}_v7`;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -268,7 +268,6 @@ export default function ProductDetailClient({
         if (!item) return;
 
         if (lang === 'en') {
-          if (!item.name_en) enqueueText(item.name);
           if (!item.badge_en) enqueueText(item.badge);
 
           const rawReason =
@@ -286,7 +285,6 @@ export default function ProductDetailClient({
           if (!item.packaging_standard_en)
             enqueueParagraphs(item.packaging_standard);
         } else {
-          enqueueText(item.name);
           enqueueText(item.badge);
 
           const rawReason =
@@ -302,10 +300,6 @@ export default function ProductDetailClient({
 
       collectItemFields(product);
       validVariants.forEach((variant) => collectItemFields(variant));
-      relatedProducts.forEach((rel) => {
-        if (lang === 'en' && !rel.name_en) enqueueText(rel.name);
-        if (lang === 'id') enqueueText(rel.name);
-      });
 
       if (uniqueQueue.length === 0) return;
 
@@ -378,7 +372,17 @@ export default function ProductDetailClient({
     return () => {
       isCancelled = true;
     };
-  }, [lang, product, validVariants, relatedProducts, storageKey]);
+  }, [lang, product, validVariants, storageKey]);
+
+  const resolveExactName = (
+    idVal: unknown,
+    enVal: unknown
+  ): string => {
+    const idStr = idVal ? String(idVal).trim() : '';
+    const enStr = enVal ? String(enVal).trim() : '';
+    if (lang === 'en' && enStr) return enStr;
+    return idStr || enStr;
+  };
 
   const resolveText = (
     idVal: unknown,
@@ -560,14 +564,9 @@ export default function ProductDetailClient({
     : '';
 
   const getVariantDisplayName = (variant: ProductVariantItem): string =>
-    resolveText(variant.name, variant.name_en, variant.name, variant.name);
+    resolveExactName(variant.name, variant.name_en);
 
-  const activeProductName = resolveText(
-    product.name,
-    product.name_en,
-    product.name,
-    product.name
-  );
+  const activeProductName = resolveExactName(product.name, product.name_en);
 
   const activeBadge = resolveText(
     product.badge || (isBestSeller ? 'Best Seller' : ''),
@@ -1305,12 +1304,7 @@ export default function ProductDetailClient({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-5">
             {relatedProducts && relatedProducts.length > 0 ? (
               relatedProducts.map((item: ProductDetailData) => {
-                const relatedName = resolveText(
-                  item.name,
-                  item.name_en,
-                  item.name,
-                  item.name
-                );
+                const relatedName = resolveExactName(item.name, item.name_en);
                 return (
                   <Link
                     key={item.id}
