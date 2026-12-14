@@ -20,37 +20,41 @@ export async function GET(request, { params }) {
       return new NextResponse('Image ID is required', { status: 400 });
     }
 
-    // 1. Ambil metadata file dari Google Drive untuk mengetahui jenis mimeType-nya (misal: image/jpeg, image/png)
     const fileMeta = await drive.files.get({
       fileId: id,
       fields: 'mimeType',
+      supportsAllDrives: true,
     });
 
     const mimeType = fileMeta.data.mimeType || 'image/jpeg';
 
-    // 2. Ambil data biner file dari Google Drive sebagai stream
     const response = await drive.files.get(
       {
         fileId: id,
         alt: 'media',
+        supportsAllDrives: true,
       },
       { responseType: 'stream' }
     );
 
-    // 3. Ubah Node.js Readable Stream ke Web API ReadableStream agar kompatibel dengan Response Next.js
     const readableStream = new ReadableStream({
       start(controller) {
         response.data.on('data', (chunk) => controller.enqueue(chunk));
         response.data.on('end', () => controller.close());
-        response.data.on('error', (err) => controller.error(err));
+        response.data.on('error', (err) => {
+          console.error('Stream error Google Drive:', err);
+          controller.error(err);
+        });
+      },
+      cancel() {
+        response.data.destroy();
       },
     });
 
-    // 4. Kembalikan response berupa stream gambar ke browser
     return new Response(readableStream, {
       headers: {
         'Content-Type': mimeType,
-        'Cache-Control': 'public, max-age=31536000, immutable', // Cache gambar agar cepat dimuat
+        'Cache-Control': 'public, max-age=31536000, immutable',
       },
     });
   } catch (error) {
