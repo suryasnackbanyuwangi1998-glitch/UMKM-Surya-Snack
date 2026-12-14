@@ -24,6 +24,8 @@ import { supabase } from '@/lib/supabase';
 import { getWaLink } from '@/lib/contacts';
 import { useLanguage } from '@/context/LanguageContext';
 
+const DEFAULT_ABOUT_IMAGE = '/api/images/1hae_PtfzFIcbUqYvuBW1BPQ3hEGTH8Zs';
+
 interface AboutRow {
   about_image?: string | null;
   subtitle?: string | null;
@@ -64,33 +66,46 @@ export default function TentangKamiPage() {
     null
   );
   const [aboutRow, setAboutRow] = useState<AboutRow | null>(null);
-  const [isLoadingAbout, setIsLoadingAbout] = useState<boolean>(true);
 
   useEffect(() => {
     let isMounted = true;
 
     async function fetchData() {
       try {
-        const [{ data: contactRes }, { data: aboutRes, error: aboutErr }] =
+        const [{ data: contactRes }, { data: aboutMain, error: aboutErr }] =
           await Promise.all([
             supabase
               .from('contacts')
               .select('whatsapp1')
               .eq('id', 'informasi_utama')
               .maybeSingle(),
-            supabase.from('about_content').select('*').limit(1).maybeSingle(),
+            supabase
+              .from('about_content')
+              .select('*')
+              .eq('id', 'main')
+              .maybeSingle(),
           ]);
+
+        let resolvedAbout = aboutMain as AboutRow | null;
+        if (!resolvedAbout && !aboutErr) {
+          const { data: aboutFallback } = await supabase
+            .from('about_content')
+            .select('*')
+            .limit(1)
+            .maybeSingle();
+          resolvedAbout = aboutFallback as AboutRow | null;
+        }
 
         if (!isMounted) return;
 
         if (contactRes) setContactData(contactRes);
         if (aboutErr) {
           console.error('Gagal memuat about_content:', aboutErr);
-        } else if (aboutRes) {
-          setAboutRow(aboutRes as AboutRow);
+        } else if (resolvedAbout) {
+          setAboutRow(resolvedAbout);
         }
-      } finally {
-        if (isMounted) setIsLoadingAbout(false);
+      } catch (err) {
+        console.error('Gagal memuat data halaman tentang:', err);
       }
     }
 
@@ -374,14 +389,12 @@ export default function TentangKamiPage() {
   const rawImage =
     typeof aboutRow?.about_image === 'string' && aboutRow.about_image.trim()
       ? aboutRow.about_image.trim()
-      : '';
-  const aboutImage = rawImage
-    ? rawImage.startsWith('http')
+      : DEFAULT_ABOUT_IMAGE;
+  const aboutImage = rawImage.startsWith('http')
+    ? rawImage
+    : rawImage.startsWith('/')
       ? rawImage
-      : rawImage.startsWith('/')
-        ? rawImage
-        : `/${rawImage}`
-    : '';
+      : `/${rawImage}`;
 
   const tones = ['dark', 'light', 'light', 'amber'];
   const statsList =
@@ -606,18 +619,14 @@ export default function TentangKamiPage() {
         <section>
           <div className="grid items-stretch overflow-hidden rounded-2xl border border-[#4A0810]/25 bg-white shadow-xs lg:grid-cols-12">
             <div className="relative min-h-72 sm:min-h-96 lg:col-span-5 lg:min-h-0 bg-stone-100">
-              {aboutImage ? (
-                <Image
-                  src={aboutImage}
-                  alt="Toko Surya Snack Banyuwangi"
-                  fill
-                  unoptimized
-                  sizes="(max-width: 1024px) 100vw, 40vw"
-                  className="object-cover"
-                />
-              ) : isLoadingAbout ? (
-                <div className="h-full w-full animate-pulse bg-stone-200" />
-              ) : null}
+              <Image
+                src={aboutImage}
+                alt="Toko Surya Snack Banyuwangi"
+                fill
+                unoptimized
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
               <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
               <span className="absolute left-5 top-5 rounded-full bg-[#4A0810] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
                 {photoBadgeText}
