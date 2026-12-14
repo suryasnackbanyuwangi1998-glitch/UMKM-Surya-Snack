@@ -363,10 +363,7 @@ export default function TambahProdukPage() {
       variantList: variants.map((v) => ({ ...v })),
     };
 
-    setSuccessMsg("Produk sedang diproses...");
-    router.push("/admin/produk");
-
-    (async () => {
+    void (async () => {
       try {
         const [finalImageUrl, uploadedVariantUrls] = await Promise.all([
           snapshot.mainFile
@@ -450,6 +447,9 @@ export default function TambahProdukPage() {
         );
       }
     })();
+
+    setSuccessMsg("Produk baru berhasil disimpan!");
+    router.push("/admin/produk");
   };
 
   return (

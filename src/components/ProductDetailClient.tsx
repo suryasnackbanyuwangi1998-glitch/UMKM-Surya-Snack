@@ -879,9 +879,7 @@ export default function ProductDetailClient({
               </div>
 
               <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-[24px] sm:text-[32px] font-extrabold text-[#4A0810] leading-[1.2] tracking-tight wrap-break-word">
-                {activeVariant
-                  ? `${activeProductName} (${activeVariantDisplayName})`
-                  : activeProductName}
+                {activeProductName}
               </h1>
 
               {isBestSeller && activeBestSellerReason && (
