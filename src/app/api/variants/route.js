@@ -5,12 +5,13 @@ import { uploadFileToDrive } from '@/lib/googleDrive';
 export async function POST(request) {
   try {
     const formData = await request.formData();
-    
+
     const productId = formData.get('product_id');
     const id = formData.get('id');
     const name = formData.get('name');
     const price = formData.get('price');
     const stock = formData.get('stock');
+    const expiredDate = formData.get('expired_date');
     const description = formData.get('description');
 
     const imageFile = formData.get('image');
@@ -28,7 +29,8 @@ export async function POST(request) {
           product_id: productId,
           name,
           price: price ? parseFloat(price) : null,
-          stock: stock ? parseInt(stock) : 0,
+          stock: stock ? parseInt(stock, 10) : 0,
+          expired_date: expiredDate ? String(expiredDate).trim() : null,
           description,
           image_url: imageUrl,
         },
@@ -44,6 +46,9 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error('Error API Variants:', error);
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: error.message },
+      { status: 500 }
+    );
   }
 }

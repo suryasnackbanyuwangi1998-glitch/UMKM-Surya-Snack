@@ -19,6 +19,7 @@ import {
   faCheck,
   faAward,
   faArrowRight,
+  faCalendarCheck,
 } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { useLanguage } from '@/context/LanguageContext';
@@ -30,6 +31,7 @@ export interface ProductVariantItem {
   name_en?: string | null;
   price: number;
   stock: number;
+  expired_date?: string | null;
   image_url?: string | null;
   description?: string | null;
   description_en?: string | null;
@@ -62,6 +64,7 @@ export interface ProductDetailData {
   price: number | null;
   stock?: number | null;
   weight?: string | null;
+  expired_date?: string | null;
   sales?: number | null;
   image_url?: string | null;
   images?: string[] | null;
@@ -500,6 +503,7 @@ export default function ProductDetailClient({
       mainProduct: 'Produk Utama',
       variantLabel: 'Varian:',
       weight: 'Berat:',
+      expired: 'Expired:',
       stockAvailable: 'Tersedia',
       stockEmpty: 'Stok Habis',
       sold: 'Terjual:',
@@ -534,6 +538,7 @@ export default function ProductDetailClient({
       mainProduct: 'Main Product',
       variantLabel: 'Variant:',
       weight: 'Weight:',
+      expired: 'Expired:',
       stockAvailable: 'Available',
       stockEmpty: 'Out of Stock',
       sold: 'Sold:',
@@ -576,6 +581,14 @@ export default function ProductDetailClient({
   const activeProductName = activeVariant
     ? activeVariantDisplayName
     : baseProductName;
+
+  const activeExpiredDate =
+    (activeVariant?.expired_date && activeVariant.expired_date.trim() !== ''
+      ? activeVariant.expired_date.trim()
+      : null) ||
+    (product.expired_date && product.expired_date.trim() !== ''
+      ? product.expired_date.trim()
+      : null);
 
   const bestSellerWhyTitle =
     lang === 'en'
@@ -1071,6 +1084,17 @@ export default function ProductDetailClient({
                     : t.stockEmpty}
                 </span>
               </div>
+              {activeExpiredDate && (
+                <div className="flex items-center gap-2">
+                  <FontAwesomeIcon
+                    icon={faCalendarCheck}
+                    className="text-[#4A0810] shrink-0"
+                  />
+                  <span>
+                    {t.expired} {activeExpiredDate}
+                  </span>
+                </div>
+              )}
               {(product.sales ?? 0) > 0 && (
                 <div className="flex items-center gap-2">
                   <FontAwesomeIcon

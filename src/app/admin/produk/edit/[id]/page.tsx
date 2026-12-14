@@ -1,4 +1,3 @@
-// src/app/admin/produk/edit/[id]/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -9,7 +8,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faTrashCan,
   faCloudArrowUp,
-  faSpinner,
   faCheckCircle,
   faArrowLeft,
   faLayerGroup,
@@ -29,6 +27,7 @@ interface ProductVariant {
   stock: string;
   weight: string;
   origin: string;
+  expired_date?: string;
   image_url: string;
   imageFile?: File | null;
   description?: string;
@@ -196,7 +195,6 @@ export default function EditProdukPage() {
   const rawParamId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
 
-  const [loadingData, setLoadingData] = useState(true);
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -205,6 +203,7 @@ export default function EditProdukPage() {
   const [category, setCategory] = useState("Makanan");
   const [weight, setWeight] = useState("250 gram");
   const [origin, setOrigin] = useState("Banyuwangi");
+  const [expiredDate, setExpiredDate] = useState("");
   const [stock, setStock] = useState("50");
   const [badge, setBadge] = useState("Best Seller");
   const [isBestSeller, setIsBestSeller] = useState(false);
@@ -238,7 +237,6 @@ export default function EditProdukPage() {
   }, [id]);
 
   const fetchProductDetail = async (productId: string) => {
-    setLoadingData(true);
     const { data, error } = await supabase
       .from("products")
       .select("*, variants:variant_products(*)")
@@ -258,6 +256,7 @@ export default function EditProdukPage() {
       setCategory(data.category?.trim() === "Minuman" ? "Minuman" : "Makanan");
       setWeight(data.weight || "250 gram");
       setOrigin(data.origin || "Banyuwangi");
+      setExpiredDate(data.expired_date || "");
       setStock(
         data.stock !== null && data.stock !== undefined
           ? String(Math.round(Number(data.stock)))
@@ -313,6 +312,7 @@ export default function EditProdukPage() {
                 : "0",
             weight: v.weight || "250 gram",
             origin: v.origin || "Banyuwangi",
+            expired_date: v.expired_date || "",
             image_url: v.image_url || "",
             imageFile: null,
             description: v.description || "",
@@ -335,10 +335,8 @@ export default function EditProdukPage() {
         );
       }
     }
-    setLoadingData(false);
   };
 
-  // Toggle tampil/sembunyi HANYA untuk produk utama ini saja (instan tanpa loading)
   const handleToggleMainVisibility = () => {
     if (!id) return;
     const previousActive = isActive;
@@ -367,7 +365,6 @@ export default function EditProdukPage() {
       });
   };
 
-  // Toggle tampil/sembunyi HANYA untuk 1 varian yang dipilih (instan tanpa loading)
   const handleToggleVariantVisibility = (index: number) => {
     const target = variants[index];
     if (!target) return;
@@ -414,7 +411,6 @@ export default function EditProdukPage() {
     }
   };
 
-  // Langsung tampilkan pratinjau tanpa menunggu proses kompresi
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const rawFile = e.target.files[0];
@@ -435,6 +431,7 @@ export default function EditProdukPage() {
         stock: "10",
         weight: "250 gram",
         origin: "Banyuwangi",
+        expired_date: "",
         image_url: "",
         imageFile: null,
         description: "",
@@ -467,7 +464,6 @@ export default function EditProdukPage() {
     setVariants(updated);
   };
 
-  // Langsung tampilkan pratinjau varian tanpa menunggu proses kompresi
   const handleVariantImageChange = (
     index: number,
     e: React.ChangeEvent<HTMLInputElement>
@@ -505,7 +501,7 @@ export default function EditProdukPage() {
     return data.imageUrl;
   };
 
-  const handleUpdateProduct = async (e: React.FormEvent) => {
+  const handleUpdateProduct = (e: React.FormEvent) => {
     e.preventDefault();
 
     const snapshot = {
@@ -515,6 +511,7 @@ export default function EditProdukPage() {
       category,
       weight,
       origin,
+      expiredDate: expiredDate.trim(),
       stock: parseExactInteger(stock),
       badge: isBestSeller && !badge ? "Best Seller" : badge,
       isBestSeller,
@@ -556,6 +553,7 @@ export default function EditProdukPage() {
           const variantReason = (v.best_seller_reason || "").trim();
           const exactVariantPrice = parseExactInteger(v.price);
           const exactVariantStock = parseExactInteger(v.stock);
+          const variantExpiredDate = (v.expired_date || "").trim();
           const variantActive = v.is_active === false ? false : true;
 
           return {
@@ -565,6 +563,7 @@ export default function EditProdukPage() {
             stock: exactVariantStock,
             weight: v.weight || "250 gram",
             origin: v.origin || "Banyuwangi",
+            expired_date: variantExpiredDate,
             image_url: variantImgUrl,
             description: v.description || "",
             ingredients: v.ingredients || "",
@@ -587,6 +586,7 @@ export default function EditProdukPage() {
         formData.append("category", snapshot.category);
         formData.append("weight", snapshot.weight);
         formData.append("origin", snapshot.origin);
+        formData.append("expired_date", snapshot.expiredDate);
         formData.append("stock", String(snapshot.stock));
         formData.append("badge", snapshot.badge);
         formData.append("is_best_seller", String(snapshot.isBestSeller));
@@ -622,18 +622,6 @@ export default function EditProdukPage() {
     setSuccessMsg("Produk dan pengaturan varian berhasil diperbarui!");
     router.push("/admin/produk");
   };
-
-  if (loadingData) {
-    return (
-      <div className="p-12 sm:p-16 text-center text-[#6B5A4E] space-y-3 font-sans bg-[#FAF8F5] min-h-screen flex flex-col items-center justify-center">
-        <FontAwesomeIcon
-          icon={faSpinner}
-          className="animate-spin w-6 h-6 text-[#8C5613]"
-        />
-        <p className="text-xs sm:text-sm font-medium">Memuat data produk...</p>
-      </div>
-    );
-  }
 
   const hiddenVariantsCount = variants.filter(
     (v) => v.is_active === false
@@ -865,7 +853,7 @@ export default function EditProdukPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="min-w-0">
             <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
               Berat Produk
@@ -885,6 +873,18 @@ export default function EditProdukPage() {
               type="text"
               value={origin}
               onChange={(e) => setOrigin(e.target.value)}
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Expired / Masa Simpan
+            </label>
+            <input
+              type="text"
+              value={expiredDate}
+              onChange={(e) => setExpiredDate(e.target.value)}
+              placeholder="Contoh: 15 Mei 2027"
               className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
@@ -966,7 +966,7 @@ export default function EditProdukPage() {
           </div>
         </div>
 
-        {/* Varian Produk Lengkap (Dengan Kontrol Sembunyikan Per Varian) */}
+        {/* Varian Produk Lengkap */}
         <div className="border border-amber-900/15 bg-amber-50/35 p-4 sm:p-5 rounded-2xl space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
@@ -1108,7 +1108,7 @@ export default function EditProdukPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <input
                         type="text"
                         placeholder="Berat Varian (Cth: 250 gram)"
@@ -1124,6 +1124,19 @@ export default function EditProdukPage() {
                         value={variant.origin}
                         onChange={(e) =>
                           handleVariantChange(index, "origin", e.target.value)
+                        }
+                        className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Expired / Masa Simpan (Cth: 15 Mei 2027)"
+                        value={variant.expired_date || ""}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "expired_date",
+                            e.target.value
+                          )
                         }
                         className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                       />

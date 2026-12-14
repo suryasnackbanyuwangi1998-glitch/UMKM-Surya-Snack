@@ -1,179 +1,141 @@
 // src/app/api/products/route.js
-import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+import { uploadFileToDrive } from '@/lib/googleDrive';
 
-function generateAcronymBase(productName) {
-  const words = (productName || "")
-    .replace(/[^a-zA-Z0-9\s]/g, " ")
+function generateBaseSlug(name) {
+  return String(name || 'produk')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+function generateAcronymId(name) {
+  const words = String(name || 'prd')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .toLowerCase()
     .trim()
     .split(/\s+/)
     .filter(Boolean);
 
-  if (words.length === 0) return "prd";
-  return words.map((w) => w[0]).join("");
+  if (words.length === 0) return 'prd';
+  return words.map((w) => w[0]).join('');
 }
 
-async function getUniqueProductId(productName, currentId) {
-  const base = generateAcronymBase(productName);
+async function generateUniqueProductId(name) {
+  const baseId = generateAcronymId(name);
+  const { data, error } = await supabase
+    .from('products')
+    .select('id')
+    .ilike('id', `${baseId}%`);
 
-  if (currentId === base || currentId?.startsWith(`${base}-`)) {
-    return currentId;
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return baseId;
   }
 
-  let candidate = base;
+  const existingIds = new Set(data.map((row) => String(row.id)));
+  if (!existingIds.has(baseId)) {
+    return baseId;
+  }
+
   let counter = 2;
-
-  while (true) {
-    const { data } = await supabase
-      .from("products")
-      .select("id")
-      .eq("id", candidate)
-      .maybeSingle();
-
-    if (!data) return candidate;
-    candidate = `${base}-${counter}`;
-    counter++;
+  while (existingIds.has(`${baseId}-${counter}`)) {
+    counter += 1;
   }
+  return `${baseId}-${counter}`;
 }
 
-function parseKeyFeatures(raw) {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw;
-  if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    if (!trimmed) return [];
-    if (trimmed.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        return Array.isArray(parsed) ? parsed : [trimmed];
-      } catch {
-        // Fallback ke split baris
-      }
+function parseBooleanField(rawValue, fallback = false) {
+  if (typeof rawValue === 'boolean') return rawValue;
+  if (typeof rawValue === 'string') {
+    const normalized = rawValue.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return fallback;
+}
+
+function parseNullableNumber(rawValue, fallback = null) {
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return fallback;
+  }
+  const parsed = Number(String(rawValue).replace(/\D/g, ''));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function normalizeStringOrNull(rawValue) {
+  if (rawValue === null || rawValue === undefined) return null;
+  const trimmed = String(rawValue).trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function parseVariantsInput(rawVariants) {
+  if (!rawVariants) return [];
+  if (Array.isArray(rawVariants)) return rawVariants;
+  if (typeof rawVariants === 'string') {
+    try {
+      const parsed = JSON.parse(rawVariants);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
-    return trimmed
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
   }
   return [];
 }
 
-function parseIsActive(formData) {
-  const rawActive = formData.get("isActive") ?? formData.get("is_active");
-  if (rawActive === null || rawActive === undefined || rawActive === "") {
-    return true;
-  }
-  const normalized = rawActive.toString().trim().toLowerCase();
-  if (normalized === "false" || normalized === "0" || normalized === "hidden") {
-    return false;
-  }
-  return true;
-}
-
-function resolveBestSellerState(formData) {
-  const rawBadge = (formData.get("badge") || "").toString().trim();
-  const explicitBestSeller =
-    formData.get("isBestSeller") === "true" ||
-    formData.get("is_best_seller") === "true";
-  const explicitFalse =
-    formData.get("isBestSeller") === "false" ||
-    formData.get("is_best_seller") === "false";
-
-  const isBestSeller = explicitBestSeller
-    ? true
-    : explicitFalse
-    ? false
-    : rawBadge.toLowerCase() === "best seller";
-
-  let badge = rawBadge || null;
-  if (isBestSeller && !badge) {
-    badge = "Best Seller";
-  } else if (!isBestSeller && rawBadge.toLowerCase() === "best seller") {
-    badge = null;
-  }
-
-  const rawReason =
-    formData.get("best_seller_reason") ??
-    formData.get("bestSellerReason") ??
-    "";
-  const best_seller_reason = rawReason.toString().trim() || null;
-
-  return { isBestSeller, badge, best_seller_reason };
-}
-
-function formatProductForClient(row) {
-  const isBestSeller =
-    Boolean(row.is_best_seller) ||
-    Boolean(row.isBestSeller) ||
-    (typeof row.badge === "string" &&
-      row.badge.trim().toLowerCase() === "best seller");
-
-  const isFeatured = Boolean(row.is_popular) || Boolean(row.isFeatured);
-  const bestSellerReason =
-    row.best_seller_reason || row.bestSellerReason || "";
-
-  const formattedVariants = Array.isArray(row.variants)
-    ? row.variants.map((v) => ({
-        ...v,
-        isActive: v.is_active === false ? false : true,
-      }))
-    : [];
+function buildVariantPayload(productId, variant, index) {
+  const isBestSeller = parseBooleanField(
+    variant.is_best_seller ?? variant.isBestSeller,
+    false
+  );
+  const bestSellerReason = normalizeStringOrNull(
+    variant.best_seller_reason ?? variant.bestSellerReason
+  );
+  const isActive = parseBooleanField(
+    variant.is_active ?? variant.isActive,
+    true
+  );
 
   return {
-    ...row,
-    image: row.image_url || row.image || "",
-    isFeatured,
-    isBestSeller,
-    best_seller_reason: bestSellerReason,
-    bestSellerReason,
-    isActive: row.is_active === false ? false : true,
-    keyFeatures: parseKeyFeatures(row.key_features || row.keyFeatures),
-    variants: formattedVariants,
-  };
-}
-
-function buildVariantRows(productId, variants) {
-  return variants.map((v) => ({
+    id: variant.id ?? `${productId}-var-${Date.now()}-${index + 1}`,
     product_id: productId,
-    name: v.name || v.label || "",
-    price:
-      v.price !== null && v.price !== undefined && v.price !== ""
-        ? parseFloat(v.price)
-        : 0,
-    stock:
-      v.stock !== null && v.stock !== undefined && v.stock !== ""
-        ? parseInt(v.stock, 10)
-        : 0,
-    weight: v.weight || null,
-    origin: v.origin || null,
-    image_url: v.image_url || null,
-    description: v.description || null,
-    ingredients: v.ingredients || null,
-    key_features: v.key_features || null,
-    packaging_standard: v.packaging_standard || null,
-    is_popular: Boolean(v.is_popular),
-    is_active: v.is_active === false || v.isActive === false ? false : true,
-  }));
+    name: String(variant.name || '').trim(),
+    price: parseNullableNumber(variant.price, 0),
+    stock: parseNullableNumber(variant.stock, 0),
+    weight: normalizeStringOrNull(variant.weight) || '250 gram',
+    origin: normalizeStringOrNull(variant.origin) || 'Banyuwangi',
+    expired_date: normalizeStringOrNull(variant.expired_date),
+    image_url: normalizeStringOrNull(variant.image_url) || '',
+    description: normalizeStringOrNull(variant.description) || '',
+    ingredients: normalizeStringOrNull(variant.ingredients) || '',
+    key_features: normalizeStringOrNull(variant.key_features) || '',
+    packaging_standard: normalizeStringOrNull(variant.packaging_standard) || '',
+    is_popular: parseBooleanField(variant.is_popular, false),
+    is_best_seller: isBestSeller,
+    best_seller_reason: bestSellerReason,
+    is_active: isActive,
+  };
 }
 
 export async function GET() {
   try {
     const { data, error } = await supabase
-      .from("products")
-      .select("*, variants:variant_products(*)")
-      .order("created_at", { ascending: false });
+      .from('products')
+      .select('*, variants:variant_products(*)')
+      .order('created_at', { ascending: false });
 
-    if (error) {
-      throw error;
-    }
+    if (error) throw error;
 
-    const formatted = (data || []).map(formatProductForClient);
-    return NextResponse.json({ success: true, products: formatted });
+    return NextResponse.json({
+      success: true,
+      data: data || [],
+    });
   } catch (error) {
-    console.error("API Error (GET):", error?.message || error);
+    console.error('Error GET /api/products:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Gagal memuat data produk." },
+      { success: false, message: error.message || 'Gagal mengambil data produk.' },
       { status: 500 }
     );
   }
@@ -183,116 +145,112 @@ export async function POST(request) {
   try {
     const formData = await request.formData();
 
-    const name = (formData.get("name") || "").toString().trim();
+    const name = String(formData.get('name') || '').trim();
     if (!name) {
       return NextResponse.json(
-        { success: false, message: "Nama produk wajib diisi." },
+        { success: false, message: 'Nama produk wajib diisi.' },
         { status: 400 }
       );
     }
 
-    const rawPrice = formData.get("price");
-    const price =
-      rawPrice !== null && rawPrice !== ""
-        ? parseFloat(rawPrice.toString())
-        : null;
+    const id = await generateUniqueProductId(name);
+    const slug = `${generateBaseSlug(name)}-${id}`;
+    const price = parseNullableNumber(formData.get('price'), 0);
+    const category = normalizeStringOrNull(formData.get('category')) || 'Makanan';
+    const weight = normalizeStringOrNull(formData.get('weight')) || '250 gram';
+    const origin = normalizeStringOrNull(formData.get('origin')) || 'Banyuwangi';
+    const expiredDate = normalizeStringOrNull(formData.get('expired_date'));
+    const stock = parseNullableNumber(formData.get('stock'), 0);
+    const isBestSeller = parseBooleanField(
+      formData.get('is_best_seller') ?? formData.get('isBestSeller'),
+      false
+    );
+    const badgeInput = normalizeStringOrNull(formData.get('badge'));
+    const badge = badgeInput || (isBestSeller ? 'Best Seller' : null);
+    const bestSellerReason = normalizeStringOrNull(
+      formData.get('best_seller_reason') ?? formData.get('bestSellerReason')
+    );
+    const description = normalizeStringOrNull(formData.get('description')) || '';
+    const ingredients = normalizeStringOrNull(formData.get('ingredients')) || '';
+    const packagingStandard =
+      normalizeStringOrNull(formData.get('packaging_standard')) || '';
+    const keyFeatures = normalizeStringOrNull(formData.get('key_features')) || '';
+    const isPopular = parseBooleanField(formData.get('is_popular'), false);
+    const isActive = parseBooleanField(
+      formData.get('is_active') ?? formData.get('isActive'),
+      true
+    );
 
-    const category = (formData.get("category") || "Makanan").toString().trim();
-    const weight = formData.get("weight")
-      ? formData.get("weight").toString()
-      : null;
-    const origin = formData.get("origin")
-      ? formData.get("origin").toString()
-      : null;
-    const stock = formData.get("stock")
-      ? parseInt(formData.get("stock").toString(), 10)
-      : 0;
+    const imageFile = formData.get('image');
+    let imageUrl = normalizeStringOrNull(formData.get('image_url')) || '';
 
-    const { isBestSeller, badge, best_seller_reason } =
-      resolveBestSellerState(formData);
-
-    const description = formData.get("description")
-      ? formData.get("description").toString()
-      : null;
-    const ingredients = formData.get("ingredients")
-      ? formData.get("ingredients").toString()
-      : null;
-    const packaging_standard = formData.get("packaging_standard")
-      ? formData.get("packaging_standard").toString()
-      : null;
-
-    const rawKeyFeatures =
-      formData.get("key_features") ?? formData.get("keyFeatures");
-    const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
-
-    const variantsRaw = formData.get("variants");
-    let variants = [];
-    if (variantsRaw) {
-      const parsed = JSON.parse(variantsRaw.toString());
-      variants = Array.isArray(parsed) ? parsed : [];
+    if (imageFile && typeof imageFile === 'object' && imageFile.size > 0) {
+      imageUrl = await uploadFileToDrive(imageFile);
     }
 
-    const is_popular =
-      formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true";
-    const is_active = parseIsActive(formData);
+    const productPayload = {
+      id,
+      name,
+      slug,
+      price,
+      category,
+      weight,
+      origin,
+      expired_date: expiredDate,
+      stock,
+      badge,
+      is_best_seller: isBestSeller,
+      best_seller_reason: bestSellerReason,
+      description,
+      long_description: description,
+      ingredients,
+      packaging_standard: packagingStandard,
+      key_features: keyFeatures,
+      is_popular: isPopular,
+      is_active: isActive,
+      image_url: imageUrl,
+      images: imageUrl ? [imageUrl] : [],
+    };
 
-    const image_url =
-      (formData.get("image_url") || formData.get("image") || "")
-        .toString()
-        .trim() || null;
-
-    const { data: productData, error: productError } = await supabase
-      .from("products")
-      .insert([
-        {
-          name,
-          price,
-          category,
-          weight,
-          origin,
-          stock,
-          badge,
-          description,
-          ingredients,
-          packaging_standard,
-          key_features,
-          is_popular,
-          is_best_seller: isBestSeller,
-          best_seller_reason,
-          is_active,
-          image_url,
-        },
-      ])
+    const { data: insertedProduct, error: productError } = await supabase
+      .from('products')
+      .insert([productPayload])
       .select()
       .single();
 
     if (productError) throw productError;
 
-    const productId = productData.id;
+    const rawVariants = parseVariantsInput(formData.get('variants'));
+    const validVariants = rawVariants.filter(
+      (v) => v && String(v.name || '').trim() !== ''
+    );
 
-    if (variants.length > 0) {
-      const variantsToInsert = buildVariantRows(productId, variants);
+    let insertedVariants = [];
+    if (validVariants.length > 0) {
+      const variantRows = validVariants.map((variant, idx) =>
+        buildVariantPayload(id, variant, idx)
+      );
+      const { data: varData, error: varError } = await supabase
+        .from('variant_products')
+        .insert(variantRows)
+        .select();
 
-      const { error: variantError } = await supabase
-        .from("variant_products")
-        .insert(variantsToInsert);
-
-      if (variantError) {
-        await supabase.from("products").delete().eq("id", productId);
-        throw variantError;
-      }
+      if (varError) throw varError;
+      insertedVariants = varData || [];
     }
 
     return NextResponse.json({
       success: true,
-      id: productId,
-      message: "Produk berhasil ditambahkan",
+      message: 'Produk dan varian berhasil disimpan.',
+      data: {
+        ...insertedProduct,
+        variants: insertedVariants,
+      },
     });
   } catch (error) {
-    console.error("API Error (POST):", error?.message || error);
+    console.error('Error POST /api/products:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Gagal menambahkan produk." },
+      { success: false, message: error.message || 'Gagal menyimpan produk.' },
       { status: 500 }
     );
   }
@@ -302,210 +260,151 @@ export async function PUT(request) {
   try {
     const formData = await request.formData();
 
-    const oldId = (formData.get("id") || "").toString().trim();
-    const name = (formData.get("name") || "").toString().trim();
-
-    if (!oldId || !name) {
+    const id = String(formData.get('id') || '').trim();
+    if (!id) {
       return NextResponse.json(
-        { success: false, message: "ID dan nama produk wajib diisi." },
+        { success: false, message: 'ID produk wajib disertakan.' },
         { status: 400 }
       );
     }
 
-    const rawPrice = formData.get("price");
-    const price =
-      rawPrice !== null && rawPrice !== ""
-        ? parseFloat(rawPrice.toString())
-        : null;
-
-    const category = (formData.get("category") || "Makanan").toString().trim();
-    const weight = formData.get("weight")
-      ? formData.get("weight").toString()
-      : null;
-    const origin = formData.get("origin")
-      ? formData.get("origin").toString()
-      : null;
-    const stock = formData.get("stock")
-      ? parseInt(formData.get("stock").toString(), 10)
-      : 0;
-
-    const { isBestSeller, badge, best_seller_reason } =
-      resolveBestSellerState(formData);
-
-    const description = formData.get("description")
-      ? formData.get("description").toString()
-      : null;
-    const ingredients = formData.get("ingredients")
-      ? formData.get("ingredients").toString()
-      : null;
-    const packaging_standard = formData.get("packaging_standard")
-      ? formData.get("packaging_standard").toString()
-      : null;
-
-    const rawKeyFeatures =
-      formData.get("key_features") ?? formData.get("keyFeatures");
-    const key_features = rawKeyFeatures ? rawKeyFeatures.toString() : null;
-
-    const variantsRaw = formData.get("variants");
-    let variants = [];
-    if (variantsRaw) {
-      const parsed = JSON.parse(variantsRaw.toString());
-      variants = Array.isArray(parsed) ? parsed : [];
+    const name = String(formData.get('name') || '').trim();
+    if (!name) {
+      return NextResponse.json(
+        { success: false, message: 'Nama produk wajib diisi.' },
+        { status: 400 }
+      );
     }
 
-    const is_popular =
-      formData.get("is_popular") === "true" ||
-      formData.get("isFeatured") === "true";
-    const is_active = parseIsActive(formData);
-
-    const image_url =
-      (formData.get("image_url") || formData.get("image") || "")
-        .toString()
-        .trim() || null;
-
-    const newId = await getUniqueProductId(name, oldId);
-
-    const { data: oldVariants } = await supabase
-      .from("variant_products")
-      .select("*")
-      .eq("product_id", oldId);
-
-    const { error: deleteVarError } = await supabase
-      .from("variant_products")
-      .delete()
-      .eq("product_id", oldId);
-
-    if (deleteVarError) throw deleteVarError;
-
-    const { error: updateError } = await supabase
-      .from("products")
-      .update({
-        id: newId,
-        name,
-        price,
-        category,
-        weight,
-        origin,
-        stock,
-        badge,
-        description,
-        ingredients,
-        packaging_standard,
-        key_features,
-        is_popular,
-        is_best_seller: isBestSeller,
-        best_seller_reason,
-        is_active,
-        image_url,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", oldId);
-
-    if (updateError) {
-      if (oldVariants && oldVariants.length > 0) {
-        const restored = oldVariants.map(({ id: _ignored, ...rest }) => rest);
-        await supabase.from("variant_products").insert(restored);
-      }
-      throw updateError;
-    }
-
-    if (variants.length > 0) {
-      const variantsToInsert = buildVariantRows(newId, variants);
-
-      const { error: variantError } = await supabase
-        .from("variant_products")
-        .insert(variantsToInsert);
-
-      if (variantError) throw variantError;
-    }
-
-    return NextResponse.json({
-      success: true,
-      id: newId,
-      message: "Produk berhasil diperbarui",
-    });
-  } catch (error) {
-    console.error("API Error (PUT):", error?.message || error);
-    return NextResponse.json(
-      { success: false, message: error?.message || "Gagal memperbarui produk." },
-      { status: 500 }
+    const price = parseNullableNumber(formData.get('price'), 0);
+    const category = normalizeStringOrNull(formData.get('category')) || 'Makanan';
+    const weight = normalizeStringOrNull(formData.get('weight')) || '250 gram';
+    const origin = normalizeStringOrNull(formData.get('origin')) || 'Banyuwangi';
+    const hasExpiredDateField = formData.has('expired_date');
+    const expiredDate = normalizeStringOrNull(formData.get('expired_date'));
+    const stock = parseNullableNumber(formData.get('stock'), 0);
+    const isBestSeller = parseBooleanField(
+      formData.get('is_best_seller') ?? formData.get('isBestSeller'),
+      false
     );
-  }
-}
+    const badgeInput = normalizeStringOrNull(formData.get('badge'));
+    const badge = badgeInput || (isBestSeller ? 'Best Seller' : null);
+    const bestSellerReason = normalizeStringOrNull(
+      formData.get('best_seller_reason') ?? formData.get('bestSellerReason')
+    );
+    const description = normalizeStringOrNull(formData.get('description')) || '';
+    const ingredients = normalizeStringOrNull(formData.get('ingredients')) || '';
+    const packagingStandard =
+      normalizeStringOrNull(formData.get('packaging_standard')) || '';
+    const keyFeatures = normalizeStringOrNull(formData.get('key_features')) || '';
+    const isPopular = parseBooleanField(formData.get('is_popular'), false);
+    const isActive = parseBooleanField(
+      formData.get('is_active') ?? formData.get('isActive'),
+      true
+    );
 
-export async function DELETE(request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const rawId = searchParams.get("id");
-    const targetId = rawId ? decodeURIComponent(rawId).trim() : "";
+    const imageFile = formData.get('image');
+    let imageUrl = normalizeStringOrNull(formData.get('image_url'));
 
-    if (!targetId) {
-      return NextResponse.json(
-        { success: false, message: "ID produk wajib disertakan untuk menghapus." },
-        { status: 400 }
-      );
+    if (imageFile && typeof imageFile === 'object' && imageFile.size > 0) {
+      imageUrl = await uploadFileToDrive(imageFile);
     }
 
-    const { data: matchedProducts, error: checkError } = await supabase
-      .from("products")
-      .select("id")
-      .eq("id", targetId);
+    const productUpdatePayload = {
+      name,
+      price,
+      category,
+      weight,
+      origin,
+      ...(hasExpiredDateField ? { expired_date: expiredDate } : {}),
+      stock,
+      badge,
+      is_best_seller: isBestSeller,
+      best_seller_reason: bestSellerReason,
+      description,
+      long_description: description,
+      ingredients,
+      packaging_standard: packagingStandard,
+      key_features: keyFeatures,
+      is_popular: isPopular,
+      is_active: isActive,
+      ...(imageUrl !== null
+        ? {
+            image_url: imageUrl,
+            images: imageUrl ? [imageUrl] : [],
+          }
+        : {}),
+      updated_at: new Date().toISOString(),
+    };
 
-    if (checkError) throw checkError;
+    const { data: updatedProduct, error: productError } = await supabase
+      .from('products')
+      .update(productUpdatePayload)
+      .eq('id', id)
+      .select()
+      .single();
 
-    if (!Array.isArray(matchedProducts) || matchedProducts.length === 0) {
-      return NextResponse.json(
-        { success: false, message: `Produk dengan ID "${targetId}" tidak ditemukan.` },
-        { status: 404 }
-      );
+    if (productError) throw productError;
+
+    const rawVariants = parseVariantsInput(formData.get('variants'));
+    const validVariants = rawVariants.filter(
+      (v) => v && String(v.name || '').trim() !== ''
+    );
+
+    const { data: existingVariants, error: existingErr } = await supabase
+      .from('variant_products')
+      .select('id')
+      .eq('product_id', id);
+
+    if (existingErr) throw existingErr;
+
+    const keptVariantIds = new Set(
+      validVariants
+        .map((v) => v.id)
+        .filter((vId) => vId !== undefined && vId !== null && String(vId) !== '')
+        .map((vId) => String(vId))
+    );
+
+    const idsToDelete = (existingVariants || [])
+      .map((row) => String(row.id))
+      .filter((existingId) => !keptVariantIds.has(existingId));
+
+    if (idsToDelete.length > 0) {
+      const { error: deleteError } = await supabase
+        .from('variant_products')
+        .delete()
+        .in('id', idsToDelete);
+
+      if (deleteError) throw deleteError;
     }
 
-    if (matchedProducts.length > 1) {
-      return NextResponse.json(
-        { success: false, message: "Penghapusan dibatalkan: ID produk tidak unik." },
-        { status: 409 }
+    let finalVariants = [];
+    if (validVariants.length > 0) {
+      const variantRows = validVariants.map((variant, idx) =>
+        buildVariantPayload(id, variant, idx)
       );
-    }
 
-    const { error: variantDeleteError } = await supabase
-      .from("variant_products")
-      .delete()
-      .eq("product_id", targetId);
+      const { data: upsertedVariants, error: upsertError } = await supabase
+        .from('variant_products')
+        .upsert(variantRows, { onConflict: 'id' })
+        .select();
 
-    if (variantDeleteError) throw variantDeleteError;
-
-    const { data: deletedProducts, error: productDeleteError } = await supabase
-      .from("products")
-      .delete()
-      .eq("id", targetId)
-      .select("id");
-
-    if (productDeleteError) throw productDeleteError;
-
-    const deletedIds = Array.isArray(deletedProducts)
-      ? deletedProducts.map((row) => row.id)
-      : [];
-
-    if (deletedIds.length !== 1) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Produk tidak terhapus. Periksa kebijakan RLS/delete di Supabase.",
-        },
-        { status: 403 }
-      );
+      if (upsertError) throw upsertError;
+      finalVariants = upsertedVariants || [];
     }
 
     return NextResponse.json({
       success: true,
-      deletedIds,
-      message: `Produk "${targetId}" berhasil dihapus.`,
+      message: 'Produk dan varian berhasil diperbarui.',
+      data: {
+        ...updatedProduct,
+        variants: finalVariants,
+      },
     });
   } catch (error) {
-    console.error("API Error (DELETE):", error?.message || error);
+    console.error('Error PUT /api/products:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Gagal menghapus produk." },
+      { success: false, message: error.message || 'Gagal memperbarui produk.' },
       { status: 500 }
     );
   }

@@ -1,4 +1,3 @@
-// src/app/admin/produk/tambah/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -24,6 +23,7 @@ interface ProductVariant {
   stock: string;
   weight: string;
   origin: string;
+  expired_date?: string;
   image_url: string;
   imageFile?: File | null;
   description?: string;
@@ -52,7 +52,6 @@ function parseExactInteger(value: string | number | null | undefined): number {
   return 0;
 }
 
-// Helper pratinjau ID inisial huruf depan (sama persis dengan fungsi SQL di Supabase)
 function generateAcronymPreview(productName: string): string {
   const words = productName
     .replace(/[^a-zA-Z0-9\s]/g, " ")
@@ -207,6 +206,7 @@ export default function TambahProdukPage() {
   const [category, setCategory] = useState("Makanan");
   const [weight, setWeight] = useState("250 gram");
   const [origin, setOrigin] = useState("Banyuwangi");
+  const [expiredDate, setExpiredDate] = useState("");
   const [stock, setStock] = useState("50");
   const [badge, setBadge] = useState("Best Seller");
   const [isBestSeller, setIsBestSeller] = useState(true);
@@ -272,6 +272,7 @@ export default function TambahProdukPage() {
         stock: "10",
         weight: "250 gram",
         origin: "Banyuwangi",
+        expired_date: "",
         image_url: "",
         imageFile: null,
         description: "",
@@ -322,7 +323,6 @@ export default function TambahProdukPage() {
     }
   };
 
-  // Fungsi Upload gambar ke Google Drive melalui API Route
   const uploadToGoogleDrive = async (file: File) => {
     const compressed = await compressImageBeforeUpload(file);
     const formData = new FormData();
@@ -350,6 +350,7 @@ export default function TambahProdukPage() {
       category,
       weight,
       origin,
+      expiredDate: expiredDate.trim(),
       stock: parseExactInteger(stock),
       badge: isBestSeller && !badge ? "Best Seller" : badge,
       isBestSeller,
@@ -389,6 +390,7 @@ export default function TambahProdukPage() {
           const variantReason = (v.best_seller_reason || "").trim();
           const exactVariantPrice = parseExactInteger(v.price);
           const exactVariantStock = parseExactInteger(v.stock);
+          const variantExpiredDate = (v.expired_date || "").trim();
 
           return {
             name: v.name,
@@ -396,6 +398,7 @@ export default function TambahProdukPage() {
             stock: exactVariantStock,
             weight: v.weight || "250 gram",
             origin: v.origin || "Banyuwangi",
+            expired_date: variantExpiredDate,
             image_url: variantImgUrl,
             description: v.description || "",
             ingredients: v.ingredients || "",
@@ -415,6 +418,7 @@ export default function TambahProdukPage() {
         formData.append("category", snapshot.category);
         formData.append("weight", snapshot.weight);
         formData.append("origin", snapshot.origin);
+        formData.append("expired_date", snapshot.expiredDate);
         formData.append("stock", String(snapshot.stock));
         formData.append("badge", snapshot.badge);
         formData.append("is_best_seller", String(snapshot.isBestSeller));
@@ -610,7 +614,7 @@ export default function TambahProdukPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="min-w-0">
             <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
               Berat Produk
@@ -632,6 +636,18 @@ export default function TambahProdukPage() {
               value={origin}
               onChange={(e) => setOrigin(e.target.value)}
               placeholder="Contoh: Banyuwangi"
+              className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5">
+              Expired / Masa Simpan
+            </label>
+            <input
+              type="text"
+              value={expiredDate}
+              onChange={(e) => setExpiredDate(e.target.value)}
+              placeholder="Contoh: 15 Mei 2027"
               className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
             />
           </div>
@@ -801,7 +817,7 @@ export default function TambahProdukPage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <input
                       type="text"
                       placeholder="Berat Varian (Cth: 250 gram)"
@@ -817,6 +833,15 @@ export default function TambahProdukPage() {
                       value={variant.origin}
                       onChange={(e) =>
                         handleVariantChange(index, "origin", e.target.value)
+                      }
+                      className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Expired / Masa Simpan (Cth: 15 Mei 2027)"
+                      value={variant.expired_date || ""}
+                      onChange={(e) =>
+                        handleVariantChange(index, "expired_date", e.target.value)
                       }
                       className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810]"
                     />
