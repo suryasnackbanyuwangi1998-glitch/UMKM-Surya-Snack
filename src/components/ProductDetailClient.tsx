@@ -93,6 +93,20 @@ function formatWaNumber(num: string): string {
   return clean;
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function replaceProductNameInText(
+  text: string,
+  fromName: string,
+  toName: string
+): string {
+  if (!text || !fromName || !toName || fromName === toName) return text;
+  const regex = new RegExp(escapeRegExp(fromName), 'gi');
+  return text.replace(regex, toName);
+}
+
 function extractLeadingEmoji(text: string): { prefix: string; coreText: string } {
   const match = text.match(/^([\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+)(.*)$/u);
   if (match && match[2].trim().length > 0) {
@@ -580,7 +594,7 @@ export default function ProductDetailClient({
     (activeVariant?.best_seller_reason || activeVariant?.bestSellerReason) ||
     (product.best_seller_reason || product.bestSellerReason || '');
 
-  const activeBestSellerReason = isBestSeller
+  const resolvedReasonText = isBestSeller
     ? resolveParagraphBlock(
         rawBestSellerReason,
         activeVariant?.best_seller_reason_en || product.best_seller_reason_en,
@@ -588,6 +602,15 @@ export default function ProductDetailClient({
         ''
       )
     : '';
+
+  const activeBestSellerReason =
+    activeVariant && resolvedReasonText
+      ? replaceProductNameInText(
+          resolvedReasonText,
+          baseProductName,
+          activeVariantDisplayName
+        )
+      : resolvedReasonText;
 
   const activeBadge = resolveText(
     product.badge || (isBestSeller ? 'Best Seller' : ''),
