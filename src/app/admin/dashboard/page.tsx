@@ -1,8 +1,8 @@
-// src/app/admin/dashboard/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import BannerManagementSection from "@/components/BannerManagementSection";
 import type { Product } from "@/types";
@@ -184,12 +184,14 @@ function IconUpload({ className = "w-3.5 h-3.5" }: { className?: string }) {
 }
 
 export default function AdminDashboardPage() {
+  const router = useRouter();
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
+
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [featuredProducts, setFeaturedProducts] = useState<AdminProduct[]>([]);
   const [totalProducts, setTotalProducts] = useState<number>(0);
   const [totalCategories, setTotalCategories] = useState<number>(0);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
   const [notification, setNotification] = useState<string>("");
 
   const blobPreviewRef = useRef<string | null>(null);
@@ -201,6 +203,41 @@ export default function AdminDashboardPage() {
   });
 
   useEffect(() => {
+    let isMounted = true;
+
+    async function checkAuth() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        const hasLocalAdmin =
+          typeof window !== "undefined" &&
+          (localStorage.getItem("admin_authenticated") === "true" ||
+            localStorage.getItem("isAdminLoggedIn") === "true" ||
+            sessionStorage.getItem("admin_authenticated") === "true");
+
+        if (!session && !hasLocalAdmin) {
+          router.replace("/admin/login");
+          return;
+        }
+
+        if (isMounted) {
+          setIsAuthorized(true);
+        }
+      } catch {
+        router.replace("/admin/login");
+      }
+    }
+
+    checkAuth();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [router]);
+
+  useEffect(() => {
     return () => {
       if (blobPreviewRef.current) {
         URL.revokeObjectURL(blobPreviewRef.current);
@@ -209,10 +246,10 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     async function fetchDashboardData() {
       try {
-        setLoading(true);
-
         const { data: productData } = await supabase
           .from("products")
           .select("*, variants:variant_products(*)")
@@ -283,13 +320,15 @@ export default function AdminDashboardPage() {
         }
       } catch (err) {
         console.error("Gagal memuat data etalase:", err);
-      } finally {
-        setLoading(false);
       }
     }
 
     fetchDashboardData();
-  }, []);
+  }, [isAuthorized]);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const handleRemoveFeatured = async (product: AdminProduct) => {
     const entryKey = String(product._entryKey || product.id || "");
@@ -474,7 +513,7 @@ export default function AdminDashboardPage() {
     {
       id: "overview",
       label: "Ringkasan & Unggulan",
-      badge: loading ? undefined : String(featuredProducts.length),
+      badge: String(featuredProducts.length),
     },
     { id: "identity", label: "Identitas & Logo" },
     { id: "banners", label: "Banner Promosi" },
@@ -511,19 +550,19 @@ export default function AdminDashboardPage() {
           <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Koleksi Rasa</span>
             <span className="text-base font-extrabold text-[#4A0810] shrink-0">
-              {loading ? "—" : totalProducts}
+              {totalProducts}
             </span>
           </div>
           <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Pilihan Utama</span>
             <span className="text-base font-extrabold text-[#4A0810] shrink-0">
-              {loading ? "—" : featuredProducts.length}
+              {featuredProducts.length}
             </span>
           </div>
           <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#6E5E53] truncate">Ragam Sajian</span>
             <span className="text-base font-extrabold text-[#4A0810] shrink-0">
-              {loading ? "—" : totalCategories}
+              {totalCategories}
             </span>
           </div>
           <div className="bg-[#FAF7F2] border border-[#E6D7BE] px-3.5 py-2.5 rounded-xl flex items-baseline justify-between gap-2">
@@ -599,13 +638,7 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-20 rounded-xl bg-[#F3ECE0]" />
-              ))}
-            </div>
-          ) : featuredProducts.length === 0 ? (
+          {featuredProducts.length === 0 ? (
             <div className="text-center py-8 px-4 rounded-xl bg-[#F3ECE0] border border-[#E6D7BE] space-y-2">
               <p className="text-xs text-[#6E5E53]">
                 Belum ada sajian unggulan yang disematkan pada beranda saat ini.

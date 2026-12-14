@@ -1,4 +1,3 @@
-// src/app/admin/login/page.tsx
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -57,6 +56,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
 
   useEffect(() => {
+    let active = true;
     setIsMounted(true);
 
     const cachedBg = localStorage.getItem(CACHE_KEY);
@@ -64,7 +64,16 @@ export default function AdminLoginPage() {
       setBgImageUrl(cachedBg);
     }
 
-    async function fetchLoginBackground() {
+    async function initLoginPage() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session && active) {
+        router.replace("/admin/dashboard");
+        return;
+      }
+
       const { data } = await supabase
         .from("store_settings")
         .select("login_bg_url")
@@ -75,12 +84,18 @@ export default function AdminLoginPage() {
         ? normalizeDriveImageUrl(data.login_bg_url)
         : DEFAULT_LOGIN_BG;
 
-      setBgImageUrl(resolvedUrl);
-      localStorage.setItem(CACHE_KEY, resolvedUrl);
+      if (active) {
+        setBgImageUrl(resolvedUrl);
+        localStorage.setItem(CACHE_KEY, resolvedUrl);
+      }
     }
 
-    fetchLoginBackground();
-  }, []);
+    initLoginPage();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +115,7 @@ export default function AdminLoginPage() {
       }
 
       if (data.session) {
-        router.push("/admin/dashboard");
+        router.replace("/admin/dashboard");
       }
     } catch (err: any) {
       setErrorMessage(err.message || "Gagal masuk ke sistem.");
