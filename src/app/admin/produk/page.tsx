@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -20,6 +20,7 @@ import {
   faAward,
   faEye,
   faEyeSlash,
+  faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import type { Product } from "@/types";
 
@@ -207,7 +208,10 @@ export default function AdminProdukPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("Semua");
@@ -216,26 +220,98 @@ export default function AdminProdukPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  useEffect(() => {
-    if (!isAuthorized) return;
-
-    async function fetchProducts() {
+  const fetchProducts = useCallback(async (isSilent = false) => {
+    if (isSilent) {
+      setRefreshing(true);
+    } else {
       setLoading(true);
+    }
+    setErrorMsg("");
+
+    try {
+      // 1. Coba ambil produk beserta relasi variannya
       const { data, error } = await supabase
         .from("products")
         .select("*, variants:variant_products(*)")
         .order("created_at", { ascending: false });
 
-      if (error) {
-        console.error("Gagal memuat katalog produk:", error.message);
-      } else {
-        setProducts(data || []);
+      if (!error && Array.isArray(data)) {
+        setProducts(data);
+        return;
       }
-      setLoading(false);
-    }
 
-    fetchProducts();
-  }, [isAuthorized]);
+      // 2. Fallback: jika join variant_products atau order created_at gagal, ambil langsung dari products
+      console.warn(
+        "Fallback memuat produk tanpa join varian:",
+        error?.message
+      );
+      const fallback = await supabase.from("products").select("*");
+      if (fallback.error) {
+        throw fallback.error;
+      }
+
+      const rawProducts = Array.isArray(fallback.data) ? fallback.data : [];
+
+      // Coba ambil variant_products secara terpisah agar tetap lengkap
+      const variantRes = await supabase.from("variant_products").select("*");
+      const allVariants = Array.isArray(variantRes.data) ? variantRes.data : [];
+
+      const merged = rawProducts
+        .map((prod: any) => ({
+          ...prod,
+          variants: allVariants.filter(
+            (v: any) => String(v.product_id) === String(prod.id)
+          ),
+        }))
+        .sort((a: any, b: any) => {
+          const timeA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+          const timeB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+          return timeB - timeA;
+        });
+
+      setProducts(merged);
+    } catch (err: any) {
+      console.error("Gagal memuat katalog produk:", err?.message || err);
+      setErrorMsg(
+        "Gagal memuat daftar produk terbaru: " + (err?.message || "Kesalahan jaringan")
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void fetchProducts(false);
+  }, [isAuthorized, fetchProducts]);
+
+  // Muat ulang otomatis setiap kali halaman kembali aktif setelah dari /tambah atau /edit
+  useEffect(() => {
+    if (!isAuthorized) return;
+
+    const handleRevalidate = () => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+        void fetchProducts(true);
+      }
+    };
+
+    const handlePageShow = () => {
+      router.refresh();
+      void fetchProducts(true);
+    };
+
+    window.addEventListener("focus", handleRevalidate);
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleRevalidate);
+
+    return () => {
+      window.removeEventListener("focus", handleRevalidate);
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleRevalidate);
+    };
+  }, [isAuthorized, fetchProducts, router]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -275,15 +351,14 @@ export default function AdminProdukPage() {
     router.push(`/admin/produk/edit/${item.id}`);
   };
 
-  const handleToggleVisibility = (item: any) => {
+  const handleToggleVisibility = async (item: any) => {
     if (!item?.id) return;
     const currentlyVisible = isProductVisible(item);
     const nextActive = !currentlyVisible;
 
-    // Optimistic UI update tanpa loading
     setProducts((prev) =>
       prev.map((p: any) =>
-        p.id === item.id ? { ...p, is_active: nextActive } : p
+        String(p.id) === String(item.id) ? { ...p, is_active: nextActive } : p
       )
     );
 
@@ -294,57 +369,91 @@ export default function AdminProdukPage() {
     );
     setTimeout(() => setSuccessMsg(""), 3500);
 
-    supabase
+    const { error } = await supabase
       .from("products")
       .update({
         is_active: nextActive,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", item.id)
-      .then(({ error }) => {
-        if (error) {
-          // Rollback jika gagal
-          setProducts((prev) =>
-            prev.map((p: any) =>
-              p.id === item.id ? { ...p, is_active: currentlyVisible } : p
-            )
-          );
-          alert("Gagal mengubah status tampil produk: " + error.message);
-        }
-      });
+      .eq("id", item.id);
+
+    if (error) {
+      setProducts((prev) =>
+        prev.map((p: any) =>
+          String(p.id) === String(item.id)
+            ? { ...p, is_active: currentlyVisible }
+            : p
+        )
+      );
+      alert("Gagal mengubah status tampil produk: " + error.message);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    if (!id) {
+  const handleDelete = async (item: any) => {
+    const id = item?.id;
+    if (id === undefined || id === null || String(id).trim() === "") {
       alert("ID produk tidak valid.");
       return;
     }
+
+    const productLabel = item?.name ? `"${item.name}"` : `(${id})`;
     if (
       !confirm(
-        "Apakah Anda yakin ingin menghapus produk ini beserta variannya dari katalog Surya Snack?"
+        `Apakah Anda yakin ingin menghapus produk ${productLabel} beserta variannya dari katalog Surya Snack?`
       )
     ) {
       return;
     }
 
+    const stringId = String(id);
     const previousProducts = products;
+    setDeletingId(stringId);
+    setErrorMsg("");
 
-    // Optimistic UI delete tanpa loading
-    setProducts((prev) => prev.filter((p: any) => String(p.id) !== String(id)));
-    setSuccessMsg(`Produk (${id}) telah dihapus dari katalog etalase.`);
-    setTimeout(() => setSuccessMsg(""), 3500);
+    // Optimistic UI delete
+    setProducts((prev) => prev.filter((p: any) => String(p.id) !== stringId));
 
-    fetch(`/api/products?id=${encodeURIComponent(id)}`, { method: "DELETE" })
-      .then(async (res) => {
+    try {
+      // Langkah 1: Hapus varian terkait terlebih dahulu agar tidak terblokir foreign key
+      await supabase.from("variant_products").delete().eq("product_id", id);
+
+      // Langkah 2: Hapus produk utama langsung dari Supabase
+      const { error: directDeleteError } = await supabase
+        .from("products")
+        .delete()
+        .eq("id", id);
+
+      // Langkah 3: Jika direct delete gagal (misalnya RLS/server-only), fallback ke /api/products
+      if (directDeleteError) {
+        const res = await fetch(
+          `/api/products?id=${encodeURIComponent(stringId)}`,
+          {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+          }
+        );
+
         const result = await res.json().catch(() => ({}));
-        if (!res.ok || !result.success) {
-          throw new Error(result.message || "Gagal menghapus produk.");
+        if (!res.ok && result?.success !== true) {
+          throw new Error(
+            result?.message ||
+              result?.error ||
+              directDeleteError.message ||
+              "Gagal menghapus produk."
+          );
         }
-      })
-      .catch((err: any) => {
-        setProducts(previousProducts);
-        alert("Maaf, produk belum berhasil dihapus: " + err.message);
-      });
+      }
+
+      setSuccessMsg(`Produk ${productLabel} telah dihapus dari katalog etalase.`);
+      setTimeout(() => setSuccessMsg(""), 3500);
+      router.refresh();
+    } catch (err: any) {
+      setProducts(previousProducts);
+      alert("Maaf, produk belum berhasil dihapus: " + (err?.message || String(err)));
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const hiddenCount = products.filter(
@@ -452,17 +561,34 @@ export default function AdminProdukPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenAddModal}
-          className="min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-5 py-3 rounded-xl transition-all duration-300 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex items-center justify-center gap-2 w-full sm:w-auto lg:w-fit shrink-0 cursor-pointer"
-        >
-          <FontAwesomeIcon
-            icon={faPlus}
-            className="w-3.5 h-3.5 text-amber-200 shrink-0"
-          />
-          <span>Tambah Produk</span>
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto lg:w-fit">
+          <button
+            type="button"
+            onClick={() => void fetchProducts(true)}
+            disabled={refreshing}
+            className="min-h-11 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] text-xs font-semibold px-4 py-3 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <FontAwesomeIcon
+              icon={faRotateRight}
+              className={`w-3.5 h-3.5 text-[#B45309] shrink-0 ${
+                refreshing ? "animate-spin" : ""
+              }`}
+            />
+            <span>{refreshing ? "Memuat..." : "Muat Ulang"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-5 py-3 rounded-xl transition-all duration-300 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <FontAwesomeIcon
+              icon={faPlus}
+              className="w-3.5 h-3.5 text-amber-200 shrink-0"
+            />
+            <span>Tambah Produk</span>
+          </button>
+        </div>
       </div>
 
       {successMsg && (
@@ -472,6 +598,12 @@ export default function AdminProdukPage() {
             className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5 sm:mt-0"
           />
           <span className="wrap-break-word min-w-0">{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-300 text-rose-800 px-4 py-3 rounded-xl text-xs font-semibold">
+          {errorMsg}
         </div>
       )}
 
@@ -603,6 +735,7 @@ export default function AdminProdukPage() {
                 const bestSeller = isProductBestSeller(item);
                 const bestSellerReason = getBestSellerReason(item);
                 const packagingLabel = getPackagingLabel(item);
+                const isDeleting = deletingId === String(item.id);
                 const rawCat = getNormalizedCategory(item);
                 const categoryLabel =
                   rawCat === "minuman"
@@ -717,7 +850,7 @@ export default function AdminProdukPage() {
                     <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => handleToggleVisibility(item)}
+                        onClick={() => void handleToggleVisibility(item)}
                         className={`min-h-11 px-2.5 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                           visible
                             ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
@@ -743,14 +876,15 @@ export default function AdminProdukPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(item.id)}
-                        className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        disabled={isDeleting}
+                        onClick={() => void handleDelete(item)}
+                        className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                       >
                         <FontAwesomeIcon
                           icon={faTrashCan}
                           className="w-3.5 h-3.5 shrink-0"
                         />
-                        <span>Hapus</span>
+                        <span>{isDeleting ? "Menghapus..." : "Hapus"}</span>
                       </button>
                     </div>
                   </div>
@@ -780,6 +914,7 @@ export default function AdminProdukPage() {
                     const bestSeller = isProductBestSeller(item);
                     const bestSellerReason = getBestSellerReason(item);
                     const packagingLabel = getPackagingLabel(item);
+                    const isDeleting = deletingId === String(item.id);
                     const rawCat = getNormalizedCategory(item);
                     const categoryLabel =
                       rawCat === "minuman"
@@ -909,7 +1044,7 @@ export default function AdminProdukPage() {
                           <div className="inline-flex items-center justify-center gap-2 flex-wrap">
                             <button
                               type="button"
-                              onClick={() => handleToggleVisibility(item)}
+                              onClick={() => void handleToggleVisibility(item)}
                               title={
                                 visible
                                   ? "Sembunyikan produk utama ini dari katalog"
@@ -942,14 +1077,15 @@ export default function AdminProdukPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDelete(item.id)}
-                              className="min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                              disabled={isDeleting}
+                              onClick={() => void handleDelete(item)}
+                              className="min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
                               <FontAwesomeIcon
                                 icon={faTrashCan}
                                 className="w-3.5 h-3.5 shrink-0"
                               />
-                              <span>Hapus</span>
+                              <span>{isDeleting ? "Menghapus..." : "Hapus"}</span>
                             </button>
                           </div>
                         </td>
