@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faTrashCan,
@@ -192,6 +193,8 @@ async function fetchWithTimeout(
 export default function EditProdukPage() {
   const router = useRouter();
   const params = useParams();
+  const isAuthorized = useAdminAuth();
+
   const rawParamId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
 
@@ -232,110 +235,117 @@ export default function EditProdukPage() {
   }, []);
 
   useEffect(() => {
-    if (id) fetchProductDetail(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    if (!isAuthorized) return;
 
-  const fetchProductDetail = async (productId: string) => {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*, variants:variant_products(*)")
-      .eq("id", productId)
-      .single();
+    async function fetchProductDetail(productId: string) {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*, variants:variant_products(*)")
+        .eq("id", productId)
+        .single();
 
-    if (error) {
-      alert("Gagal memuat detail produk: " + error.message);
-      router.push("/admin/produk");
-    } else if (data) {
-      setName(data.name || "");
-      setPrice(
-        data.price !== null && data.price !== undefined
-          ? String(Math.round(Number(data.price)))
-          : ""
-      );
-      setCategory(data.category?.trim() === "Minuman" ? "Minuman" : "Makanan");
-      setWeight(data.weight || "250 gram");
-      setOrigin(data.origin || "Banyuwangi");
-      setExpiredDate(data.expired_date || "");
-      setStock(
-        data.stock !== null && data.stock !== undefined
-          ? String(Math.round(Number(data.stock)))
-          : "50"
-      );
-
-      const currentBadge = data.badge || "";
-      setBadge(currentBadge || "Best Seller");
-
-      const detectedBestSeller =
-        Boolean(data.is_best_seller) ||
-        Boolean(data.isBestSeller) ||
-        currentBadge.trim().toLowerCase() === "best seller";
-      setIsBestSeller(detectedBestSeller);
-
-      setBestSellerReason(
-        data.best_seller_reason ||
-          data.bestSellerReason ||
-          data.best_seller_note ||
-          ""
-      );
-
-      setDescription(data.description || data.long_description || "");
-      setIngredients(data.ingredients || "");
-      setPackagingStandard(
-        data.packaging_standard || "Mika Plastik Transparan Eksklusif"
-      );
-
-      let formattedFeatures = data.key_features;
-      if (Array.isArray(formattedFeatures)) {
-        formattedFeatures = formattedFeatures.join("\n");
-      }
-      setKeyFeatures(formattedFeatures || "");
-
-      setIsPopular(Boolean(data.is_popular));
-      setIsActive(data.is_active === false ? false : true);
-      const activeImg = data.image_url || null;
-      setImagePreview(activeImg);
-      setExistingImageUrl(activeImg);
-
-      if (Array.isArray(data.variants)) {
-        setVariants(
-          data.variants.map((v: any) => ({
-            id: v.id,
-            name: v.name || "",
-            price:
-              v.price !== null && v.price !== undefined
-                ? String(Math.round(Number(v.price)))
-                : "",
-            stock:
-              v.stock !== null && v.stock !== undefined
-                ? String(Math.round(Number(v.stock)))
-                : "0",
-            weight: v.weight || "250 gram",
-            origin: v.origin || "Banyuwangi",
-            expired_date: v.expired_date || "",
-            image_url: v.image_url || "",
-            imageFile: null,
-            description: v.description || "",
-            ingredients: v.ingredients || "",
-            key_features: v.key_features || "",
-            packaging_standard: v.packaging_standard || "",
-            is_popular: Boolean(v.is_popular),
-            is_best_seller: Boolean(
-              v.is_best_seller ??
-                v.isBestSeller ??
-                String(v.badge || "").trim().toLowerCase() === "best seller"
-            ),
-            best_seller_reason:
-              v.best_seller_reason ||
-              v.bestSellerReason ||
-              v.best_seller_note ||
-              "",
-            is_active: v.is_active === false ? false : true,
-          }))
+      if (error) {
+        alert("Gagal memuat detail produk: " + error.message);
+        router.push("/admin/produk");
+      } else if (data) {
+        setName(data.name || "");
+        setPrice(
+          data.price !== null && data.price !== undefined
+            ? String(Math.round(Number(data.price)))
+            : ""
         );
+        setCategory(data.category?.trim() === "Minuman" ? "Minuman" : "Makanan");
+        setWeight(data.weight || "250 gram");
+        setOrigin(data.origin || "Banyuwangi");
+        setExpiredDate(data.expired_date || "");
+        setStock(
+          data.stock !== null && data.stock !== undefined
+            ? String(Math.round(Number(data.stock)))
+            : "50"
+        );
+
+        const currentBadge = data.badge || "";
+        setBadge(currentBadge || "Best Seller");
+
+        const detectedBestSeller =
+          Boolean(data.is_best_seller) ||
+          Boolean(data.isBestSeller) ||
+          currentBadge.trim().toLowerCase() === "best seller";
+        setIsBestSeller(detectedBestSeller);
+
+        setBestSellerReason(
+          data.best_seller_reason ||
+            data.bestSellerReason ||
+            data.best_seller_note ||
+            ""
+        );
+
+        setDescription(data.description || data.long_description || "");
+        setIngredients(data.ingredients || "");
+        setPackagingStandard(
+          data.packaging_standard || "Mika Plastik Transparan Eksklusif"
+        );
+
+        let formattedFeatures = data.key_features;
+        if (Array.isArray(formattedFeatures)) {
+          formattedFeatures = formattedFeatures.join("\n");
+        }
+        setKeyFeatures(formattedFeatures || "");
+
+        setIsPopular(Boolean(data.is_popular));
+        setIsActive(data.is_active === false ? false : true);
+        const activeImg = data.image_url || null;
+        setImagePreview(activeImg);
+        setExistingImageUrl(activeImg);
+
+        if (Array.isArray(data.variants)) {
+          setVariants(
+            data.variants.map((v: any) => ({
+              id: v.id,
+              name: v.name || "",
+              price:
+                v.price !== null && v.price !== undefined
+                  ? String(Math.round(Number(v.price)))
+                  : "",
+              stock:
+                v.stock !== null && v.stock !== undefined
+                  ? String(Math.round(Number(v.stock)))
+                  : "0",
+              weight: v.weight || "250 gram",
+              origin: v.origin || "Banyuwangi",
+              expired_date: v.expired_date || "",
+              image_url: v.image_url || "",
+              imageFile: null,
+              description: v.description || "",
+              ingredients: v.ingredients || "",
+              key_features: v.key_features || "",
+              packaging_standard: v.packaging_standard || "",
+              is_popular: Boolean(v.is_popular),
+              is_best_seller: Boolean(
+                v.is_best_seller ??
+                  v.isBestSeller ??
+                  String(v.badge || "").trim().toLowerCase() === "best seller"
+              ),
+              best_seller_reason:
+                v.best_seller_reason ||
+                v.bestSellerReason ||
+                v.best_seller_note ||
+                "",
+              is_active: v.is_active === false ? false : true,
+            }))
+          );
+        }
       }
     }
-  };
+
+    if (id) {
+      fetchProductDetail(id);
+    }
+  }, [isAuthorized, id, router]);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const handleToggleMainVisibility = () => {
     if (!id) return;

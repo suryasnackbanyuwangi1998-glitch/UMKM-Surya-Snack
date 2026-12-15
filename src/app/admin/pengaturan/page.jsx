@@ -1,8 +1,8 @@
-// src/app/admin/pengaturan/page.jsx
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faFloppyDisk,
@@ -300,6 +300,8 @@ async function upsertWithFallback(tableName, payload) {
 }
 
 export default function AdminPengaturanPage() {
+  const isAuthorized = useAdminAuth();
+
   const [activeTab, setActiveTab] = useState("login");
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
@@ -307,6 +309,8 @@ export default function AdminPengaturanPage() {
   const [statusMsg, setStatusMsg] = useState(null);
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     let isMounted = true;
 
     async function fetchAllSettings() {
@@ -443,7 +447,7 @@ export default function AdminPengaturanPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthorized]);
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
@@ -719,6 +723,10 @@ export default function AdminPengaturanPage() {
     },
     [form, saving]
   );
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const tabs = [
     { key: "login", label: "Halaman Login" },

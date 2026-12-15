@@ -1,9 +1,9 @@
-// src/app/admin/banner/tambah/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faImage } from "@fortawesome/free-solid-svg-icons";
 
@@ -70,6 +70,7 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export default function TambahBannerPage() {
   const router = useRouter();
+  const isAuthorized = useAdminAuth();
 
   const [bannerNumber, setBannerNumber] = useState("1");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -83,6 +84,10 @@ export default function TambahBannerPage() {
       }
     };
   }, []);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

@@ -1,10 +1,10 @@
-// src/app/admin/produk/page.tsx
 "use client";
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPlus,
@@ -203,6 +203,8 @@ function matchesVisibilityFilter(
 
 export default function AdminProdukPage() {
   const router = useRouter();
+  const isAuthorized = useAdminAuth();
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [successMsg, setSuccessMsg] = useState("");
@@ -214,24 +216,26 @@ export default function AdminProdukPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const fetchProducts = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("products")
-      .select("*, variants:variant_products(*)")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Gagal memuat katalog produk:", error.message);
-    } else {
-      setProducts(data || []);
-    }
-    setLoading(false);
-  };
-
   useEffect(() => {
+    if (!isAuthorized) return;
+
+    async function fetchProducts() {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from("products")
+        .select("*, variants:variant_products(*)")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Gagal memuat katalog produk:", error.message);
+      } else {
+        setProducts(data || []);
+      }
+      setLoading(false);
+    }
+
     fetchProducts();
-  }, []);
+  }, [isAuthorized]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -254,6 +258,10 @@ export default function AdminProdukPage() {
       window.removeEventListener("wheel", handleWheelOnNumberInput);
     };
   }, []);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const handleOpenAddModal = () => {
     router.push("/admin/produk/tambah");

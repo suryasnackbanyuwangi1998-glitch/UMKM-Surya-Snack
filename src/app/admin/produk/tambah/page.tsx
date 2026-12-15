@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPlus,
@@ -198,6 +199,8 @@ async function fetchWithTimeout(
 
 export default function TambahProdukPage() {
   const router = useRouter();
+  const isAuthorized = useAdminAuth();
+
   const [successMsg, setSuccessMsg] = useState("");
 
   // Form State Utama Produk
@@ -233,6 +236,10 @@ export default function TambahProdukPage() {
       trackedUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const previewId = generateAcronymPreview(name);
 

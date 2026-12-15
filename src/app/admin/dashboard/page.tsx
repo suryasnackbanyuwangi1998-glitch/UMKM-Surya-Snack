@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import BannerManagementSection from "@/components/BannerManagementSection";
 import type { Product } from "@/types";
 
@@ -19,7 +20,36 @@ type ActiveTab = "overview" | "identity" | "banners";
 const DEFAULT_LOGO_PREVIEW = "";
 const FALLBACK_LOGO_DATA_URI =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='24' fill='%23F3ECE0'/%3E%3Ctext x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='22' font-weight='700' fill='%234A0810'%3ESurya Snack%3C/text%3E%3Ctext x='50%25' y='60%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='12' font-weight='600' fill='%23B45309'%3ELogo Belum Diatur%3C/text%3E%3C/svg%3E";
+const FALLBACK_PRODUCT_DATA_URI =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' viewBox='0 0 256 192'%3E%3Crect width='256' height='192' rx='18' fill='%23F3ECE0'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='16' font-weight='700' fill='%234A0810'%3ESurya Snack%3C/text%3E%3Ctext x='50%25' y='60%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='11' font-weight='600' fill='%236E5E53'%3ETanpa Foto%3C/text%3E%3C/svg%3E";
 const UPLOAD_TIMEOUT_MS = 12000;
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 menit tidak ada aktivitas
+
+const ACTIVITY_EVENTS: Array<keyof WindowEventMap> = [
+  "mousemove",
+  "mousedown",
+  "keydown",
+  "scroll",
+  "touchstart",
+];
+
+async function signOutAndClearClientSession(): Promise<void> {
+  if (typeof window !== "undefined") {
+    try {
+      sessionStorage.removeItem("surya_snack_admin_session_active");
+      sessionStorage.removeItem("admin_authenticated");
+      localStorage.removeItem("admin_authenticated");
+      localStorage.removeItem("isAdminLoggedIn");
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+  }
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    // Abaikan jika gagal signOut
+  }
+}
 
 function normalizeDriveImageUrl(url?: string | null): string {
   const trimmed = (url || "").trim();
@@ -183,18 +213,39 @@ function IconUpload({ className = "w-3.5 h-3.5" }: { className?: string }) {
   );
 }
 
+function IconLogout({ className = "w-3.5 h-3.5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
+  const isAuthorized = useAdminAuth();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [featuredProducts, setFeaturedProducts] = useState<AdminProduct[]>([]);
   const [totalProducts, setTotalProducts] = useState<number>(0);
   const [totalCategories, setTotalCategories] = useState<number>(0);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState<boolean>(false);
   const [notification, setNotification] = useState<string>("");
 
   const blobPreviewRef = useRef<string | null>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleTriggeredRef = useRef<boolean>(false);
 
   const [storeInfo, setStoreInfo] = useState<StoreInfo>({
     store_name: "Surya Snack",
@@ -202,40 +253,12 @@ export default function AdminDashboardPage() {
     store_logo_url: DEFAULT_LOGO_PREVIEW,
   });
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function checkAuth() {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        const hasLocalAdmin =
-          typeof window !== "undefined" &&
-          (localStorage.getItem("admin_authenticated") === "true" ||
-            localStorage.getItem("isAdminLoggedIn") === "true" ||
-            sessionStorage.getItem("admin_authenticated") === "true");
-
-        if (!session && !hasLocalAdmin) {
-          router.replace("/admin/login");
-          return;
-        }
-
-        if (isMounted) {
-          setIsAuthorized(true);
-        }
-      } catch {
-        router.replace("/admin/login");
-      }
-    }
-
-    checkAuth();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [router]);
+  const performLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    await signOutAndClearClientSession();
+    router.replace("/admin/login");
+  };
 
   useEffect(() => {
     return () => {
@@ -244,6 +267,52 @@ export default function AdminDashboardPage() {
       }
     };
   }, []);
+
+  // Otomatis keluar ke halaman login saat dashboard lama tidak dipakai
+  useEffect(() => {
+    if (!isAuthorized || typeof window === "undefined") {
+      return;
+    }
+
+    idleTriggeredRef.current = false;
+
+    const clearIdleTimer = () => {
+      if (idleTimerRef.current) {
+        clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+    };
+
+    const handleIdleExpire = async () => {
+      if (idleTriggeredRef.current) return;
+      idleTriggeredRef.current = true;
+      clearIdleTimer();
+      setLoggingOut(true);
+      await signOutAndClearClientSession();
+      router.replace("/admin/login");
+    };
+
+    const resetIdleTimer = () => {
+      if (idleTriggeredRef.current) return;
+      clearIdleTimer();
+      idleTimerRef.current = setTimeout(() => {
+        void handleIdleExpire();
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    resetIdleTimer();
+
+    ACTIVITY_EVENTS.forEach((eventName) => {
+      window.addEventListener(eventName, resetIdleTimer, { passive: true });
+    });
+
+    return () => {
+      clearIdleTimer();
+      ACTIVITY_EVENTS.forEach((eventName) => {
+        window.removeEventListener(eventName, resetIdleTimer);
+      });
+    };
+  }, [isAuthorized, router]);
 
   useEffect(() => {
     if (!isAuthorized) return;
@@ -482,7 +551,7 @@ export default function AdminDashboardPage() {
     setNotification("Identitas dan logo Surya Snack telah diperbarui.");
     setTimeout(() => setNotification(""), 3000);
 
-    (async () => {
+    void (async () => {
       try {
         const basePayload: Record<string, any> = {
           id: "main",
@@ -536,13 +605,25 @@ export default function AdminDashboardPage() {
             </p>
           </div>
 
-          <Link
-            href="/admin/produk"
-            className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors duration-300 shrink-0 w-full sm:w-auto"
-          >
-            <span>Buka Katalog</span>
-            <IconArrowRight />
-          </Link>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+            <Link
+              href="/admin/produk"
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#4A0810] hover:bg-[#32040A] text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors duration-300"
+            >
+              <span>Buka Katalog</span>
+              <IconArrowRight />
+            </Link>
+
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void performLogout()}
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 bg-[#F3ECE0] hover:bg-rose-50 text-[#4A0810] hover:text-rose-800 border border-[#E6D7BE] hover:border-rose-200 text-xs font-semibold px-4 py-2 rounded-xl transition-colors duration-300 cursor-pointer disabled:opacity-50"
+            >
+              <IconLogout />
+              <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+            </button>
+          </div>
         </div>
 
         {/* Baris Metrik Ringkas */}
@@ -656,9 +737,7 @@ export default function AdminDashboardPage() {
               {featuredProducts.map((item) => {
                 const entryKey = String(item._entryKey || item.id);
                 const isBusy = removingId === entryKey;
-                const imgSrc =
-                  item.image_url ||
-                  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                const imgSrc = item.image_url || FALLBACK_PRODUCT_DATA_URI;
                 const packagingText =
                   item.packaging || item.kemasan || item.weight || item.berat || "";
 
@@ -673,8 +752,9 @@ export default function AdminDashboardPage() {
                         alt={item.name}
                         className="w-14 h-11 sm:w-16 sm:h-12 rounded-lg object-cover border border-[#E6D7BE] bg-[#FFFFFF] shrink-0"
                         onError={(e) => {
-                          e.currentTarget.src =
-                            "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500";
+                          if (e.currentTarget.src !== FALLBACK_PRODUCT_DATA_URI) {
+                            e.currentTarget.src = FALLBACK_PRODUCT_DATA_URI;
+                          }
                         }}
                       />
                       <div className="min-w-0 flex-1">

@@ -1,8 +1,8 @@
-// src/app/admin/kontak/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 interface ExtraContact {
   id: string;
@@ -458,6 +458,8 @@ function IconLinkChannel({ className = "w-5 h-5" }: { className?: string }) {
 }
 
 export default function AdminKontakPage() {
+  const isAuthorized = useAdminAuth();
+
   const [form, setForm] = useState<ContactForm>({
     whatsapp1: "089509604700",
     whatsapp2: "",
@@ -486,6 +488,8 @@ export default function AdminKontakPage() {
   latestFaqRef.current = faqItems;
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     async function fetchKontakAndFaq() {
       try {
         const [{ data: contactRes }, { data: faqRes }] = await Promise.all([
@@ -536,7 +540,7 @@ export default function AdminKontakPage() {
     }
 
     fetchKontakAndFaq();
-  }, []);
+  }, [isAuthorized]);
 
   useEffect(() => {
     return () => {
@@ -670,7 +674,7 @@ export default function AdminKontakPage() {
   );
 
   useEffect(() => {
-    if (!liveFaqEnabled || loading) return;
+    if (!isAuthorized || !liveFaqEnabled || loading) return;
 
     const currentFaqs = latestFaqRef.current || [];
     const changedPairs: TranslationPair[] = [];
@@ -723,12 +727,17 @@ export default function AdminKontakPage() {
 
     return () => clearTimeout(timer);
   }, [
+    isAuthorized,
     liveFaqEnabled,
     loading,
     faqItems,
     requestFaqTranslations,
     applyFaqTranslatedMap,
   ]);
+
+  if (!isAuthorized) {
+    return null;
+  }
 
   const handleRetranslateAllFaqs = async () => {
     if (translatingFaq) return;
