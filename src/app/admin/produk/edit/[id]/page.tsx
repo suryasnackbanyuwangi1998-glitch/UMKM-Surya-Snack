@@ -690,9 +690,11 @@ function EditProdukContent() {
             <h1 className="text-xl sm:text-[28px] font-bold tracking-[-0.02em] text-[#3b0912] leading-tight">
               Edit Produk
             </h1>
-            <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
-              ID: {id}
-            </span>
+            {id && (
+              <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
+                ID: {id}
+              </span>
+            )}
             {focusedVariantId && (
               <span className="text-xs font-bold bg-amber-100 text-[#8C5613] px-2.5 py-1 rounded-lg border border-amber-300 break-all">
                 Fokus Varian: {focusedVariantId}

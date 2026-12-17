@@ -37,6 +37,10 @@ const FALLBACK_PRODUCT_IMG =
     </svg>`
   );
 
+function formatAutoNumber(index: number): string {
+  return String(index + 1).padStart(3, "0");
+}
+
 function extractDriveFileId(url: string): string | null {
   const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (fileMatch?.[1]) return fileMatch[1];
@@ -218,7 +222,7 @@ function getBestSellerReason(item: any): string {
 }
 
 function getPackagingLabel(item: any): string {
-  const pkg = item?.packaging || item?.kemasan || "";
+  const pkg = item?.packaging || item?.kemasan || item?.packaging_standard || "";
   const wt = item?.weight || item?.berat || "";
   if (pkg && wt) return `${pkg} • ${wt}`;
   return pkg || wt || "";
@@ -286,17 +290,12 @@ export default function AdminProdukPage() {
         return;
       }
 
-      console.warn(
-        "Fallback memuat produk tanpa join varian:",
-        error?.message
-      );
       const fallback = await supabase.from("products").select("*");
       if (fallback.error) {
         throw fallback.error;
       }
 
       const rawProducts = Array.isArray(fallback.data) ? fallback.data : [];
-
       const variantRes = await supabase.from("variant_products").select("*");
       const allVariants = Array.isArray(variantRes.data) ? variantRes.data : [];
 
@@ -317,7 +316,8 @@ export default function AdminProdukPage() {
     } catch (err: any) {
       console.error("Gagal memuat katalog produk:", err?.message || err);
       setErrorMsg(
-        "Gagal memuat daftar produk terbaru: " + (err?.message || "Kesalahan jaringan")
+        "Gagal memuat daftar produk terbaru: " +
+          (err?.message || "Kesalahan jaringan")
       );
     } finally {
       setLoading(false);
@@ -388,7 +388,7 @@ export default function AdminProdukPage() {
 
   const handleOpenEditModal = (item: any) => {
     if (!item || !item.id) {
-      alert("ID produk tidak valid atau tidak ditemukan.");
+      alert("Data produk tidak valid atau tidak ditemukan.");
       return;
     }
     router.push(`/admin/produk/edit/${encodeURIComponent(String(item.id))}`);
@@ -396,7 +396,7 @@ export default function AdminProdukPage() {
 
   const handleOpenEditVariant = (item: any, variant: any) => {
     if (!item || !item.id) {
-      alert("ID produk tidak valid atau tidak ditemukan.");
+      alert("Data produk tidak valid atau tidak ditemukan.");
       return;
     }
     const variantParam =
@@ -446,14 +446,18 @@ export default function AdminProdukPage() {
     }
   };
 
-  const handleDelete = async (item: any) => {
+  const handleDelete = async (item: any, autoNumber?: string) => {
     const id = item?.id;
     if (id === undefined || id === null || String(id).trim() === "") {
-      alert("ID produk tidak valid.");
+      alert("Data produk tidak valid.");
       return;
     }
 
-    const productLabel = item?.name ? `"${item.name}"` : `(${id})`;
+    const productLabel = item?.name
+      ? `"${item.name}"${autoNumber ? ` (No. ${autoNumber})` : ""}`
+      : autoNumber
+      ? `(No. ${autoNumber})`
+      : "";
     if (
       !confirm(
         `Apakah Anda yakin ingin menghapus produk ${productLabel} beserta variannya dari katalog Surya Snack?`
@@ -514,8 +518,14 @@ export default function AdminProdukPage() {
   ).length;
   const visibleCount = products.filter((item) => isProductVisible(item)).length;
 
-  const baseFilteredProducts = products.filter(
-    (item: any) =>
+  // Pasangkan nomor urut otomatis (001, 002, dst.) sesuai urutan katalog
+  const indexedProducts = products.map((item, idx) => ({
+    item,
+    autoNumber: formatAutoNumber(idx),
+  }));
+
+  const baseFilteredProducts = indexedProducts.filter(
+    ({ item }: { item: any }) =>
       matchesCategoryFilter(item, categoryFilter) &&
       matchesVisibilityFilter(item, visibilityFilter)
   );
@@ -523,77 +533,65 @@ export default function AdminProdukPage() {
   const normalizedSearchTarget = (() => {
     const rawTrimmed = searchQuery.trim();
     if (!rawTrimmed) return "";
-    const idPrefixMatch = rawTrimmed.match(/^id\s*[:#-]?\s*(.*)$/i);
-    return (idPrefixMatch ? idPrefixMatch[1] : rawTrimmed).trim().toLowerCase();
+    const prefixMatch = rawTrimmed.match(/^(?:id|no\.?|#)\s*[:#-]?\s*(.*)$/i);
+    return (prefixMatch ? prefixMatch[1] : rawTrimmed).trim().toLowerCase();
   })();
 
   const getMatchingVariants = (item: any, target: string) => {
     if (!target || !Array.isArray(item?.variants)) return [];
     return item.variants.filter((v: any) => {
-      const vId =
-        v?.id !== undefined && v?.id !== null
-          ? String(v.id).trim().toLowerCase()
-          : "";
       const vName = String(v?.name ?? "").toLowerCase();
-      return vId.includes(target) || vName.includes(target);
+      const vId = String(v?.id ?? "").toLowerCase();
+      return vName.includes(target) || vId.includes(target);
     });
   };
 
   const filteredProducts = (() => {
-    const rawTrimmed = searchQuery.trim();
-    if (!rawTrimmed) {
-      return baseFilteredProducts;
-    }
-
-    const idPrefixMatch = rawTrimmed.match(/^id\s*[:#-]?\s*(.*)$/i);
     const targetQuery = normalizedSearchTarget;
-
     if (!targetQuery) {
       return baseFilteredProducts;
     }
 
-    const getItemId = (item: any) =>
-      item?.id !== undefined && item?.id !== null
-        ? String(item.id).trim().toLowerCase()
-        : "";
-
-    const getVariantIds = (item: any): string[] =>
-      Array.isArray(item?.variants)
-        ? item.variants
-            .map((v: any) =>
-              v?.id !== undefined && v?.id !== null
-                ? String(v.id).trim().toLowerCase()
-                : ""
-            )
-            .filter(Boolean)
-        : [];
-
-    const exactIdMatches = baseFilteredProducts.filter((item: any) => {
-      const prodId = getItemId(item);
-      const varIds = getVariantIds(item);
-      return prodId === targetQuery || varIds.includes(targetQuery);
-    });
-    if (exactIdMatches.length > 0) {
-      return exactIdMatches;
+    const exactMatches = baseFilteredProducts.filter(
+      ({ item, autoNumber }: { item: any; autoNumber: string }) => {
+        const prodId = String(item?.id ?? "").trim().toLowerCase();
+        const varExact =
+          Array.isArray(item?.variants) &&
+          item.variants.some(
+            (v: any) => String(v?.id ?? "").trim().toLowerCase() === targetQuery
+          );
+        return (
+          prodId === targetQuery ||
+          autoNumber.toLowerCase() === targetQuery ||
+          varExact
+        );
+      }
+    );
+    if (exactMatches.length > 0) {
+      return exactMatches;
     }
 
-    const partialIdMatches = baseFilteredProducts.filter((item: any) => {
-      const prodId = getItemId(item);
-      const varIds = getVariantIds(item);
-      return (
-        prodId.includes(targetQuery) ||
-        varIds.some((vId) => vId.includes(targetQuery))
-      );
-    });
-    if (partialIdMatches.length > 0) {
-      return partialIdMatches;
+    const prefixOrIdMatches = baseFilteredProducts.filter(
+      ({ item, autoNumber }: { item: any; autoNumber: string }) => {
+        const prodId = String(item?.id ?? "").trim().toLowerCase();
+        const varMatch =
+          Array.isArray(item?.variants) &&
+          item.variants.some((v: any) =>
+            String(v?.id ?? "").toLowerCase().includes(targetQuery)
+          );
+        return (
+          prodId.startsWith(targetQuery) ||
+          prodId.includes(targetQuery) ||
+          autoNumber.toLowerCase().includes(targetQuery) ||
+          varMatch
+        );
+      }
+    );
+    if (prefixOrIdMatches.length > 0) {
+      return prefixOrIdMatches;
     }
 
-    if (idPrefixMatch) {
-      return [];
-    }
-
-    return baseFilteredProducts.filter((item: any) => {
+    return baseFilteredProducts.filter(({ item }: { item: any }) => {
       const reason = getBestSellerReason(item).toLowerCase();
       const packaging = getPackagingLabel(item).toLowerCase();
       const catLabel = getNormalizedCategory(item);
@@ -719,7 +717,7 @@ export default function AdminProdukPage() {
                 name="search_query"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari ID produk/varian, nama, varian, atau kemasan..."
+                placeholder="Cari nomor (001), awalan ID (SO...), nama, atau varian..."
                 className="w-full min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-[#231914] focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
               />
             </div>
@@ -805,207 +803,211 @@ export default function AdminProdukPage() {
         ) : currentProducts.length === 0 ? (
           <div className="p-8 sm:p-10 text-center text-[#6E5E53] space-y-2">
             <p className="text-sm font-bold text-[#4A0810]">
-              Belum ada produk yang sesuai dengan ID, filter, atau pencarian.
+              Belum ada produk yang sesuai dengan nomor, awalan ID, filter, atau pencarian.
             </p>
             <p className="text-xs text-[#6E5E53]">
-              Periksa kembali ID produk/varian yang diketik atau ganti tab kategori/status.
+              Periksa kembali kata kunci yang diketik atau ganti tab kategori/status.
             </p>
           </div>
         ) : (
           <>
             {/* Tampilan Kartu Responsif untuk HP & Tablet Kecil (< 768px) */}
             <div className="md:hidden divide-y divide-[#E6D7BE]">
-              {currentProducts.map((item: any) => {
-                const visible = isProductVisible(item);
-                const variantStats = getVariantStats(item);
-                const bestSeller = isProductBestSeller(item);
-                const bestSellerReason = getBestSellerReason(item);
-                const packagingLabel = getPackagingLabel(item);
-                const isDeleting = deletingId === String(item.id);
-                const rawCat = getNormalizedCategory(item);
-                const categoryLabel =
-                  rawCat === "minuman"
-                    ? "Minuman"
-                    : rawCat === "makanan"
-                    ? "Makanan"
-                    : item.category || item.kategori || "Tanpa Kategori";
-                const matchedVars = getMatchingVariants(
-                  item,
-                  normalizedSearchTarget
-                );
+              {currentProducts.map(
+                ({ item, autoNumber }: { item: any; autoNumber: string }) => {
+                  const visible = isProductVisible(item);
+                  const variantStats = getVariantStats(item);
+                  const bestSeller = isProductBestSeller(item);
+                  const bestSellerReason = getBestSellerReason(item);
+                  const packagingLabel = getPackagingLabel(item);
+                  const isDeleting = deletingId === String(item.id);
+                  const rawCat = getNormalizedCategory(item);
+                  const categoryLabel =
+                    rawCat === "minuman"
+                      ? "Minuman"
+                      : rawCat === "makanan"
+                      ? "Makanan"
+                      : item.category || item.kategori || "Tanpa Kategori";
+                  const matchedVars = getMatchingVariants(
+                    item,
+                    normalizedSearchTarget
+                  );
 
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-3.5 sm:p-4 space-y-3 transition-colors ${
-                      visible ? "bg-[#FAF7F2]/60" : "bg-rose-50/45"
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-16 h-16 sm:w-20 sm:h-16 rounded-xl overflow-hidden bg-[#F3ECE0] border border-[#E6D7BE] shrink-0 relative">
-                        <ProductThumb
-                          item={item}
-                          className={`w-full h-full object-cover ${
-                            visible ? "" : "opacity-60 grayscale-35"
-                          }`}
-                        />
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {visible ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#15803D]">
-                              <FontAwesomeIcon
-                                icon={faEye}
-                                className="w-2.5 h-2.5 shrink-0"
-                              />
-                              <span>Tampil</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-bold text-rose-800">
-                              <FontAwesomeIcon
-                                icon={faEyeSlash}
-                                className="w-2.5 h-2.5 shrink-0"
-                              />
-                              <span>Disembunyikan</span>
-                            </span>
-                          )}
-                          <span className="px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-bold text-[#4A0810]">
-                            {categoryLabel}
-                          </span>
-                          {packagingLabel && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E6D7BE] text-[10px] font-medium text-[#6E5E53] truncate max-w-32 sm:max-w-44">
-                              {packagingLabel}
-                            </span>
-                          )}
-                          {item.is_popular && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#B45309]/40 text-[10px] font-semibold text-[#4A0810]">
-                              <FontAwesomeIcon
-                                icon={faStar}
-                                className="w-2.5 h-2.5 text-[#B45309] shrink-0"
-                              />
-                              <span>Unggulan</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="text-sm font-bold text-[#4A0810] wrap-break-word">
-                          {item.name}
-                        </h3>
-
-                        <p className="text-[11px] font-semibold text-[#6E5E53] break-all">
-                          ID Produk: {item.id}
-                        </p>
-
-                        {matchedVars.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {matchedVars.map((mv: any) => (
-                              <button
-                                key={mv.id}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenEditVariant(item, mv);
-                                }}
-                                title={`Edit varian ${mv.name} (${mv.id})`}
-                                className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
-                              >
-                                <VariantThumb
-                                  variant={mv}
-                                  fallbackItem={item}
-                                  className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
-                                />
-                                <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
-                                  {mv.name} ({mv.id})
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        <p className="text-xs font-bold text-[#B45309]">
-                          {item.price !== null && item.price !== undefined
-                            ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
-                            : "Cek Varian"}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#6E5E53]">
-                          <span>
-                            {variantStats.total} Varian • Stok {item.stock ?? 0} pcs
-                          </span>
-                          {variantStats.hidden > 0 && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613]">
-                              <FontAwesomeIcon
-                                icon={faEyeSlash}
-                                className="w-2.5 h-2.5 shrink-0"
-                              />
-                              <span>{variantStats.hidden} Varian Sembunyi</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {bestSeller && (
-                      <div className="bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl p-2.5 space-y-1">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309]">
-                          <FontAwesomeIcon
-                            icon={faAward}
-                            className="w-3 h-3 shrink-0"
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3.5 sm:p-4 space-y-3 transition-colors ${
+                        visible ? "bg-[#FAF7F2]/60" : "bg-rose-50/45"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-16 h-16 sm:w-20 sm:h-16 rounded-xl overflow-hidden bg-[#F3ECE0] border border-[#E6D7BE] shrink-0 relative">
+                          <ProductThumb
+                            item={item}
+                            className={`w-full h-full object-cover ${
+                              visible ? "" : "opacity-60 grayscale-35"
+                            }`}
                           />
-                          <span>Best Seller</span>
-                        </span>
-                        {bestSellerReason && (
-                          <p className="text-xs text-[#6E5E53] line-clamp-2 wrap-break-word">
-                            {bestSellerReason}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                        </div>
 
-                    <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleVisibility(item)}
-                        className={`min-h-11 px-2.5 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                          visible
-                            ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
-                            : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
-                        }`}
-                      >
-                        <FontAwesomeIcon
-                          icon={visible ? faEyeSlash : faEye}
-                          className="w-3.5 h-3.5 shrink-0"
-                        />
-                        <span>{visible ? "Sembunyi" : "Tampil"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(item)}
-                        className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
-                      >
-                        <FontAwesomeIcon
-                          icon={faPenToSquare}
-                          className="w-3.5 h-3.5 text-[#B45309] shrink-0"
-                        />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isDeleting}
-                        onClick={() => void handleDelete(item)}
-                        className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
-                      >
-                        <FontAwesomeIcon
-                          icon={faTrashCan}
-                          className="w-3.5 h-3.5 shrink-0"
-                        />
-                        <span>{isDeleting ? "Menghapus..." : "Hapus"}</span>
-                      </button>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-extrabold text-[#4A0810]">
+                              No. {autoNumber}
+                            </span>
+                            {visible ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#15803D]">
+                                <FontAwesomeIcon
+                                  icon={faEye}
+                                  className="w-2.5 h-2.5 shrink-0"
+                                />
+                                <span>Tampil</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-bold text-rose-800">
+                                <FontAwesomeIcon
+                                  icon={faEyeSlash}
+                                  className="w-2.5 h-2.5 shrink-0"
+                                />
+                                <span>Disembunyikan</span>
+                              </span>
+                            )}
+                            <span className="px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-bold text-[#4A0810]">
+                              {categoryLabel}
+                            </span>
+                            {packagingLabel && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#E6D7BE] text-[10px] font-medium text-[#6E5E53] truncate max-w-32 sm:max-w-44">
+                                {packagingLabel}
+                              </span>
+                            )}
+                            {item.is_popular && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3ECE0] border border-[#B45309]/40 text-[10px] font-semibold text-[#4A0810]">
+                                <FontAwesomeIcon
+                                  icon={faStar}
+                                  className="w-2.5 h-2.5 text-[#B45309] shrink-0"
+                                />
+                                <span>Unggulan</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="text-sm font-bold text-[#4A0810] wrap-break-word">
+                            {item.name}
+                          </h3>
+
+                          {matchedVars.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {matchedVars.map((mv: any) => (
+                                <button
+                                  key={mv.id}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenEditVariant(item, mv);
+                                  }}
+                                  title={`Edit varian ${mv.name}`}
+                                  className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
+                                >
+                                  <VariantThumb
+                                    variant={mv}
+                                    fallbackItem={item}
+                                    className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
+                                  />
+                                  <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
+                                    {mv.name}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          <p className="text-xs font-bold text-[#B45309]">
+                            {item.price !== null && item.price !== undefined
+                              ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
+                              : "Cek Varian"}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#6E5E53]">
+                            <span>
+                              {variantStats.total} Varian • Stok {item.stock ?? 0}{" "}
+                              pcs
+                            </span>
+                            {variantStats.hidden > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613]">
+                                <FontAwesomeIcon
+                                  icon={faEyeSlash}
+                                  className="w-2.5 h-2.5 shrink-0"
+                                />
+                                <span>
+                                  {variantStats.hidden} Varian Sembunyi
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {bestSeller && (
+                        <div className="bg-[#FFFFFF] border border-[#E6D7BE] rounded-xl p-2.5 space-y-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309]">
+                            <FontAwesomeIcon
+                              icon={faAward}
+                              className="w-3 h-3 shrink-0"
+                            />
+                            <span>Best Seller</span>
+                          </span>
+                          {bestSellerReason && (
+                            <p className="text-xs text-[#6E5E53] line-clamp-2 wrap-break-word">
+                              {bestSellerReason}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleVisibility(item)}
+                          className={`min-h-11 px-2.5 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                            visible
+                              ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
+                              : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
+                          }`}
+                        >
+                          <FontAwesomeIcon
+                            icon={visible ? faEyeSlash : faEye}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                          <span>{visible ? "Sembunyi" : "Tampil"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(item)}
+                          className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        >
+                          <FontAwesomeIcon
+                            icon={faPenToSquare}
+                            className="w-3.5 h-3.5 text-[#B45309] shrink-0"
+                          />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => void handleDelete(item, autoNumber)}
+                          className="min-h-11 px-2.5 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          <FontAwesomeIcon
+                            icon={faTrashCan}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                          <span>{isDeleting ? "Menghapus..." : "Hapus"}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                }
+              )}
             </div>
 
             {/* Tampilan Tabel untuk Layar Menengah & Lebar (>= 768px) */}
@@ -1013,6 +1015,7 @@ export default function AdminProdukPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#E6D7BE] text-[11px] font-bold uppercase tracking-[0.14em] text-[#6E5E53] bg-[#F3ECE0]/70">
+                    <th className="p-4">No.</th>
                     <th className="p-4">Produk &amp; Kemasan</th>
                     <th className="p-4">Status</th>
                     <th className="p-4">Kategori</th>
@@ -1024,219 +1027,226 @@ export default function AdminProdukPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6D7BE]/70 text-xs sm:text-sm">
-                  {currentProducts.map((item: any) => {
-                    const visible = isProductVisible(item);
-                    const variantStats = getVariantStats(item);
-                    const bestSeller = isProductBestSeller(item);
-                    const bestSellerReason = getBestSellerReason(item);
-                    const packagingLabel = getPackagingLabel(item);
-                    const isDeleting = deletingId === String(item.id);
-                    const rawCat = getNormalizedCategory(item);
-                    const categoryLabel =
-                      rawCat === "minuman"
-                        ? "Minuman"
-                        : rawCat === "makanan"
-                        ? "Makanan"
-                        : item.category || item.kategori || "Tanpa Kategori";
-                    const matchedVars = getMatchingVariants(
-                      item,
-                      normalizedSearchTarget
-                    );
+                  {currentProducts.map(
+                    ({ item, autoNumber }: { item: any; autoNumber: string }) => {
+                      const visible = isProductVisible(item);
+                      const variantStats = getVariantStats(item);
+                      const bestSeller = isProductBestSeller(item);
+                      const bestSellerReason = getBestSellerReason(item);
+                      const packagingLabel = getPackagingLabel(item);
+                      const isDeleting = deletingId === String(item.id);
+                      const rawCat = getNormalizedCategory(item);
+                      const categoryLabel =
+                        rawCat === "minuman"
+                          ? "Minuman"
+                          : rawCat === "makanan"
+                          ? "Makanan"
+                          : item.category || item.kategori || "Tanpa Kategori";
+                      const matchedVars = getMatchingVariants(
+                        item,
+                        normalizedSearchTarget
+                      );
 
-                    return (
-                      <tr
-                        key={item.id}
-                        className={`transition-colors ${
-                          visible
-                            ? "hover:bg-[#FAF7F2]"
-                            : "bg-rose-50/40 hover:bg-rose-50/70"
-                        }`}
-                      >
-                        <td className="p-4">
-                          <div className="flex items-start gap-3.5 min-w-48 max-w-72">
-                            <div className="w-16 h-12 rounded-xl overflow-hidden bg-[#F3ECE0] shrink-0 border border-[#E6D7BE]">
-                              <ProductThumb
-                                item={item}
-                                className={`w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-105 ${
-                                  visible ? "" : "opacity-60 grayscale-35"
-                                }`}
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="font-bold text-[#4A0810] text-sm truncate">
-                                {item.name}
-                              </div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {packagingLabel && (
-                                  <span className="px-2.5 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-semibold text-[#4A0810] truncate max-w-40">
-                                    {packagingLabel}
-                                  </span>
-                                )}
-                                <span className="text-[11px] font-semibold text-[#6E5E53] truncate">
-                                  ID: {item.id}
-                                </span>
-                              </div>
-                              {matchedVars.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {matchedVars.map((mv: any) => (
-                                    <button
-                                      key={mv.id}
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleOpenEditVariant(item, mv);
-                                      }}
-                                      title={`Edit varian ${mv.name} (${mv.id})`}
-                                      className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
-                                    >
-                                      <VariantThumb
-                                        variant={mv}
-                                        fallbackItem={item}
-                                        className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
-                                      />
-                                      <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
-                                        {mv.name} ({mv.id})
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-4 whitespace-nowrap">
-                          {visible ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200">
-                              <FontAwesomeIcon
-                                icon={faEye}
-                                className="w-3 h-3 shrink-0"
-                              />
-                              <span>Tampil</span>
+                      return (
+                        <tr
+                          key={item.id}
+                          className={`transition-colors ${
+                            visible
+                              ? "hover:bg-[#FAF7F2]"
+                              : "bg-rose-50/40 hover:bg-rose-50/70"
+                          }`}
+                        >
+                          <td className="p-4 whitespace-nowrap">
+                            <span className="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-xs font-extrabold text-[#4A0810] inline-block">
+                              {autoNumber}
                             </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                              <FontAwesomeIcon
-                                icon={faEyeSlash}
-                                className="w-3 h-3 shrink-0"
-                              />
-                              <span>Disembunyikan</span>
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-4 whitespace-nowrap">
-                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE]">
-                            {categoryLabel}
-                          </span>
-                        </td>
-                        <td className="p-4 font-bold text-[#B45309] whitespace-nowrap">
-                          {item.price !== null && item.price !== undefined
-                            ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
-                            : "Cek Varian"}
-                        </td>
-                        <td className="p-4 whitespace-nowrap space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#231914] border border-[#E6D7BE] text-xs font-semibold">
-                              {variantStats.total} Varian
-                            </span>
-                            {variantStats.hidden > 0 && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613]">
-                                <FontAwesomeIcon
-                                  icon={faEyeSlash}
-                                  className="w-2.5 h-2.5 shrink-0"
+                          </td>
+                          <td className="p-4">
+                            <div className="flex items-start gap-3 min-w-52 max-w-80">
+                              <div className="w-14 h-12 rounded-xl overflow-hidden bg-[#F3ECE0] shrink-0 border border-[#E6D7BE]">
+                                <ProductThumb
+                                  item={item}
+                                  className={`w-full h-full object-cover transition-transform duration-500 ease-out hover:scale-105 ${
+                                    visible ? "" : "opacity-60 grayscale-35"
+                                  }`}
                                 />
-                                <span>{variantStats.hidden} Sembunyi</span>
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-[#6E5E53]">
-                            Stok: {item.stock ?? 0} pcs
-                          </p>
-                        </td>
-                        <td className="p-4 min-w-40 max-w-56">
-                          {bestSeller ? (
-                            <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#F3ECE0] text-[#B45309] border border-[#E6D7BE] rounded-full font-bold text-[11px] whitespace-nowrap">
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="font-bold text-[#4A0810] text-sm truncate">
+                                  {item.name}
+                                </div>
+                                {packagingLabel && (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-[#F3ECE0] border border-[#E6D7BE] text-[10px] font-semibold text-[#4A0810] truncate max-w-44">
+                                      {packagingLabel}
+                                    </span>
+                                  </div>
+                                )}
+                                {matchedVars.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {matchedVars.map((mv: any) => (
+                                      <button
+                                        key={mv.id}
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleOpenEditVariant(item, mv);
+                                        }}
+                                        title={`Edit varian ${mv.name}`}
+                                        className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
+                                      >
+                                        <VariantThumb
+                                          variant={mv}
+                                          fallbackItem={item}
+                                          className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
+                                        />
+                                        <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
+                                          {mv.name}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            {visible ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200">
                                 <FontAwesomeIcon
-                                  icon={faAward}
+                                  icon={faEye}
                                   className="w-3 h-3 shrink-0"
                                 />
-                                <span>Best Seller</span>
+                                <span>Tampil</span>
                               </span>
-                              {bestSellerReason && (
-                                <p className="text-xs text-[#6E5E53] line-clamp-2 leading-snug">
-                                  {bestSellerReason}
-                                </p>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                <FontAwesomeIcon
+                                  icon={faEyeSlash}
+                                  className="w-3 h-3 shrink-0"
+                                />
+                                <span>Disembunyikan</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE]">
+                              {categoryLabel}
+                            </span>
+                          </td>
+                          <td className="p-4 font-bold text-[#B45309] whitespace-nowrap">
+                            {item.price !== null && item.price !== undefined
+                              ? `Rp ${Number(item.price).toLocaleString("id-ID")}`
+                              : "Cek Varian"}
+                          </td>
+                          <td className="p-4 whitespace-nowrap space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#231914] border border-[#E6D7BE] text-xs font-semibold">
+                                {variantStats.total} Varian
+                              </span>
+                              {variantStats.hidden > 0 && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613]">
+                                  <FontAwesomeIcon
+                                    icon={faEyeSlash}
+                                    className="w-2.5 h-2.5 shrink-0"
+                                  />
+                                  <span>{variantStats.hidden} Sembunyi</span>
+                                </span>
                               )}
                             </div>
-                          ) : (
-                            <span className="text-[#6E5E53]/50">-</span>
-                          )}
-                        </td>
-                        <td className="p-4 text-center whitespace-nowrap">
-                          {item.is_popular ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-full font-semibold text-xs">
-                              <FontAwesomeIcon
-                                icon={faStar}
-                                className="w-3 h-3 text-[#B45309] shrink-0"
-                              />
-                              <span>Ya</span>
-                            </span>
-                          ) : (
-                            <span className="text-[#6E5E53]/50">-</span>
-                          )}
-                        </td>
-                        <td className="p-4 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center justify-center gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleVisibility(item)}
-                              title={
-                                visible
-                                  ? "Sembunyikan produk utama ini dari katalog"
-                                  : "Tampilkan kembali produk utama ini di katalog"
-                              }
-                              className={`min-h-11 px-3 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
-                                visible
-                                  ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
-                                  : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
-                              }`}
-                            >
-                              <FontAwesomeIcon
-                                icon={visible ? faEyeSlash : faEye}
-                                className="w-3.5 h-3.5 shrink-0"
-                              />
-                              <span>
-                                {visible ? "Sembunyikan" : "Tampilkan"}
+                            <p className="text-[11px] text-[#6E5E53]">
+                              Stok: {item.stock ?? 0} pcs
+                            </p>
+                          </td>
+                          <td className="p-4 min-w-40 max-w-56">
+                            {bestSeller ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#F3ECE0] text-[#B45309] border border-[#E6D7BE] rounded-full font-bold text-[11px] whitespace-nowrap">
+                                  <FontAwesomeIcon
+                                    icon={faAward}
+                                    className="w-3 h-3 shrink-0"
+                                  />
+                                  <span>Best Seller</span>
+                                </span>
+                                {bestSellerReason && (
+                                  <p className="text-xs text-[#6E5E53] line-clamp-2 leading-snug">
+                                    {bestSellerReason}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[#6E5E53]/50">-</span>
+                            )}
+                          </td>
+                          <td className="p-4 text-center whitespace-nowrap">
+                            {item.is_popular ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#F3ECE0] text-[#4A0810] border border-[#E6D7BE] rounded-full font-semibold text-xs">
+                                <FontAwesomeIcon
+                                  icon={faStar}
+                                  className="w-3 h-3 text-[#B45309] shrink-0"
+                                />
+                                <span>Ya</span>
                               </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditModal(item)}
-                              className="min-h-11 px-3 py-2 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-                            >
-                              <FontAwesomeIcon
-                                icon={faPenToSquare}
-                                className="w-3.5 h-3.5 text-[#B45309] shrink-0"
-                              />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => void handleDelete(item)}
-                              className="min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
-                            >
-                              <FontAwesomeIcon
-                                icon={faTrashCan}
-                                className="w-3.5 h-3.5 shrink-0"
-                              />
-                              <span>{isDeleting ? "Menghapus..." : "Hapus"}</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            ) : (
+                              <span className="text-[#6E5E53]/50">-</span>
+                            )}
+                          </td>
+                          <td className="p-4 text-center whitespace-nowrap">
+                            <div className="inline-flex items-center justify-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleVisibility(item)}
+                                title={
+                                  visible
+                                    ? "Sembunyikan produk utama ini dari katalog"
+                                    : "Tampilkan kembali produk utama ini di katalog"
+                                }
+                                className={`min-h-11 px-3 py-2 border rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
+                                  visible
+                                    ? "bg-[#FFFFFF] hover:bg-amber-50 text-[#6E5E53] border-[#E6D7BE]"
+                                    : "bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border-emerald-200"
+                                }`}
+                              >
+                                <FontAwesomeIcon
+                                  icon={visible ? faEyeSlash : faEye}
+                                  className="w-3.5 h-3.5 shrink-0"
+                                />
+                                <span>
+                                  {visible ? "Sembunyikan" : "Tampilkan"}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(item)}
+                                className="min-h-11 px-3 py-2 bg-[#F3ECE0] hover:bg-[#E6D7BE]/70 text-[#4A0810] border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                              >
+                                <FontAwesomeIcon
+                                  icon={faPenToSquare}
+                                  className="w-3.5 h-3.5 text-[#B45309] shrink-0"
+                                />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => void handleDelete(item, autoNumber)}
+                                className="min-h-11 px-3 py-2 bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-[#E6D7BE] rounded-xl transition-colors text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                              >
+                                <FontAwesomeIcon
+                                  icon={faTrashCan}
+                                  className="w-3.5 h-3.5 shrink-0"
+                                />
+                                <span>
+                                  {isDeleting ? "Menghapus..." : "Hapus"}
+                                </span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    }
+                  )}
                 </tbody>
               </table>
             </div>

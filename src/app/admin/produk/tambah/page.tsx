@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -44,6 +45,13 @@ function sanitizeDigits(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+function sanitizeManualId(value: string): string {
+  return value
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "")
+    .slice(0, 40);
+}
+
 function parseExactInteger(value: string | number | null | undefined): number {
   if (typeof value === "number") {
     return Number.isFinite(value) ? Math.trunc(value) : 0;
@@ -55,16 +63,30 @@ function parseExactInteger(value: string | number | null | undefined): number {
   return 0;
 }
 
-function generateAcronymPreview(productName: string): string {
-  const words = productName
-    .replace(/[^a-zA-Z0-9\s]/g, " ")
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+function generateNextAutoNumber(rows: Array<Record<string, any>>): string {
+  let maxNumber = rows.length;
 
-  if (words.length === 0) return "";
-  return words.map((w) => w[0]).join("");
+  for (const row of rows) {
+    const candidateFields = [
+      row?.auto_number,
+      row?.autoNumber,
+      row?.nomor_urut,
+      row?.no_urut,
+      row?.id,
+    ];
+
+    for (const rawVal of candidateFields) {
+      const str = String(rawVal ?? "").trim();
+      if (/^\d+$/.test(str)) {
+        const parsed = parseInt(str, 10);
+        if (Number.isFinite(parsed) && parsed > maxNumber) {
+          maxNumber = parsed;
+        }
+      }
+    }
+  }
+
+  return String(maxNumber + 1).padStart(3, "0");
 }
 
 function calculateTargetSize(
@@ -210,8 +232,10 @@ export default function TambahProdukPage() {
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [addedCount, setAddedCount] = useState(0);
+  const [autoIdNumber, setAutoIdNumber] = useState("001");
 
   // Form State Utama Produk
+  const [manualId, setManualId] = useState("");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("Makanan");
@@ -238,6 +262,26 @@ export default function TambahProdukPage() {
 
   const previewUrlsRef = useRef<string[]>([]);
 
+  const fetchNextAutoNumber = useCallback(async () => {
+    const { data, error } = await supabase.from("products").select("*");
+    if (!error && Array.isArray(data)) {
+      setAutoIdNumber(generateNextAutoNumber(data));
+    } else {
+      setAutoIdNumber((prev) => {
+        const currentNum = parseInt(prev, 10);
+        return String((Number.isFinite(currentNum) ? currentNum : 0) + 1).padStart(
+          3,
+          "0"
+        );
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void fetchNextAutoNumber();
+  }, [isAuthorized, fetchNextAutoNumber]);
+
   useEffect(() => {
     const trackedUrls = previewUrlsRef.current;
     return () => {
@@ -249,14 +293,13 @@ export default function TambahProdukPage() {
     return null;
   }
 
-  const previewId = generateAcronymPreview(name);
-
   const trackPreviewUrl = (url: string) => {
     previewUrlsRef.current.push(url);
     return url;
   };
 
   const resetFormFields = () => {
+    setManualId("");
     setName("");
     setPrice("");
     setCategory("Makanan");
@@ -400,10 +443,20 @@ export default function TambahProdukPage() {
       return;
     }
 
+    const cleanedManualId = sanitizeManualId(manualId).trim();
+    if (!cleanedManualId) {
+      setErrorMsg("ID produk manual wajib diisi sebelum disimpan.");
+      return;
+    }
+
     setErrorMsg("");
     setSuccessMsg("");
 
+    const currentAutoNum = autoIdNumber;
+
     const snapshot = {
+      id: cleanedManualId,
+      autoNumber: currentAutoNum,
       name: trimmedName,
       price: parseExactInteger(price),
       category,
@@ -471,6 +524,9 @@ export default function TambahProdukPage() {
       });
 
       const formData = new FormData();
+      formData.append("id", snapshot.id);
+      formData.append("auto_number", snapshot.autoNumber);
+      formData.append("autoNumber", snapshot.autoNumber);
       formData.append("name", snapshot.name);
       formData.append("price", String(snapshot.price));
       formData.append("category", snapshot.category);
@@ -508,12 +564,15 @@ export default function TambahProdukPage() {
 
       if (mode === "again") {
         resetFormFields();
+        await fetchNextAutoNumber();
         setSuccessMsg(
-          `Produk "${snapshot.name}" berhasil disimpan! Silakan lanjut input produk berikutnya.`
+          `Produk "${snapshot.name}" (ID: ${snapshot.id} • No. Otomatis: ${snapshot.autoNumber}) berhasil disimpan! Silakan lanjut input produk berikutnya.`
         );
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        setSuccessMsg(`Produk "${snapshot.name}" berhasil disimpan!`);
+        setSuccessMsg(
+          `Produk "${snapshot.name}" (ID: ${snapshot.id} • No. Otomatis: ${snapshot.autoNumber}) berhasil disimpan!`
+        );
         router.push("/admin/produk");
       }
     } catch (err: any) {
@@ -592,30 +651,61 @@ export default function TambahProdukPage() {
         className="bg-white border border-stone-200/90 p-4 sm:p-6 md:p-7 rounded-2xl shadow-[0_8px_28px_-14px_rgba(35,27,22,0.06)] space-y-6"
       >
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-            <label
-              htmlFor="productNameAddInput"
-              className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E]"
-            >
-              Nama Produk
-            </label>
-            {previewId && (
-              <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
-                Estimasi ID Otomatis: {previewId}
-              </span>
-            )}
-          </div>
+          <label
+            htmlFor="productNameAddInput"
+            className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+          >
+            Nama Produk
+          </label>
           <input
             id="productNameAddInput"
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Contoh: Opak Gulung Mawar"
+            placeholder="Contoh: Sticks Original"
             className="w-full min-w-0 bg-[#FAF8F5] border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#231B16] focus:outline-none focus:bg-white focus:border-[#4A0810] transition"
           />
-          <p className="text-xs text-[#6B5A4E] mt-1.5">
-            ID database otomatis dibuat dari huruf depan nama produk (jika kembar otomatis diberi akhiran angka, misal -2).
+        </div>
+
+        {/* ID Produk Manual & Nomor ID Otomatis di Sampingnya */}
+        <div className="bg-[#FAF8F5] border border-stone-200/90 p-4 sm:p-5 rounded-2xl space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
+            <div className="sm:col-span-8 min-w-0">
+              <label
+                htmlFor="productManualIdInput"
+                className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B5A4E] mb-1.5"
+              >
+                ID Produk (Setting Manual)
+              </label>
+              <input
+                id="productManualIdInput"
+                type="text"
+                required
+                value={manualId}
+                onChange={(e) => setManualId(sanitizeManualId(e.target.value))}
+                placeholder="Contoh: STICKS-ORI"
+                className="w-full min-w-0 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-[#3b0912] focus:outline-none focus:border-[#4A0810] transition"
+              />
+            </div>
+
+            <div className="sm:col-span-4 min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#8C5613] mb-1.5">
+                Nomor ID Otomatis
+              </span>
+              <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#6B5A4E]">
+                  No. Urut
+                </span>
+                <span className="text-sm font-extrabold text-[#3b0912] tracking-wider">
+                  {autoIdNumber}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-[#6B5A4E]">
+            ID produk diinput manual sesuai format produk, sedangkan nomor ID otomatis di sampingnya (001, 002, 003, dst.) terisi otomatis saat tambah data[cite: 2, 3].
           </p>
         </div>
 
