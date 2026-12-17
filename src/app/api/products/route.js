@@ -1,4 +1,3 @@
-// src/app/api/products/route.js
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { uploadFileToDrive } from '@/lib/googleDrive';
@@ -12,20 +11,24 @@ function generateBaseSlug(name) {
     .replace(/-+/g, '-');
 }
 
-function generateAcronymId(name) {
-  const words = String(name || 'prd')
+function generateAcronymId(name, fallback = 'prd') {
+  const words = String(name || '')
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .toLowerCase()
     .trim()
     .split(/\s+/)
     .filter(Boolean);
 
-  if (words.length === 0) return 'prd';
+  if (words.length === 0) return fallback;
   return words.map((w) => w[0]).join('');
 }
 
+function isLegacyVariantId(rawId) {
+  return !rawId || rawId.includes('-var-') || /^var[_-]/i.test(rawId);
+}
+
 async function generateUniqueProductId(name) {
-  const baseId = generateAcronymId(name);
+  const baseId = generateAcronymId(name, 'prd');
   const { data, error } = await supabase
     .from('products')
     .select('id')
@@ -45,6 +48,35 @@ async function generateUniqueProductId(name) {
     counter += 1;
   }
   return `${baseId}-${counter}`;
+}
+
+async function generateUniqueVariantId(variantName, reservedIds = new Set()) {
+  const baseId = generateAcronymId(variantName, 'var');
+  const { data, error } = await supabase
+    .from('variant_products')
+    .select('id')
+    .ilike('id', `${baseId}%`);
+
+  const existingIds = new Set(reservedIds);
+  if (!error && Array.isArray(data)) {
+    data.forEach((row) => {
+      if (row?.id) existingIds.add(String(row.id));
+    });
+  }
+
+  if (!existingIds.has(baseId)) {
+    reservedIds.add(baseId);
+    return baseId;
+  }
+
+  let counter = 2;
+  while (existingIds.has(`${baseId}-${counter}`)) {
+    counter += 1;
+  }
+
+  const finalId = `${baseId}-${counter}`;
+  reservedIds.add(finalId);
+  return finalId;
 }
 
 function parseBooleanField(rawValue, fallback = false) {
@@ -85,38 +117,61 @@ function parseVariantsInput(rawVariants) {
   return [];
 }
 
-function buildVariantPayload(productId, variant, index) {
-  const isBestSeller = parseBooleanField(
-    variant.is_best_seller ?? variant.isBestSeller,
-    false
-  );
-  const bestSellerReason = normalizeStringOrNull(
-    variant.best_seller_reason ?? variant.bestSellerReason
-  );
-  const isActive = parseBooleanField(
-    variant.is_active ?? variant.isActive,
-    true
-  );
+async function buildVariantRows(productId, validVariants) {
+  const reservedIds = new Set();
 
-  return {
-    id: variant.id ?? `${productId}-var-${Date.now()}-${index + 1}`,
-    product_id: productId,
-    name: String(variant.name || '').trim(),
-    price: parseNullableNumber(variant.price, 0),
-    stock: parseNullableNumber(variant.stock, 0),
-    weight: normalizeStringOrNull(variant.weight) || '250 gram',
-    origin: normalizeStringOrNull(variant.origin) || 'Banyuwangi',
-    expired_date: normalizeStringOrNull(variant.expired_date),
-    image_url: normalizeStringOrNull(variant.image_url) || '',
-    description: normalizeStringOrNull(variant.description) || '',
-    ingredients: normalizeStringOrNull(variant.ingredients) || '',
-    key_features: normalizeStringOrNull(variant.key_features) || '',
-    packaging_standard: normalizeStringOrNull(variant.packaging_standard) || '',
-    is_popular: parseBooleanField(variant.is_popular, false),
-    is_best_seller: isBestSeller,
-    best_seller_reason: bestSellerReason,
-    is_active: isActive,
-  };
+  // Daftarkan dulu ID varian yang sudah memakai format singkatan baru
+  for (const variant of validVariants) {
+    const rawId = variant.id ? String(variant.id).trim() : '';
+    if (!isLegacyVariantId(rawId)) {
+      reservedIds.add(rawId);
+    }
+  }
+
+  const rows = [];
+  for (const variant of validVariants) {
+    const variantName = String(variant.name || '').trim();
+    const rawId = variant.id ? String(variant.id).trim() : '';
+
+    // ID diambil dari nama varian yang diinputkan (variantName), bukan dari productId
+    const variantId = isLegacyVariantId(rawId)
+      ? await generateUniqueVariantId(variantName, reservedIds)
+      : rawId;
+
+    const isBestSeller = parseBooleanField(
+      variant.is_best_seller ?? variant.isBestSeller,
+      false
+    );
+    const bestSellerReason = normalizeStringOrNull(
+      variant.best_seller_reason ?? variant.bestSellerReason
+    );
+    const isActive = parseBooleanField(
+      variant.is_active ?? variant.isActive,
+      true
+    );
+
+    rows.push({
+      id: variantId,
+      product_id: productId, // tetap mengarah ke ID produk utama
+      name: variantName,
+      price: parseNullableNumber(variant.price, 0),
+      stock: parseNullableNumber(variant.stock, 0),
+      weight: normalizeStringOrNull(variant.weight) || '250 gram',
+      origin: normalizeStringOrNull(variant.origin) || 'Banyuwangi',
+      expired_date: normalizeStringOrNull(variant.expired_date),
+      image_url: normalizeStringOrNull(variant.image_url) || '',
+      description: normalizeStringOrNull(variant.description) || '',
+      ingredients: normalizeStringOrNull(variant.ingredients) || '',
+      key_features: normalizeStringOrNull(variant.key_features) || '',
+      packaging_standard: normalizeStringOrNull(variant.packaging_standard) || '',
+      is_popular: parseBooleanField(variant.is_popular, false),
+      is_best_seller: isBestSeller,
+      best_seller_reason: bestSellerReason,
+      is_active: isActive,
+    });
+  }
+
+  return rows;
 }
 
 export async function GET() {
@@ -227,9 +282,7 @@ export async function POST(request) {
 
     let insertedVariants = [];
     if (validVariants.length > 0) {
-      const variantRows = validVariants.map((variant, idx) =>
-        buildVariantPayload(id, variant, idx)
-      );
+      const variantRows = await buildVariantRows(id, validVariants);
       const { data: varData, error: varError } = await supabase
         .from('variant_products')
         .insert(variantRows)
@@ -358,12 +411,24 @@ export async function PUT(request) {
 
     if (existingErr) throw existingErr;
 
-    const keptVariantIds = new Set(
-      validVariants
-        .map((v) => v.id)
-        .filter((vId) => vId !== undefined && vId !== null && String(vId) !== '')
-        .map((vId) => String(vId))
-    );
+    let finalVariants = [];
+    let keptVariantIds = new Set();
+
+    if (validVariants.length > 0) {
+      const variantRows = await buildVariantRows(id, validVariants);
+
+      // Simpan dulu ID baru agar aman jika terjadi error saat upsert
+      const { data: upsertedVariants, error: upsertError } = await supabase
+        .from('variant_products')
+        .upsert(variantRows, { onConflict: 'id' })
+        .select();
+
+      if (upsertError) throw upsertError;
+      finalVariants = upsertedVariants || [];
+
+      // Hitung ID yang dipertahankan dari variantRows FINAL (bukan v.id lama)
+      keptVariantIds = new Set(variantRows.map((row) => String(row.id)));
+    }
 
     const idsToDelete = (existingVariants || [])
       .map((row) => String(row.id))
@@ -378,21 +443,6 @@ export async function PUT(request) {
       if (deleteError) throw deleteError;
     }
 
-    let finalVariants = [];
-    if (validVariants.length > 0) {
-      const variantRows = validVariants.map((variant, idx) =>
-        buildVariantPayload(id, variant, idx)
-      );
-
-      const { data: upsertedVariants, error: upsertError } = await supabase
-        .from('variant_products')
-        .upsert(variantRows, { onConflict: 'id' })
-        .select();
-
-      if (upsertError) throw upsertError;
-      finalVariants = upsertedVariants || [];
-    }
-
     return NextResponse.json({
       success: true,
       message: 'Produk dan varian berhasil diperbarui.',
@@ -405,6 +455,46 @@ export async function PUT(request) {
     console.error('Error PUT /api/products:', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Gagal memperbarui produk.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    let id = searchParams.get('id');
+
+    if (!id) {
+      const body = await request.json().catch(() => ({}));
+      id = body?.id;
+    }
+
+    const cleanId = id !== undefined && id !== null ? String(id).trim() : '';
+    if (!cleanId) {
+      return NextResponse.json(
+        { success: false, message: 'ID produk wajib disertakan.' },
+        { status: 400 }
+      );
+    }
+
+    await supabase.from('variant_products').delete().eq('product_id', cleanId);
+
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', cleanId);
+
+    if (error) throw error;
+
+    return NextResponse.json({
+      success: true,
+      message: 'Produk berhasil dihapus.',
+    });
+  } catch (error) {
+    console.error('Error DELETE /api/products:', error);
+    return NextResponse.json(
+      { success: false, message: error.message || 'Gagal menghapus produk.' },
       { status: 500 }
     );
   }

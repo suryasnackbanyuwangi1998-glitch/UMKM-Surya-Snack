@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -190,13 +190,15 @@ async function fetchWithTimeout(
   }
 }
 
-export default function EditProdukPage() {
+function EditProdukContent() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const isAuthorized = useAdminAuth();
 
   const rawParamId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const id = rawParamId ? decodeURIComponent(String(rawParamId)).trim() : "";
+  const focusedVariantId = (searchParams?.get("variantId") || "").trim();
 
   const [successMsg, setSuccessMsg] = useState("");
 
@@ -224,8 +226,10 @@ export default function EditProdukPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [hasScrolledToVariant, setHasScrolledToVariant] = useState(false);
 
   const previewUrlsRef = useRef<string[]>([]);
+  const variantCardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const trackedUrls = previewUrlsRef.current;
@@ -233,6 +237,10 @@ export default function EditProdukPage() {
       trackedUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
+
+  useEffect(() => {
+    setHasScrolledToVariant(false);
+  }, [id, focusedVariantId]);
 
   useEffect(() => {
     if (!isAuthorized) return;
@@ -342,6 +350,29 @@ export default function EditProdukPage() {
       fetchProductDetail(id);
     }
   }, [isAuthorized, id, router]);
+
+  useEffect(() => {
+    if (!focusedVariantId || hasScrolledToVariant || variants.length === 0) {
+      return;
+    }
+
+    const targetIdx = variants.findIndex(
+      (v) =>
+        v.id !== undefined &&
+        v.id !== null &&
+        String(v.id).trim().toLowerCase() === focusedVariantId.toLowerCase()
+    );
+
+    if (targetIdx !== -1) {
+      const cardEl = variantCardRefs.current[targetIdx];
+      if (cardEl) {
+        setHasScrolledToVariant(true);
+        requestAnimationFrame(() => {
+          cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+    }
+  }, [focusedVariantId, hasScrolledToVariant, variants]);
 
   if (!isAuthorized) {
     return null;
@@ -662,6 +693,11 @@ export default function EditProdukPage() {
             <span className="text-xs font-semibold bg-amber-50 text-[#3b0912] px-2.5 py-1 rounded-lg border border-amber-200/80 break-all">
               ID: {id}
             </span>
+            {focusedVariantId && (
+              <span className="text-xs font-bold bg-amber-100 text-[#8C5613] px-2.5 py-1 rounded-lg border border-amber-300 break-all">
+                Fokus Varian: {focusedVariantId}
+              </span>
+            )}
             {!isActive ? (
               <span className="text-xs font-bold bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1.5">
                 <FontAwesomeIcon icon={faEyeSlash} className="w-3 h-3" />
@@ -1015,12 +1051,23 @@ export default function EditProdukPage() {
             <div className="space-y-4">
               {variants.map((variant, index) => {
                 const variantVisible = variant.is_active !== false;
+                const isFocused =
+                  Boolean(focusedVariantId) &&
+                  variant.id !== undefined &&
+                  variant.id !== null &&
+                  String(variant.id).trim().toLowerCase() ===
+                    focusedVariantId.toLowerCase();
 
                 return (
                   <div
                     key={variant.id ?? index}
+                    ref={(el) => {
+                      variantCardRefs.current[index] = el;
+                    }}
                     className={`border p-4 rounded-xl space-y-3 shadow-2xs transition ${
-                      variantVisible
+                      isFocused
+                        ? "bg-amber-50/75 border-amber-400 ring-2 ring-amber-400/70"
+                        : variantVisible
                         ? "bg-white border-stone-200"
                         : "bg-rose-50/50 border-rose-200"
                     }`}
@@ -1031,6 +1078,11 @@ export default function EditProdukPage() {
                           Varian #{index + 1}
                           {variant.name ? ` • ${variant.name}` : ""}
                         </span>
+                        {isFocused && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-200/80 border border-amber-400 text-[10px] font-bold text-[#4A0810]">
+                            Dipilih dari Pencarian
+                          </span>
+                        )}
                         {variantVisible ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#15803D]">
                             <FontAwesomeIcon icon={faEye} className="w-2.5 h-2.5" />
@@ -1385,5 +1437,13 @@ export default function EditProdukPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function EditProdukPage() {
+  return (
+    <Suspense fallback={null}>
+      <EditProdukContent />
+    </Suspense>
   );
 }

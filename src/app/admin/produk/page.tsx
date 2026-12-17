@@ -55,6 +55,30 @@ function extractDriveFileId(url: string): string | null {
   return null;
 }
 
+function buildImageCandidatesFromUrl(rawUrl: string): string[] {
+  const raw = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  const candidates: string[] = [];
+
+  if (raw) {
+    const driveId = extractDriveFileId(raw);
+    if (driveId) {
+      candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
+      candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`);
+      candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
+    } else if (
+      raw.startsWith("http://") ||
+      raw.startsWith("https://") ||
+      raw.startsWith("/") ||
+      raw.startsWith("data:")
+    ) {
+      candidates.push(raw);
+    }
+  }
+
+  candidates.push(FALLBACK_PRODUCT_IMG);
+  return Array.from(new Set(candidates));
+}
+
 function getRawProductImage(item: any): string {
   if (!item || typeof item !== "object") return "";
   const variants = Array.isArray(item.variants) ? item.variants : [];
@@ -81,27 +105,7 @@ function getRawProductImage(item: any): string {
 }
 
 function buildProductImageCandidates(item: any): string[] {
-  const raw = getRawProductImage(item);
-  const candidates: string[] = [];
-
-  if (raw) {
-    const driveId = extractDriveFileId(raw);
-    if (driveId) {
-      candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
-      candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`);
-      candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
-    } else if (
-      raw.startsWith("http://") ||
-      raw.startsWith("https://") ||
-      raw.startsWith("/") ||
-      raw.startsWith("data:")
-    ) {
-      candidates.push(raw);
-    }
-  }
-
-  candidates.push(FALLBACK_PRODUCT_IMG);
-  return Array.from(new Set(candidates));
+  return buildImageCandidatesFromUrl(getRawProductImage(item));
 }
 
 function ProductThumb({
@@ -124,6 +128,49 @@ function ProductThumb({
     <img
       src={src}
       alt={item?.name || "Produk"}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (idx + 1 < candidates.length) {
+          setIdx((prev) => prev + 1);
+        }
+      }}
+      className={className}
+    />
+  );
+}
+
+function VariantThumb({
+  variant,
+  fallbackItem,
+  className = "",
+}: {
+  variant: any;
+  fallbackItem?: any;
+  className?: string;
+}) {
+  const candidates = React.useMemo(() => {
+    const rawVariantImg =
+      typeof (variant?.image_url || variant?.image) === "string"
+        ? String(variant?.image_url || variant?.image).trim()
+        : "";
+    if (rawVariantImg) {
+      return buildImageCandidatesFromUrl(rawVariantImg);
+    }
+    return buildProductImageCandidates(fallbackItem);
+  }, [variant, fallbackItem]);
+
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    setIdx(0);
+  }, [candidates]);
+
+  const src = candidates[idx] || FALLBACK_PRODUCT_IMG;
+
+  return (
+    <img
+      src={src}
+      alt={variant?.name || "Varian"}
       referrerPolicy="no-referrer"
       onError={() => {
         if (idx + 1 < candidates.length) {
@@ -229,7 +276,6 @@ export default function AdminProdukPage() {
     setErrorMsg("");
 
     try {
-      // 1. Coba ambil produk beserta relasi variannya
       const { data, error } = await supabase
         .from("products")
         .select("*, variants:variant_products(*)")
@@ -240,7 +286,6 @@ export default function AdminProdukPage() {
         return;
       }
 
-      // 2. Fallback: jika join variant_products atau order created_at gagal, ambil langsung dari products
       console.warn(
         "Fallback memuat produk tanpa join varian:",
         error?.message
@@ -252,7 +297,6 @@ export default function AdminProdukPage() {
 
       const rawProducts = Array.isArray(fallback.data) ? fallback.data : [];
 
-      // Coba ambil variant_products secara terpisah agar tetap lengkap
       const variantRes = await supabase.from("variant_products").select("*");
       const allVariants = Array.isArray(variantRes.data) ? variantRes.data : [];
 
@@ -286,7 +330,6 @@ export default function AdminProdukPage() {
     void fetchProducts(false);
   }, [isAuthorized, fetchProducts]);
 
-  // Muat ulang otomatis setiap kali halaman kembali aktif setelah dari /tambah atau /edit
   useEffect(() => {
     if (!isAuthorized) return;
 
@@ -348,7 +391,21 @@ export default function AdminProdukPage() {
       alert("ID produk tidak valid atau tidak ditemukan.");
       return;
     }
-    router.push(`/admin/produk/edit/${item.id}`);
+    router.push(`/admin/produk/edit/${encodeURIComponent(String(item.id))}`);
+  };
+
+  const handleOpenEditVariant = (item: any, variant: any) => {
+    if (!item || !item.id) {
+      alert("ID produk tidak valid atau tidak ditemukan.");
+      return;
+    }
+    const variantParam =
+      variant?.id !== undefined && variant?.id !== null
+        ? `?variantId=${encodeURIComponent(String(variant.id))}`
+        : "";
+    router.push(
+      `/admin/produk/edit/${encodeURIComponent(String(item.id))}${variantParam}`
+    );
   };
 
   const handleToggleVisibility = async (item: any) => {
@@ -410,20 +467,16 @@ export default function AdminProdukPage() {
     setDeletingId(stringId);
     setErrorMsg("");
 
-    // Optimistic UI delete
     setProducts((prev) => prev.filter((p: any) => String(p.id) !== stringId));
 
     try {
-      // Langkah 1: Hapus varian terkait terlebih dahulu agar tidak terblokir foreign key
       await supabase.from("variant_products").delete().eq("product_id", id);
 
-      // Langkah 2: Hapus produk utama langsung dari Supabase
       const { error: directDeleteError } = await supabase
         .from("products")
         .delete()
         .eq("id", id);
 
-      // Langkah 3: Jika direct delete gagal (misalnya RLS/server-only), fallback ke /api/products
       if (directDeleteError) {
         const res = await fetch(
           `/api/products?id=${encodeURIComponent(stringId)}`,
@@ -467,6 +520,25 @@ export default function AdminProdukPage() {
       matchesVisibilityFilter(item, visibilityFilter)
   );
 
+  const normalizedSearchTarget = (() => {
+    const rawTrimmed = searchQuery.trim();
+    if (!rawTrimmed) return "";
+    const idPrefixMatch = rawTrimmed.match(/^id\s*[:#-]?\s*(.*)$/i);
+    return (idPrefixMatch ? idPrefixMatch[1] : rawTrimmed).trim().toLowerCase();
+  })();
+
+  const getMatchingVariants = (item: any, target: string) => {
+    if (!target || !Array.isArray(item?.variants)) return [];
+    return item.variants.filter((v: any) => {
+      const vId =
+        v?.id !== undefined && v?.id !== null
+          ? String(v.id).trim().toLowerCase()
+          : "";
+      const vName = String(v?.name ?? "").toLowerCase();
+      return vId.includes(target) || vName.includes(target);
+    });
+  };
+
   const filteredProducts = (() => {
     const rawTrimmed = searchQuery.trim();
     if (!rawTrimmed) {
@@ -474,9 +546,7 @@ export default function AdminProdukPage() {
     }
 
     const idPrefixMatch = rawTrimmed.match(/^id\s*[:#-]?\s*(.*)$/i);
-    const targetQuery = (idPrefixMatch ? idPrefixMatch[1] : rawTrimmed)
-      .trim()
-      .toLowerCase();
+    const targetQuery = normalizedSearchTarget;
 
     if (!targetQuery) {
       return baseFilteredProducts;
@@ -487,16 +557,34 @@ export default function AdminProdukPage() {
         ? String(item.id).trim().toLowerCase()
         : "";
 
-    const exactIdMatches = baseFilteredProducts.filter(
-      (item: any) => getItemId(item) === targetQuery
-    );
+    const getVariantIds = (item: any): string[] =>
+      Array.isArray(item?.variants)
+        ? item.variants
+            .map((v: any) =>
+              v?.id !== undefined && v?.id !== null
+                ? String(v.id).trim().toLowerCase()
+                : ""
+            )
+            .filter(Boolean)
+        : [];
+
+    const exactIdMatches = baseFilteredProducts.filter((item: any) => {
+      const prodId = getItemId(item);
+      const varIds = getVariantIds(item);
+      return prodId === targetQuery || varIds.includes(targetQuery);
+    });
     if (exactIdMatches.length > 0) {
       return exactIdMatches;
     }
 
-    const partialIdMatches = baseFilteredProducts.filter((item: any) =>
-      getItemId(item).includes(targetQuery)
-    );
+    const partialIdMatches = baseFilteredProducts.filter((item: any) => {
+      const prodId = getItemId(item);
+      const varIds = getVariantIds(item);
+      return (
+        prodId.includes(targetQuery) ||
+        varIds.some((vId) => vId.includes(targetQuery))
+      );
+    });
     if (partialIdMatches.length > 0) {
       return partialIdMatches;
     }
@@ -631,14 +719,13 @@ export default function AdminProdukPage() {
                 name="search_query"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari ID produk, nama, varian, atau kemasan..."
+                placeholder="Cari ID produk/varian, nama, varian, atau kemasan..."
                 className="w-full min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-[#231914] focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
               />
             </div>
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Filter Kategori */}
             <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2">
               {(["Semua", "Makanan", "Minuman"] as CategoryFilter[]).map(
                 (cat) => {
@@ -661,7 +748,6 @@ export default function AdminProdukPage() {
               )}
             </div>
 
-            {/* Filter Status Tampil / Disembunyikan */}
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -722,7 +808,7 @@ export default function AdminProdukPage() {
               Belum ada produk yang sesuai dengan ID, filter, atau pencarian.
             </p>
             <p className="text-xs text-[#6E5E53]">
-              Periksa kembali ID yang diketik atau ganti tab kategori/status.
+              Periksa kembali ID produk/varian yang diketik atau ganti tab kategori/status.
             </p>
           </div>
         ) : (
@@ -743,6 +829,10 @@ export default function AdminProdukPage() {
                     : rawCat === "makanan"
                     ? "Makanan"
                     : item.category || item.kategori || "Tanpa Kategori";
+                const matchedVars = getMatchingVariants(
+                  item,
+                  normalizedSearchTarget
+                );
 
                 return (
                   <div
@@ -804,8 +894,34 @@ export default function AdminProdukPage() {
                         </h3>
 
                         <p className="text-[11px] font-semibold text-[#6E5E53] break-all">
-                          ID: {item.id}
+                          ID Produk: {item.id}
                         </p>
+
+                        {matchedVars.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {matchedVars.map((mv: any) => (
+                              <button
+                                key={mv.id}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenEditVariant(item, mv);
+                                }}
+                                title={`Edit varian ${mv.name} (${mv.id})`}
+                                className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
+                              >
+                                <VariantThumb
+                                  variant={mv}
+                                  fallbackItem={item}
+                                  className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
+                                />
+                                <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
+                                  {mv.name} ({mv.id})
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
 
                         <p className="text-xs font-bold text-[#B45309]">
                           {item.price !== null && item.price !== undefined
@@ -922,6 +1038,10 @@ export default function AdminProdukPage() {
                         : rawCat === "makanan"
                         ? "Makanan"
                         : item.category || item.kategori || "Tanpa Kategori";
+                    const matchedVars = getMatchingVariants(
+                      item,
+                      normalizedSearchTarget
+                    );
 
                     return (
                       <tr
@@ -933,7 +1053,7 @@ export default function AdminProdukPage() {
                         }`}
                       >
                         <td className="p-4">
-                          <div className="flex items-center gap-3.5 min-w-48 max-w-72">
+                          <div className="flex items-start gap-3.5 min-w-48 max-w-72">
                             <div className="w-16 h-12 rounded-xl overflow-hidden bg-[#F3ECE0] shrink-0 border border-[#E6D7BE]">
                               <ProductThumb
                                 item={item}
@@ -956,6 +1076,31 @@ export default function AdminProdukPage() {
                                   ID: {item.id}
                                 </span>
                               </div>
+                              {matchedVars.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {matchedVars.map((mv: any) => (
+                                    <button
+                                      key={mv.id}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenEditVariant(item, mv);
+                                      }}
+                                      title={`Edit varian ${mv.name} (${mv.id})`}
+                                      className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[10px] font-bold text-[#8C5613] cursor-pointer transition text-left"
+                                    >
+                                      <VariantThumb
+                                        variant={mv}
+                                        fallbackItem={item}
+                                        className="w-7 h-7 rounded-md object-cover border border-amber-200 shrink-0"
+                                      />
+                                      <span className="leading-tight underline decoration-amber-400/80 underline-offset-2">
+                                        {mv.name} ({mv.id})
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
