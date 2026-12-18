@@ -4,7 +4,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
   faArrowRight,
   faQuoteLeft,
@@ -15,7 +14,6 @@ import PromoPopupModal from "@/components/PromoPopupModal";
 import HomeFeaturesSection from "@/components/HomeFeaturesSection";
 import { getFeaturedProducts } from "@/lib/products";
 import { supabase } from "@/lib/supabase";
-import { useStoreContact } from "@/context/ContactProvider";
 import { useLanguage } from "@/context/LanguageContext";
 import type { Product } from "@/types";
 
@@ -331,7 +329,6 @@ function buildContentFromSettings(
 }
 
 export default function HomePage() {
-  const { getWaLink } = useStoreContact();
   const { lang, t } = useLanguage();
 
   const initialContent = useMemo(
@@ -475,21 +472,6 @@ export default function HomePage() {
           className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
         />
       </Link>
-
-      <a
-        href={getWaLink()}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group inline-flex items-center justify-center gap-2.5 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] text-white text-sm font-semibold transition-all duration-200 shadow-xs hover:shadow-sm cursor-pointer"
-      >
-        <FontAwesomeIcon
-          icon={faWhatsapp}
-          className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
-        />
-        <span>
-          {lang === "en" ? "Ask via WhatsApp" : "Tanya via WhatsApp"}
-        </span>
-      </a>
     </div>
   );
 
@@ -714,7 +696,7 @@ export default function HomePage() {
         <HomeFeaturesSection />
       </RevealOnScroll>
 
-      {/* ================= 5. BANNER CTA WHATSAPP ================= */}
+      {/* ================= 5. BANNER CTA KATALOG ================= */}
       <RevealOnScroll
         delayMs={120}
         className="max-w-280 mx-auto px-4 sm:px-6 pb-16 pt-4 bg-white"
@@ -729,8 +711,8 @@ export default function HomePage() {
             </h2>
             <p className="text-[14px] sm:text-[15px] text-[#4A0810]/80 leading-[1.6]">
               {lang === "en"
-                ? "Browse our product catalog or chat directly with our admin on WhatsApp."
-                : "Lihat katalog produk kami atau hubungi admin langsung lewat WhatsApp untuk info dan pemesanan."}
+                ? "Browse our product catalog to discover authentic Banyuwangi snacks and beverages."
+                : "Lihat katalog produk kami untuk menemukan pilihan makanan dan minuman khas Banyuwangi."}
             </p>
           </div>
 
@@ -745,19 +727,6 @@ export default function HomePage() {
                 className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1"
               />
             </Link>
-
-            <a
-              href={getWaLink()}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center justify-center gap-2 min-h-10.5 px-5 py-2.5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
-            >
-              <FontAwesomeIcon
-                icon={faWhatsapp}
-                className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
-              />
-              <span>{t("waAdmin") || "Tanya via WhatsApp"}</span>
-            </a>
           </div>
         </div>
       </RevealOnScroll>
