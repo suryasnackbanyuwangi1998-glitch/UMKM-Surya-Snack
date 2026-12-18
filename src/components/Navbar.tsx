@@ -6,9 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
-import { faWhatsapp, faInstagram } from '@fortawesome/free-brands-svg-icons';
 import { supabase } from '@/lib/supabase';
-import { useStoreContact } from '@/context/ContactProvider';
 import LanguageToggle from '@/components/LanguageToggle';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -63,8 +61,7 @@ function normalizeLogoUrl(url?: string | null): string {
 }
 
 export default function Navbar(): React.ReactElement {
-  const { getWaLink, instagram } = useStoreContact();
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -74,10 +71,6 @@ export default function Navbar(): React.ReactElement {
   const [storeLabel, setStoreLabel] = useState('Khas Banyuwangi');
   const [storeLogo, setStoreLogo] = useState(DEFAULT_LOGO_URL);
   const [rawLogoSource, setRawLogoSource] = useState('');
-
-  const igHandle = instagram
-    ? instagram.replace('@', '')
-    : 'suryasnack.banyuwangi';
 
   const isActive = (path: string) => {
     if (path === '/') {
@@ -294,7 +287,7 @@ export default function Navbar(): React.ReactElement {
               : 'opacity-0 scale-95 -translate-y-2 pointer-events-none'
           }`}
         >
-          <div className="bg-white/98 backdrop-blur-md rounded-2xl border border-[#4A0810]/25 shadow-[0_18px_40px_-10px_rgba(74,8,16,0.22)] p-3 space-y-2.5">
+          <div className="bg-white/98 backdrop-blur-md rounded-2xl border border-[#4A0810]/25 shadow-[0_18px_40px_-10px_rgba(74,8,16,0.22)] p-3">
             <nav className="grid grid-cols-1 gap-1.5">
               {menuItems.map((item) => {
                 const active = isActive(item.href);
@@ -320,27 +313,6 @@ export default function Navbar(): React.ReactElement {
                 );
               })}
             </nav>
-
-            <div className="pt-1 grid grid-cols-2 gap-2">
-              <a
-                href={getWaLink()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold min-h-10.5 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs transition"
-              >
-                <FontAwesomeIcon icon={faWhatsapp} className="w-3.5 h-3.5" />
-                <span>{lang === 'en' ? 'WhatsApp' : 'WhatsApp'}</span>
-              </a>
-              <a
-                href={`https://www.instagram.com/${igHandle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-white hover:bg-[#4A0810] text-[#4A0810] hover:text-white border border-[#4A0810]/25 text-xs font-semibold min-h-10.5 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
-              >
-                <FontAwesomeIcon icon={faInstagram} className="w-3.5 h-3.5" />
-                <span>Instagram</span>
-              </a>
-            </div>
           </div>
         </div>
       </div>
