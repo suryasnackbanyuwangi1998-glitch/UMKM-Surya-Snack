@@ -17,8 +17,18 @@ import {
   faCircleQuestion,
   faArrowRight,
   faLink,
+  faEnvelope,
+  faBagShopping,
+  faPlay,
 } from '@fortawesome/free-solid-svg-icons';
-import { faInstagram, faWhatsapp, faTiktok } from '@fortawesome/free-brands-svg-icons';
+import {
+  faInstagram,
+  faWhatsapp,
+  faTiktok,
+  faTelegram,
+  faYoutube,
+  faFacebook,
+} from '@fortawesome/free-brands-svg-icons';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -32,7 +42,11 @@ interface ExtraContact {
   label: string;
   fieldLabel?: string;
   value: string;
+  logoKey?: string;
 }
+
+const DEFAULT_EMBED_MAP_URL =
+  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1778.0674498492522!2d114.35055334475906!3d-8.22083597406677!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd1454c95cde09f%3A0x39d4a19b8f537844!2sOleh-oleh%20khas%20Banyuwangi%20Surya%20Snack!5e0!3m2!1sen!2sid!4v1795052457538!5m2!1sen!2sid';
 
 function formatWaNumber(num: string): string {
   let clean = num.replace(/\D/g, '');
@@ -42,7 +56,136 @@ function formatWaNumber(num: string): string {
   return clean;
 }
 
-function buildExtraContactHref(rawValue: string, defaultWaMsg: string): {
+function resolveExtraContactLogo(label: string, value = ''): string {
+  const hay = `${label} ${value}`.toLowerCase();
+
+  if (
+    hay.includes('whatsapp') ||
+    hay.includes('wa') ||
+    hay.includes('api.whatsapp.com') ||
+    hay.includes('chat.whatsapp.com')
+  ) {
+    return 'whatsapp';
+  }
+  if (hay.includes('instagram') || hay.includes('ig') || hay.includes('instagr.am')) {
+    return 'instagram';
+  }
+  if (hay.includes('tiktok') || hay.includes('vt.tiktok.com')) {
+    return 'tiktok';
+  }
+  if (hay.includes('shopee') || hay.includes('shp.ee')) {
+    return 'shopee';
+  }
+  if (hay.includes('tokopedia') || hay.includes('tokped')) {
+    return 'tokopedia';
+  }
+  if (hay.includes('telegram') || hay.includes('t.me')) {
+    return 'telegram';
+  }
+  if (hay.includes('youtube') || hay.includes('youtu.be')) {
+    return 'youtube';
+  }
+  if (hay.includes('facebook') || hay.includes('fb.com') || hay.includes('fb.me')) {
+    return 'facebook';
+  }
+  if (
+    hay.includes('email') ||
+    hay.includes('mail') ||
+    hay.includes('gmail') ||
+    (hay.includes('@') && hay.includes('.'))
+  ) {
+    return 'email';
+  }
+  if (hay.includes('maps') || hay.includes('lokasi') || hay.includes('alamat')) {
+    return 'maps';
+  }
+
+  return 'link';
+}
+
+function getExtraContactVisual(logoKey: string) {
+  switch (logoKey) {
+    case 'whatsapp':
+      return {
+        icon: faWhatsapp,
+        badgeClass: 'bg-[#15803D] text-white',
+      };
+    case 'instagram':
+      return {
+        icon: faInstagram,
+        badgeClass: 'bg-linear-to-br from-[#833ab4] via-[#fd1d1d] to-[#fcb045] text-white',
+      };
+    case 'tiktok':
+      return {
+        icon: faTiktok,
+        badgeClass: 'bg-[#4A0810] text-white',
+      };
+    case 'shopee':
+      return {
+        icon: faBagShopping,
+        badgeClass: 'bg-[#EA580C] text-white',
+      };
+    case 'tokopedia':
+      return {
+        icon: faStore,
+        badgeClass: 'bg-[#15803D] text-white',
+      };
+    case 'telegram':
+      return {
+        icon: faTelegram,
+        badgeClass: 'bg-[#0284C7] text-white',
+      };
+    case 'youtube':
+      return {
+        icon: faYoutube,
+        badgeClass: 'bg-[#DC2626] text-white',
+      };
+    case 'facebook':
+      return {
+        icon: faFacebook,
+        badgeClass: 'bg-[#1D4ED8] text-white',
+      };
+    case 'email':
+      return {
+        icon: faEnvelope,
+        badgeClass: 'bg-[#4A0810] text-white',
+      };
+    case 'maps':
+      return {
+        icon: faMapMarkerAlt,
+        badgeClass: 'bg-[#B45309] text-white',
+      };
+    default:
+      return {
+        icon: faLink,
+        badgeClass: 'bg-amber-100 text-[#B45309]',
+      };
+  }
+}
+
+function resolveEmbedMapUrl(rawMapsUrl: string, fallbackAddress: string): string {
+  const trimmed = (rawMapsUrl || '').trim();
+  if (
+    trimmed &&
+    /^https?:\/\//i.test(trimmed) &&
+    (trimmed.includes('google.com/maps/embed') ||
+      trimmed.includes('output=embed') ||
+      trimmed.includes('/maps/embed'))
+  ) {
+    return trimmed;
+  }
+
+  if (fallbackAddress.trim()) {
+    return `https://www.google.com/maps?q=${encodeURIComponent(fallbackAddress.trim())}&output=embed`;
+  }
+
+  return DEFAULT_EMBED_MAP_URL;
+}
+
+function buildExtraContactHref(
+  rawValue: string,
+  defaultWaMsg: string
+): {
   href: string;
   external: boolean;
 } {
@@ -53,6 +196,10 @@ function buildExtraContactHref(rawValue: string, defaultWaMsg: string): {
 
   if (/^https?:\/\//i.test(trimmed)) {
     return { href: trimmed, external: true };
+  }
+
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return { href: `mailto:${trimmed}`, external: false };
   }
 
   const digitsOnly = trimmed.replace(/\D/g, '');
@@ -81,6 +228,7 @@ export default function KontakPage(): React.ReactElement {
     instagram: 'suryasnack.banyuwangi',
     alamat:
       'Pusat Oleh-Oleh Khas Banyuwangi Surya Snack, Jl. Barong No.110, Lingkungan Watu Ulo R, Bakungan, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68431',
+    maps_url: '',
     tiktok: '@suryasnack',
     jam_operasional_senin_sabtu: '08.00 – 21.30 WIB',
     jam_operasional_minggu: '08.30 – 21.00 WIB',
@@ -232,6 +380,10 @@ export default function KontakPage(): React.ReactElement {
             alamat:
               contactRes.alamat ||
               'Pusat Oleh-Oleh Khas Banyuwangi Surya Snack, Jl. Barong No.110, Lingkungan Watu Ulo R, Bakungan, Kec. Glagah, Kabupaten Banyuwangi, Jawa Timur 68431',
+            maps_url:
+              typeof contactRes.maps_url === 'string'
+                ? contactRes.maps_url.trim()
+                : '',
             tiktok: contactRes.tiktok || '@suryasnack',
             jam_operasional_senin_sabtu:
               contactRes.jam_operasional_senin_sabtu || '08.00 – 21.30 WIB',
@@ -245,21 +397,33 @@ export default function KontakPage(): React.ReactElement {
                 Boolean(item && typeof item === 'object')
               )
               .map(
-                (item: Record<string, unknown>, idx: number): ExtraContact => ({
-                  id:
-                    typeof item.id === 'string' && item.id
-                      ? item.id
-                      : `extra_${idx}`,
-                  label:
+                (item: Record<string, unknown>, idx: number): ExtraContact => {
+                  const label =
                     typeof item.label === 'string' && item.label.trim()
                       ? item.label.trim()
-                      : 'Kontak Tambahan',
-                  fieldLabel:
-                    typeof item.fieldLabel === 'string'
-                      ? item.fieldLabel
-                      : undefined,
-                  value: typeof item.value === 'string' ? item.value.trim() : '',
-                })
+                      : 'Kontak Tambahan';
+                  const value =
+                    typeof item.value === 'string' ? item.value.trim() : '';
+                  const savedLogoKey =
+                    typeof item.logoKey === 'string' && item.logoKey.trim()
+                      ? item.logoKey.trim()
+                      : '';
+
+                  return {
+                    id:
+                      typeof item.id === 'string' && item.id
+                        ? item.id
+                        : `extra_${idx}`,
+                    label,
+                    fieldLabel:
+                      typeof item.fieldLabel === 'string'
+                        ? item.fieldLabel
+                        : undefined,
+                    value,
+                    logoKey:
+                      savedLogoKey || resolveExtraContactLogo(label, value),
+                  };
+                }
               )
               .filter((item: ExtraContact) => item.value !== '');
 
@@ -353,8 +517,14 @@ export default function KontakPage(): React.ReactElement {
   const fullAddress = contactData.alamat;
 
   const mapSearchAddress = encodeURIComponent(fullAddress);
+  const customMapsUrl = /^https?:\/\//i.test(contactData.maps_url)
+    ? contactData.maps_url
+    : '';
   const googleMapsDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mapSearchAddress}`;
-  const googleMapsViewUrl = `https://www.google.com/maps/search/?api=1&query=${mapSearchAddress}`;
+  const googleMapsViewUrl =
+    customMapsUrl ||
+    `https://www.google.com/maps/search/?api=1&query=${mapSearchAddress}`;
+  const embedMapSrc = resolveEmbedMapUrl(contactData.maps_url, fullAddress);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullAddress);
@@ -526,7 +696,7 @@ export default function KontakPage(): React.ReactElement {
                 <div className="group relative h-80 sm:h-96 w-full overflow-hidden rounded-xl border border-[#4A0810]/20 bg-stone-100">
                   <iframe
                     title="Pusat Oleh-Oleh Khas Banyuwangi Surya Snack"
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1778.0674498492522!2d114.35055334475906!3d-8.22083597406677!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd1454c95cde09f%3A0x39d4a19b8f537844!2sOleh-oleh%20khas%20Banyuwangi%20Surya%20Snack!5e0!3m2!1sen!2sid!4v1795052457538!5m2!1sen!2sid"
+                    src={embedMapSrc}
                     width="600"
                     height="450"
                     style={{ border: 0 }}
@@ -682,6 +852,10 @@ export default function KontakPage(): React.ReactElement {
                     extra.value,
                     t.waDefaultMsg
                   );
+                  const visual = getExtraContactVisual(
+                    extra.logoKey ||
+                      resolveExtraContactLogo(extra.label, extra.value)
+                  );
                   return (
                     <a
                       key={extra.id}
@@ -694,8 +868,13 @@ export default function KontakPage(): React.ReactElement {
                       }
                       className="group flex items-center gap-4 rounded-xl border border-[#4A0810]/20 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4A0810]/45 hover:shadow-sm"
                     >
-                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#B45309] shadow-2xs transition-transform duration-200 group-hover:scale-105">
-                        <FontAwesomeIcon icon={faLink} className="h-5 w-5" />
+                      <div
+                        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-105 ${visual.badgeClass}`}
+                      >
+                        <FontAwesomeIcon
+                          icon={visual.icon}
+                          className="h-5 w-5"
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A0810]/70 truncate">

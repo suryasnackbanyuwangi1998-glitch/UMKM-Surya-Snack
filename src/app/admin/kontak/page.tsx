@@ -9,6 +9,7 @@ interface ExtraContact {
   label: string;
   fieldLabel: string;
   value: string;
+  logoKey?: string;
 }
 
 interface FaqItem {
@@ -27,6 +28,7 @@ interface ContactForm {
   jam_operasional_senin_sabtu: string;
   jam_operasional_minggu: string;
   alamat: string;
+  maps_url: string;
 }
 
 interface StatusMessage {
@@ -45,6 +47,7 @@ interface ApplyTranslationOptions {
 }
 
 const LIVE_DEBOUNCE_MS = 650;
+const ADDRESS_AUTOSAVE_DEBOUNCE_MS = 700;
 const TRANSLATE_TIMEOUT_MS = 6000;
 const faqTranslateCache = new Map();
 
@@ -95,6 +98,48 @@ function createExtraContactId(): string {
   return `kanal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function resolveExtraContactLogo(label: string, value = ""): string {
+  const hay = `${label} ${value}`.toLowerCase();
+
+  if (
+    hay.includes("whatsapp") ||
+    hay.includes("wa") ||
+    hay.includes("api.whatsapp.com") ||
+    hay.includes("chat.whatsapp.com")
+  ) {
+    return "whatsapp";
+  }
+  if (hay.includes("instagram") || hay.includes("ig") || hay.includes("instagr.am")) {
+    return "instagram";
+  }
+  if (hay.includes("tiktok") || hay.includes("vt.tiktok.com")) {
+    return "tiktok";
+  }
+  if (hay.includes("shopee") || hay.includes("shp.ee")) {
+    return "shopee";
+  }
+  if (hay.includes("tokopedia") || hay.includes("tokped")) {
+    return "tokopedia";
+  }
+  if (hay.includes("telegram") || hay.includes("t.me")) {
+    return "telegram";
+  }
+  if (hay.includes("youtube") || hay.includes("youtu.be")) {
+    return "youtube";
+  }
+  if (hay.includes("facebook") || hay.includes("fb.com") || hay.includes("fb.me")) {
+    return "facebook";
+  }
+  if (hay.includes("email") || hay.includes("mail") || hay.includes("gmail") || hay.includes("@") && hay.includes(".")) {
+    return "email";
+  }
+  if (hay.includes("maps") || hay.includes("lokasi") || hay.includes("alamat")) {
+    return "maps";
+  }
+
+  return "link";
+}
+
 function normalizeExtraContacts(raw: unknown): ExtraContact[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -102,18 +147,40 @@ function normalizeExtraContacts(raw: unknown): ExtraContact[] {
       (item): item is Record<string, unknown> =>
         Boolean(item && typeof item === "object")
     )
-    .map((item, idx) => ({
-      id:
-        typeof item.id === "string" && item.id
-          ? item.id
-          : `kanal_${Date.now()}_${idx}`,
-      label: typeof item.label === "string" ? item.label : "",
-      fieldLabel:
-        typeof item.fieldLabel === "string"
-          ? item.fieldLabel
-          : "Username / Link / Info",
-      value: typeof item.value === "string" ? item.value : "",
-    }));
+    .map((item, idx) => {
+      const label = typeof item.label === "string" ? item.label : "";
+      const value = typeof item.value === "string" ? item.value : "";
+      const savedLogoKey =
+        typeof item.logoKey === "string" && item.logoKey ? item.logoKey : "";
+
+      return {
+        id:
+          typeof item.id === "string" && item.id
+            ? item.id
+            : `kanal_${Date.now()}_${idx}`,
+        label,
+        fieldLabel:
+          typeof item.fieldLabel === "string"
+            ? item.fieldLabel
+            : "Username / Link / Info",
+        value,
+        logoKey: savedLogoKey || resolveExtraContactLogo(label, value),
+      };
+    });
+}
+
+function normalizeMapsInput(rawValue: string): string {
+  const trimmed = (rawValue || "").trim();
+  if (!trimmed) return "";
+
+  const iframeSrcMatch = trimmed.match(
+    /<iframe[^>]*\ssrc=["']([^"']+)["'][^>]*>/i
+  );
+  if (iframeSrcMatch?.[1]) {
+    return iframeSrcMatch[1].trim();
+  }
+
+  return trimmed;
 }
 
 function extractTranslatedMap(result: unknown): Record<string, string> | null {
@@ -457,6 +524,178 @@ function IconLinkChannel({ className = "w-5 h-5" }: { className?: string }) {
   );
 }
 
+function IconShopeeChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M6.5 9h11l-.8 10.5a2 2 0 0 1-2 1.8H9.3a2 2 0 0 1-2-1.8L6.5 9Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M9.2 9a2.8 2.8 0 0 1 5.6 0" />
+      <path d="M13.8 12.6c-.4-.5-1-.8-1.8-.8-1 0-1.7.5-1.7 1.2 0 1.6 3.5 1.1 3.5 3 0 .8-.8 1.4-1.9 1.4-.9 0-1.6-.3-2-.9" />
+    </svg>
+  );
+}
+
+function IconTokopediaChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect
+        x="4.5"
+        y="8.5"
+        width="15"
+        height="12"
+        rx="3"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M8.5 8.5V6.5a3.5 3.5 0 0 1 7 0v2" />
+      <circle cx="9.8" cy="14" r="1" fill="currentColor" stroke="none" />
+      <circle cx="14.2" cy="14" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function IconTelegramChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M21 4.5L3.5 11.4l5.2 2 2 5.4 3-3.1 4.6 3.3L21 4.5Z"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M8.7 13.4L21 4.5" />
+    </svg>
+  );
+}
+
+function IconYouTubeChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect
+        x="3"
+        y="6"
+        width="18"
+        height="12"
+        rx="3.5"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M10.5 9.5l4.5 2.5-4.5 2.5v-5Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function IconFacebookChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect
+        x="3.5"
+        y="3.5"
+        width="17"
+        height="17"
+        rx="4"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M13.5 20.5v-7h2.4l.4-2.8h-2.8V9c0-.8.3-1.4 1.4-1.4H16V5.1c-.3 0-1.1-.1-2.1-.1-2.1 0-3.4 1.2-3.4 3.5v2.2H8.2v2.8h2.3v7" />
+    </svg>
+  );
+}
+
+function IconMailChannel({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect
+        x="3.5"
+        y="5.5"
+        width="17"
+        height="13"
+        rx="2.5"
+        fill="currentColor"
+        fillOpacity="0.14"
+      />
+      <path d="M4.5 7l7.5 6 7.5-6" />
+    </svg>
+  );
+}
+
+function ExtraContactLogo({ logoKey }: { logoKey: string }) {
+  switch (logoKey) {
+    case "whatsapp":
+      return <IconWhatsAppElegant className="w-5 h-5 text-[#15803D] shrink-0" />;
+    case "instagram":
+      return <IconInstagramElegant className="w-5 h-5 text-[#B45309] shrink-0" />;
+    case "tiktok":
+      return <IconTikTokElegant className="w-5 h-5 text-[#4A0810] shrink-0" />;
+    case "shopee":
+      return <IconShopeeChannel className="w-5 h-5 text-[#EA580C] shrink-0" />;
+    case "tokopedia":
+      return <IconTokopediaChannel className="w-5 h-5 text-[#15803D] shrink-0" />;
+    case "telegram":
+      return <IconTelegramChannel className="w-5 h-5 text-[#0284C7] shrink-0" />;
+    case "youtube":
+      return <IconYouTubeChannel className="w-5 h-5 text-[#DC2626] shrink-0" />;
+    case "facebook":
+      return <IconFacebookChannel className="w-5 h-5 text-[#1D4ED8] shrink-0" />;
+    case "email":
+      return <IconMailChannel className="w-5 h-5 text-[#4A0810] shrink-0" />;
+    case "maps":
+      return <IconPinElegant className="w-5 h-5 text-[#B45309] shrink-0" />;
+    default:
+      return <IconLinkChannel className="w-5 h-5 text-[#B45309] shrink-0" />;
+  }
+}
+
 export default function AdminKontakPage() {
   const isAuthorized = useAdminAuth();
 
@@ -468,11 +707,15 @@ export default function AdminKontakPage() {
     jam_operasional_senin_sabtu: "08.00 – 21.30 WIB",
     jam_operasional_minggu: "08.30 – 21.00 WIB",
     alamat: "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
+    maps_url: "",
   });
 
   const [extraContacts, setExtraContacts] = useState<ExtraContact[]>([]);
   const [faqItems, setFaqItems] = useState<FaqItem[]>(DEFAULT_FAQ_ITEMS);
   const [loading, setLoading] = useState<boolean>(true);
+  const [addressAutoSaveState, setAddressAutoSaveState] = useState<
+    "idle" | "saving" | "saved"
+  >("idle");
   const [statusMsg, setStatusMsg] = useState<StatusMessage>({
     type: "",
     text: "",
@@ -481,6 +724,8 @@ export default function AdminKontakPage() {
   const [liveFaqEnabled, setLiveFaqEnabled] = useState<boolean>(true);
   const [translatingFaq, setTranslatingFaq] = useState<boolean>(false);
 
+  const lastSavedAddressRef = useRef<string>("");
+  const lastSavedMapsUrlRef = useRef<string>("");
   const manualFaqEnRef = useRef(new Set());
   const lastFaqSourceRef = useRef(new Map());
   const faqAbortRef = useRef<AbortController | null>(null);
@@ -505,6 +750,17 @@ export default function AdminKontakPage() {
         ]);
 
         if (contactRes) {
+          const initialAddress =
+            typeof contactRes.alamat === "string"
+              ? contactRes.alamat
+              : "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431";
+          const initialMapsUrl =
+            typeof contactRes.maps_url === "string"
+              ? contactRes.maps_url.trim()
+              : "";
+          lastSavedAddressRef.current = initialAddress.trim();
+          lastSavedMapsUrlRef.current = initialMapsUrl;
+
           setForm({
             whatsapp1: contactRes.whatsapp1 || "",
             whatsapp2: contactRes.whatsapp2 || "",
@@ -514,9 +770,8 @@ export default function AdminKontakPage() {
               contactRes.jam_operasional_senin_sabtu || "08.00 – 21.30 WIB",
             jam_operasional_minggu:
               contactRes.jam_operasional_minggu || "08.30 – 21.00 WIB",
-            alamat:
-              contactRes.alamat ||
-              "Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431",
+            alamat: initialAddress,
+            maps_url: initialMapsUrl,
           });
           setExtraContacts(normalizeExtraContacts(contactRes.extra_contacts));
         }
@@ -549,6 +804,60 @@ export default function AdminKontakPage() {
       }
     };
   }, []);
+
+  // Auto-save Alamat & Link Google Maps saat mengetik
+  useEffect(() => {
+    if (!isAuthorized || loading) return;
+
+    const trimmedAddress = (form.alamat || "").trim();
+    const normalizedMaps = normalizeMapsInput(form.maps_url);
+
+    if (
+      trimmedAddress === lastSavedAddressRef.current &&
+      normalizedMaps === lastSavedMapsUrlRef.current
+    ) {
+      return;
+    }
+
+    setAddressAutoSaveState("saving");
+
+    const timer = setTimeout(async () => {
+      try {
+        const { error } = await supabase.from("contacts").upsert({
+          id: "informasi_utama",
+          alamat: trimmedAddress,
+          maps_url: normalizedMaps,
+          updated_at: new Date().toISOString(),
+        });
+
+        if (error) {
+          setAddressAutoSaveState("idle");
+          setStatusMsg({
+            type: "error",
+            text:
+              error.message ||
+              "Gagal menyimpan otomatis Alamat & Link Google Maps.",
+          });
+          return;
+        }
+
+        lastSavedAddressRef.current = trimmedAddress;
+        lastSavedMapsUrlRef.current = normalizedMaps;
+        setAddressAutoSaveState("saved");
+      } catch (err: unknown) {
+        setAddressAutoSaveState("idle");
+        setStatusMsg({
+          type: "error",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Gagal menyimpan otomatis Alamat & Link Google Maps.",
+        });
+      }
+    }, ADDRESS_AUTOSAVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [isAuthorized, loading, form.alamat, form.maps_url]);
 
   const requestFaqTranslations = useCallback(
     async (pairs: TranslationPair[]) => {
@@ -806,11 +1115,20 @@ export default function AdminKontakPage() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Simpan instan tanpa loading/spinner
   const handleSaveSection = (
     sectionName: string,
     payload: Record<string, unknown>
   ) => {
+    if (typeof payload.alamat === "string") {
+      lastSavedAddressRef.current = payload.alamat.trim();
+    }
+    if (typeof payload.maps_url === "string") {
+      lastSavedMapsUrlRef.current = payload.maps_url;
+    }
+    if ("alamat" in payload || "maps_url" in payload) {
+      setAddressAutoSaveState("saved");
+    }
+
     setStatusMsg({
       type: "success",
       text: `Data ${sectionName} berhasil disimpan!`,
@@ -833,7 +1151,6 @@ export default function AdminKontakPage() {
       });
   };
 
-  // Hapus/kosongkan instan tanpa loading/spinner
   const handleClearSection = (
     sectionName: string,
     emptyFields: Partial<ContactForm>
@@ -843,7 +1160,6 @@ export default function AdminKontakPage() {
     handleSaveSection(sectionName, emptyFields);
   };
 
-  // Tambah kontak instan
   const handleAddContactCard = (e?: React.MouseEvent<HTMLButtonElement>) => {
     e?.preventDefault();
     setStatusMsg({ type: "", text: "" });
@@ -854,6 +1170,7 @@ export default function AdminKontakPage() {
         label: "",
         fieldLabel: "Username / Link / Info",
         value: "",
+        logoKey: "link",
       },
     ]);
   };
@@ -864,23 +1181,34 @@ export default function AdminKontakPage() {
     value: string
   ) => {
     setExtraContacts((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [key]: value } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextItem = { ...item, [key]: value };
+        if (key === "label" || key === "value") {
+          nextItem.logoKey = resolveExtraContactLogo(
+            nextItem.label,
+            nextItem.value
+          );
+        }
+        return nextItem;
+      })
     );
   };
 
-  // Simpan kontak tambahan instan tanpa loading/spinner
   const handleSaveExtraContact = (item: ExtraContact) => {
-    const nextList: ExtraContact[] = extraContacts.map((entry) =>
-      entry.id === item.id
-        ? {
-            ...entry,
-            label: (entry.label || "").trim() || "Kontak Tambahan",
-            fieldLabel:
-              (entry.fieldLabel || "").trim() || "Username / Link / Info",
-            value: (entry.value || "").trim(),
-          }
-        : entry
-    );
+    const nextList: ExtraContact[] = extraContacts.map((entry) => {
+      if (entry.id !== item.id) return entry;
+      const finalLabel = (entry.label || "").trim() || "Kontak Tambahan";
+      const finalValue = (entry.value || "").trim();
+      return {
+        ...entry,
+        label: finalLabel,
+        fieldLabel:
+          (entry.fieldLabel || "").trim() || "Username / Link / Info",
+        value: finalValue,
+        logoKey: resolveExtraContactLogo(finalLabel, finalValue),
+      };
+    });
     setExtraContacts(nextList);
     handleSaveSection(
       `Kontak (${(item.label || "").trim() || "Tambahan"})`,
@@ -890,7 +1218,6 @@ export default function AdminKontakPage() {
     );
   };
 
-  // Hapus kontak tambahan instan tanpa loading/spinner
   const handleRemoveExtraContact = (id: string) => {
     if (!confirm("Hapus kartu kontak tambahan ini?")) return;
     const nextList = extraContacts.filter((item) => item.id !== id);
@@ -916,7 +1243,6 @@ export default function AdminKontakPage() {
     );
   };
 
-  // Tambah pertanyaan baru instan
   const handleAddFaq = () => {
     setFaqItems((prev) => [
       ...prev,
@@ -924,12 +1250,10 @@ export default function AdminKontakPage() {
     ]);
   };
 
-  // Hapus pertanyaan instan
   const handleRemoveFaq = (index: number) => {
     setFaqItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Simpan seluruh perubahan FAQ instan tanpa loading/spinner
   const handleSaveAllFaqs = () => {
     const cleanedFaqs = faqItems.filter(
       (item) => item.question.trim() !== "" || item.answer.trim() !== ""
@@ -1285,6 +1609,9 @@ export default function AdminKontakPage() {
 
           {/* CARD KONTAK TAMBAHAN KOSONG / BARU */}
           {extraContacts.map((item) => {
+            const activeLogoKey =
+              item.logoKey || resolveExtraContactLogo(item.label, item.value);
+
             return (
               <div
                 key={item.id}
@@ -1292,7 +1619,7 @@ export default function AdminKontakPage() {
               >
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <IconLinkChannel className="w-5 h-5 text-[#B45309] shrink-0" />
+                    <ExtraContactLogo logoKey={activeLogoKey} />
                     <input
                       type="text"
                       value={item.label}
@@ -1348,47 +1675,65 @@ export default function AdminKontakPage() {
 
         {/* ALAMAT LENGKAP TOKO & TITIK MAPS */}
         <div className="min-w-0 bg-[#FFFFFF] rounded-[20px] p-5 sm:p-7 shadow-[0_12px_32px_-18px_rgba(35,25,20,0.14)] border border-[#E6D7BE] space-y-4">
-          <div className="flex items-center gap-2.5">
-            <IconPinElegant className="w-6 h-6 text-[#B45309] shrink-0" />
-            <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810]">
-              Alamat Lengkap Toko &amp; Titik Maps
-            </h2>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <IconPinElegant className="w-6 h-6 text-[#B45309] shrink-0" />
+              <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#4A0810] truncate">
+                Alamat Lengkap Toko &amp; Titik Maps
+              </h2>
+            </div>
+            {addressAutoSaveState === "saving" && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B45309] shrink-0">
+                <IconSpinnerRing className="w-3 h-3" />
+                <span>Menyimpan...</span>
+              </span>
+            )}
+            {addressAutoSaveState === "saved" && (
+              <span className="text-[11px] font-semibold text-[#15803D] shrink-0">
+                Tersimpan otomatis
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+          <div className="min-w-0 space-y-3">
             <textarea
               rows={2}
               name="alamat"
               value={form.alamat}
               onChange={handleChange}
               placeholder="Jl. Barong No. 110, Bakungan, Kec. Glagah, Banyuwangi 68431"
-              className="min-w-0 flex-1 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
+              className="w-full min-w-0 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
             />
 
-            <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() =>
-                  handleSaveSection("Alamat", {
-                    alamat: form.alamat,
-                  })
-                }
-                className="flex-1 sm:flex-initial min-h-11 inline-flex items-center justify-center gap-2 bg-[#4A0810] hover:bg-[#32040A] text-white font-semibold uppercase tracking-[0.12em] px-5 sm:px-6 py-3 rounded-xl text-[11px] whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <IconSaveFloppy className="w-4 h-4 text-amber-200 shrink-0" />
-                <span>Simpan Alamat</span>
-              </button>
-
-              <button
-                type="button"
-                title="Hapus alamat"
-                onClick={() =>
-                  handleClearSection("Alamat", { alamat: "" })
-                }
-                className="min-w-11 min-h-11 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
-              >
-                <IconTrashSoft className="w-4 h-4" />
-              </button>
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label
+                  htmlFor="maps_url"
+                  className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6E5E53]"
+                >
+                  Link Google Maps (URL / Iframe Src)
+                </label>
+                {addressAutoSaveState === "saving" && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B45309]">
+                    <IconSpinnerRing className="w-3 h-3" />
+                    <span>Menyimpan...</span>
+                  </span>
+                )}
+                {addressAutoSaveState === "saved" && (
+                  <span className="text-[11px] font-semibold text-[#15803D]">
+                    Tersimpan otomatis
+                  </span>
+                )}
+              </div>
+              <input
+                id="maps_url"
+                type="text"
+                name="maps_url"
+                value={form.maps_url}
+                onChange={handleChange}
+                placeholder="https://maps.app.goo.gl/... atau https://www.google.com/maps/embed?..."
+                className="w-full min-w-0 min-h-11 bg-[#FAF7F2] border border-[#E6D7BE] rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-[#231914] placeholder:text-[#6E5E53]/50 focus:outline-none focus:bg-[#FFFFFF] focus:border-[#4A0810] transition-colors"
+              />
             </div>
           </div>
         </div>
