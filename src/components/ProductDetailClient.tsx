@@ -20,9 +20,14 @@ import {
   faAward,
   faArrowRight,
   faCalendarCheck,
+  faCartPlus,
+  faMinus,
+  faPlus,
+  faShoppingBag,
 } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { useLanguage } from '@/context/LanguageContext';
+import { useCart } from '@/context/CartProvider';
 import { supabase } from '@/lib/supabase';
 
 export interface ProductVariantItem {
@@ -86,6 +91,14 @@ interface ProductDetailClientProps {
   relatedProducts?: ProductDetailData[];
 }
 
+interface AddedPopupState {
+  name: string;
+  variant?: string;
+  quantity: number;
+  price: number;
+  image: string;
+}
+
 const GLOBAL_TR_CACHE = new Map<string, string>();
 
 function formatWaNumber(num: string): string {
@@ -146,6 +159,11 @@ export default function ProductDetailClient({
   relatedProducts = [],
 }: ProductDetailClientProps) {
   const { lang } = useLanguage();
+  const { addToCart } = useCart();
+
+  const [quantity, setQuantity] = useState<number>(1);
+  const [addedFeedback, setAddedFeedback] = useState<boolean>(false);
+  const [addedPopup, setAddedPopup] = useState<AddedPopupState | null>(null);
 
   const [waNumbers, setWaNumbers] = useState<{ wa1: string; wa2: string }>({
     wa1: '089509604700',
@@ -221,6 +239,10 @@ export default function ProductDetailClient({
 
   const currentPrice = activeVariant ? activeVariant.price : product.price;
   const currentStock = activeVariant ? activeVariant.stock : product.stock;
+
+  useEffect(() => {
+    setQuantity(1);
+  }, [selectedVariantIndex, product.id]);
 
   const storageKey = `surya_snack_tr_${lang}_v7`;
 
@@ -396,10 +418,7 @@ export default function ProductDetailClient({
     };
   }, [lang, product, validVariants, storageKey]);
 
-  const resolveExactName = (
-    idVal: unknown,
-    enVal: unknown
-  ): string => {
+  const resolveExactName = (idVal: unknown, enVal: unknown): string => {
     const idStr = idVal ? String(idVal).trim() : '';
     const enStr = enVal ? String(enVal).trim() : '';
     if (lang === 'en' && enStr) return enStr;
@@ -500,6 +519,11 @@ export default function ProductDetailClient({
       brandTag: 'UMKM Surya Snack Banyuwangi',
       bestSellerWhyTitle: 'Kenapa Produk Ini Best Seller?',
       selectVariant: 'Pilih Menu / Varian:',
+      addToCartBtn: 'Tambah ke Keranjang',
+      addedBtn: 'Ditambahkan ke Keranjang',
+      popupTitle: 'Ditambahkan ke Keranjang',
+      popupGoCart: 'Ke Halaman Keranjang',
+      popupClose: 'Lanjut Lihat Produk',
       mainProduct: 'Produk Utama',
       variantLabel: 'Varian:',
       weight: 'Berat:',
@@ -514,7 +538,7 @@ export default function ProductDetailClient({
       catalogBtn: 'Lihat Katalog Lainnya',
       halalBadge: '100% Halal & Tanpa Pengawet Buatan',
       infoNote:
-        'Informasi produk ini bersifat katalog. Untuk tanya ketersediaan atau pemesanan, silakan hubungi admin lewat WhatsApp.',
+        'Tambahkan beberapa produk ke keranjang untuk menanyakan semuanya sekaligus di WhatsApp, atau langsung tanya produk ini ke admin.',
       tabDesc: 'Deskripsi & Keunggulan',
       tabComp: 'Komposisi & Kemasan',
       tabOrder: 'Info Pemesanan',
@@ -533,8 +557,13 @@ export default function ProductDetailClient({
     en: {
       back: 'Back to Catalog',
       brandTag: 'Banyuwangi Surya Snack MSME',
-      bestSellerWhyTitle: 'Why This Product is a Best Seller',
+      bestSellerWhyTitle: 'Why This Product is a Best Seller?',
       selectVariant: 'Select Menu / Variant:',
+      addToCartBtn: 'Add to Cart',
+      addedBtn: 'Added to Cart',
+      popupTitle: 'Added to Cart',
+      popupGoCart: 'Go to Cart Page',
+      popupClose: 'Keep Browsing',
       mainProduct: 'Main Product',
       variantLabel: 'Variant:',
       weight: 'Weight:',
@@ -549,7 +578,7 @@ export default function ProductDetailClient({
       catalogBtn: 'Browse Other Products',
       halalBadge: '100% Halal & No Artificial Preservatives',
       infoNote:
-        'This page is a product catalog showcase. To ask about availability or order, contact our admin via WhatsApp.',
+        'Add multiple products to your cart to ask about all of them in one WhatsApp chat, or ask directly about this item.',
       tabDesc: 'Description & Highlights',
       tabComp: 'Ingredients & Packaging',
       tabOrder: 'Ordering Info',
@@ -714,16 +743,16 @@ export default function ProductDetailClient({
               : 'Review the product description, ingredients, and packaging details on this page.',
           ],
           [
-            '2. Ask Directly via WhatsApp',
-            'Click the WhatsApp button to send a message with the selected product name directly to our admin.',
+            '2. Collect Multiple Items in Cart',
+            'Add one or more products to your cart so you can ask about all of them in a single WhatsApp message.',
           ],
           [
             '3. Confirm Availability & Details',
             'Our admin will help answer product availability, packaging, and ordering details directly in chat.',
           ],
           [
-            '4. Catalog Showcase Only',
-            'This website serves as a product catalog and inquiry page without direct online checkout or cart.',
+            '4. Catalog & Inquiry Flow',
+            'This website formats your selected items into WhatsApp without online payment or shipping checkout.',
           ],
         ]
       : [
@@ -734,16 +763,16 @@ export default function ProductDetailClient({
               : 'Perhatikan deskripsi, komposisi, serta detail kemasan produk pada halaman ini.',
           ],
           [
-            '2. Hubungi Admin via WhatsApp',
-            'Klik tombol WhatsApp untuk mengirim pesan otomatis berisi nama produk langsung ke admin Surya Snack.',
+            '2. Kumpulkan Produk di Keranjang',
+            'Klik Tambah ke Keranjang untuk mengumpulkan banyak produk sekaligus sebelum mengirim satu pesan WhatsApp.',
           ],
           [
             '3. Tanya Stok & Detail Produk',
             'Admin akan membantu menjawab informasi ketersediaan produk, kemasan, dan pemesanan langsung di WhatsApp.',
           ],
           [
-            '4. Halaman Katalog & Informasi',
-            'Website ini berfungsi sebagai etalase katalog produk dan informasi tanpa proses checkout di situs.',
+            '4. Alur Tanya Tanpa Checkout Online',
+            'Halaman keranjang & checkout menyusun daftar pertanyaan produk ke WhatsApp tanpa pembayaran/ongkir di web.',
           ],
         ];
 
@@ -776,6 +805,35 @@ export default function ProductDetailClient({
         : 'Hubungi untuk harga'
       : `Rp ${price.toLocaleString('id-ID')}`;
 
+  const handleAddToCart = () => {
+    const qtyToAdd = Math.max(1, quantity);
+    const resolvedPrice = currentPrice ?? 0;
+    const resolvedImage =
+      (activeVariant?.image_url && activeVariant.image_url.trim() !== ''
+        ? activeVariant.image_url
+        : null) || mainProductImage;
+    const resolvedVariant = activeVariant ? activeVariantDisplayName : undefined;
+
+    const cartProduct = {
+      ...product,
+      name: baseProductName,
+      price: resolvedPrice,
+      image_url: resolvedImage,
+      selectedVariant: resolvedVariant,
+    };
+
+    addToCart(cartProduct as any, qtyToAdd);
+    setAddedFeedback(true);
+    setAddedPopup({
+      name: baseProductName,
+      variant: resolvedVariant,
+      quantity: qtyToAdd,
+      price: resolvedPrice,
+      image: resolvedImage,
+    });
+    window.setTimeout(() => setAddedFeedback(false), 1800);
+  };
+
   const handleAskWhatsApp = (targetPhone: string) => {
     const cleanPhone = formatWaNumber(targetPhone || waNumbers.wa1);
     const variantInfo =
@@ -784,8 +842,8 @@ export default function ProductDetailClient({
         : '';
     const text =
       lang === 'en'
-        ? `Hello Admin Surya Snack, I would like to ask about *${activeProductName}${variantInfo}* (${formatRupiah(currentPrice)}). Thank you!`
-        : `Halo Admin Surya Snack, saya ingin bertanya mengenai *${activeProductName}${variantInfo}* (${formatRupiah(currentPrice)}). Terima kasih!`;
+        ? `Hello Admin Surya Snack, I would like to ask about *${activeProductName}${variantInfo}* — ${quantity} pcs (${formatRupiah(currentPrice)}). Thank you!`
+        : `Halo Admin Surya Snack, saya ingin bertanya mengenai *${activeProductName}${variantInfo}* — ${quantity} pcs (${formatRupiah(currentPrice)}). Terima kasih!`;
     window.open(
       `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`,
       '_blank'
@@ -810,6 +868,15 @@ export default function ProductDetailClient({
     };
   }, [zoomOpen]);
 
+  useEffect(() => {
+    if (!addedPopup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddedPopup(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [addedPopup]);
+
   const activeDisplayImage =
     hoveredImageUrl ||
     (activeVariant?.image_url && activeVariant.image_url.trim() !== ''
@@ -821,7 +888,6 @@ export default function ProductDetailClient({
   return (
     <div className="min-h-screen bg-white text-[#4A0810] font-['Inter',sans-serif] selection:bg-[#4A0810] selection:text-white antialiased overflow-x-hidden">
       <div className="mx-auto w-full max-w-280 px-4 sm:px-6 pb-20 pt-20 sm:pt-24">
-        {/* ===== TOMBOL KEMBALI & LABEL ===== */}
         <div className="flex items-center justify-between gap-4 mb-6">
           <Link
             href="/katalog"
@@ -842,9 +908,7 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* ===== KONTEN UTAMA ===== */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start bg-white rounded-2xl border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs">
-          {/* GALERI FOTO */}
           <div className="lg:col-span-6 space-y-4 min-w-0">
             <button
               type="button"
@@ -910,7 +974,6 @@ export default function ProductDetailClient({
             )}
           </div>
 
-          {/* INFORMASI & AKSI UTAMA */}
           <div className="lg:col-span-6 space-y-5 min-w-0">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -1116,6 +1179,46 @@ export default function ProductDetailClient({
             </div>
 
             <div className="space-y-3 pt-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="inline-flex items-center justify-between rounded-xl border border-[#4A0810]/25 bg-white px-2 h-11 sm:w-36 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Kurangi jumlah"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#4A0810] hover:bg-stone-100 cursor-pointer"
+                  >
+                    <FontAwesomeIcon icon={faMinus} className="w-3 h-3" />
+                  </button>
+                  <span className="text-sm font-bold text-[#4A0810]">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    aria-label="Tambah jumlah"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#4A0810] hover:bg-stone-100 cursor-pointer"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className={`flex-1 min-h-11 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] ${
+                    addedFeedback
+                      ? 'bg-[#15803D] hover:bg-[#166534]'
+                      : 'bg-[#4A0810] hover:bg-[#32040A]'
+                  }`}
+                >
+                  <FontAwesomeIcon
+                    icon={addedFeedback ? faCheck : faCartPlus}
+                    className="h-4 w-4 shrink-0"
+                  />
+                  <span>{addedFeedback ? t.addedBtn : t.addToCartBtn}</span>
+                </button>
+              </div>
+
               {hasSecondWa ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
@@ -1181,7 +1284,6 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* ===== SECTION 3 TAB ===== */}
         <div className="mt-8 bg-white rounded-2xl border border-[#4A0810]/25 p-5 sm:p-8 shadow-xs space-y-6">
           <div className="flex flex-wrap gap-2">
             <button
@@ -1348,7 +1450,6 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* ===== PRODUK LAINNYA ===== */}
         <div className="mt-10 space-y-5">
           <div className="flex items-center justify-between gap-4">
             <h3 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl sm:text-2xl font-bold text-[#4A0810]">
@@ -1408,7 +1509,77 @@ export default function ProductDetailClient({
         </div>
       </div>
 
-      {/* LIGHTBOX */}
+      {/* POPUP KECIL PRODUK YANG BARU DITAMBAHKAN */}
+      {addedPopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl border border-[#4A0810]/25 bg-white p-4 shadow-2xl"
+        >
+          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-stone-100">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#15803D]">
+              <FontAwesomeIcon icon={faShoppingBag} className="h-3.5 w-3.5" />
+              <span>{t.popupTitle}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAddedPopup(null)}
+              aria-label="Tutup popup"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-[#4A0810]"
+            >
+              <FontAwesomeIcon icon={faXmark} className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <Link
+            href="/keranjang"
+            onClick={() => setAddedPopup(null)}
+            className="mt-3 flex items-center gap-3 rounded-xl bg-stone-50 p-2.5 transition hover:bg-stone-100"
+          >
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-white">
+              <Image
+                src={addedPopup.image}
+                alt={addedPopup.name}
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs sm:text-sm font-bold text-[#4A0810]">
+                {addedPopup.name}
+              </p>
+              {addedPopup.variant && (
+                <p className="truncate text-[11px] font-medium text-[#9A5D0A]">
+                  {t.variantLabel} {addedPopup.variant}
+                </p>
+              )}
+              <p className="text-xs font-semibold text-[#4A0810]/85">
+                {addedPopup.quantity} pcs × {formatRupiah(addedPopup.price)}
+              </p>
+            </div>
+          </Link>
+
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAddedPopup(null)}
+              className="flex-1 min-h-9.5 cursor-pointer rounded-xl border border-[#4A0810]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#4A0810] hover:bg-stone-50"
+            >
+              {t.popupClose}
+            </button>
+            <Link
+              href="/keranjang"
+              onClick={() => setAddedPopup(null)}
+              className="flex-1 min-h-9.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#4A0810] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#32040A]"
+            >
+              <span>{t.popupGoCart}</span>
+              <FontAwesomeIcon icon={faArrowRight} className="h-3 w-3" />
+            </Link>
+          </div>
+        </div>
+      )}
+
       {zoomOpen && (
         <div
           role="dialog"
