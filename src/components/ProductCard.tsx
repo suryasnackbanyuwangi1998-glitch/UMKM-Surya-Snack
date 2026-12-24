@@ -53,12 +53,29 @@ export default function ProductCard({
         ? 'View Details'
         : 'Lihat Detail';
 
+  const isBestSeller =
+    Boolean(product.is_best_seller) ||
+    (typeof product.badge === 'string' &&
+      product.badge.trim().toLowerCase() === 'best seller');
+
+  const badgeText =
+    product.badge && product.badge.trim() !== ''
+      ? product.badge.trim()
+      : isBestSeller
+        ? 'Best Seller'
+        : '';
+
   return (
     <Link
       href={href}
       className="group flex flex-col justify-between rounded-2xl border border-[#4A0810]/20 bg-white overflow-hidden shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-[#4A0810]/45 hover:shadow-[0_14px_28px_-12px_rgba(74,8,16,0.2)] min-w-0"
     >
       <div className="relative aspect-square w-full overflow-hidden bg-stone-100">
+        {badgeText && (
+          <span className="absolute left-2.5 top-2.5 z-10 rounded-full bg-[#4A0810] px-2.5 py-1 text-[10px] sm:text-[11px] font-bold text-amber-200 shadow-2xs">
+            {badgeText}
+          </span>
+        )}
         <Image
           src={imageSrc}
           alt={product.name}
